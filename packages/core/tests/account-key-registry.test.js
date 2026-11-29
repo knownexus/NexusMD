@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  createKeyRegistry, TWEAK_ACCOUNT_FIELDS, ALIASES, SYNC_SKIP, isSkippedKey, COLLECTIONS, MACHINE_WRITTEN,
+  createKeyRegistry, TWEAK_ACCOUNT_FIELDS, SHARED_TWEAK_FIELDS, ALIASES, SYNC_SKIP, isSkippedKey, COLLECTIONS, MACHINE_WRITTEN,
 } from '../src/modules/account/key-registry.js'
 import { resolveTarget } from '../src/modules/account/account-sync-state.js'
 import * as core from '../src/index.js'
@@ -216,8 +216,9 @@ describe('platform-private keys', () => {
     const d = desktop(), a = android()
     // non-canonical spellings of keys that classify to another id
     expect(d.toStorageKey('nexusmd:tweaks')).toBeNull()
-    expect(a.toStorageKey('helm:p.1.tweaks')).toBeNull()
-    // registry v2: the per-profile desktop tweaks key is canonical (a field map)
+    expect(a.toStorageKey('helm:tweaks')).toBeNull()
+    // the per-profile tweaks key is canonical on both apps (a field map)
+    expect(a.toStorageKey('helm:p.1.tweaks')).toBe('helm.p.1.tweaks')
     expect(d.toStorageKey('nexusmd:p.1.tweaks')).toBe('nexusmd.p.1.tweaks')
     expect(d.toStorageKey('nexusmd:p.1.lists#l1')).toBeNull()
     expect(d.toStorageKey('nexusmd:profiles')).toBeNull()
@@ -229,7 +230,7 @@ describe('platform-private keys', () => {
     // canonical forms still work
     expect(d.toStorageKey('p.1.ado.org')).toBe('nexusmd.p.1.ado.org')
     expect(d.toStorageKey('nexusmd:p.1.ado.auth')).toBe('nexusmd.p.1.ado.auth')
-    expect(a.toStorageKey('tweaks.device')).toBe('helm.tweaks')
+    expect(a.toStorageKey('tweaks.device')).toBeNull()
   })
 
   it('every id classify produces round-trips exactly', () => {
@@ -285,40 +286,25 @@ describe('tweaks', () => {
     ])
   })
 
-  it('classifies Android tweaks as a split; desktop tweaks are a per-profile field map (registry v2)', () => {
-    const want = { id: 'tweaks.account', level: 'account', split: true, accountId: 'tweaks.account', deviceId: 'tweaks.device' }
-    expect(android().classify('helm.tweaks')).toEqual(want)
-    expect(android().classify('helm.p.1.tweaks')).toEqual(want)
+  it('classifies every profile\'s tweaks as a field map on both apps; tweaks outside a profile are not synced', () => {
+    expect(android().classify('helm.tweaks')).toBeNull()
+    expect(android().classify('helm.p.1.tweaks')).toEqual({ id: 'helm:p.1.tweaks', level: 'device', kind: 'fields', auto: false, pid: '1' })
     expect(desktop().classify('nexusmd.tweaks')).toBeNull()
-    expect(desktop().classify('nexusmd.p.1.tweaks')).toEqual({ id: 'nexusmd:p.1.tweaks', level: 'account', kind: 'fields', auto: false })
+    expect(desktop().classify('nexusmd.p.1.tweaks')).toEqual({ id: 'nexusmd:p.1.tweaks', level: 'account', kind: 'fields', auto: false, pid: '1' })
   })
 
-  it('toStorageKey for both tweak ids is the namespace tweaks key (Android only)', () => {
-    expect(android().toStorageKey('tweaks.account')).toBe('helm.tweaks')
-    expect(android().toStorageKey('tweaks.device')).toBe('helm.tweaks')
+  it('no longer maps the retired split tweak ids, on either app', () => {
+    expect(android().toStorageKey('tweaks.account')).toBeNull()
+    expect(android().toStorageKey('tweaks.device')).toBeNull()
     expect(desktop().toStorageKey('tweaks.account')).toBeNull()
     expect(desktop().toStorageKey('tweaks.device')).toBeNull()
   })
 
-  it('Android tweaks follow the active profile when one is known', () => {
+  it('Android syncs every profile\'s tweaks, whatever the active profile', () => {
     const reg = createKeyRegistry({ namespace: 'helm', getActiveProfileId: () => 'abc' })
-    expect(reg.toStorageKey('tweaks.account')).toBe('helm.p.abc.tweaks')
-    expect(reg.toStorageKey('tweaks.device')).toBe('helm.p.abc.tweaks')
-    expect(reg.classify('helm.p.abc.tweaks').split).toBe(true)
-    // another profile's tweaks would collide on the same id, so they are not synced
-    expect(reg.classify('helm.p.zzz.tweaks')).toBeNull()
-    // a leftover bare key is ambiguous once an active profile is known
+    expect(reg.classify('helm.p.abc.tweaks').id).toBe('helm:p.abc.tweaks')
+    expect(reg.classify('helm.p.zzz.tweaks').id).toBe('helm:p.zzz.tweaks')
     expect(reg.classify('helm.tweaks')).toBeNull()
-    const none = createKeyRegistry({ namespace: 'helm', getActiveProfileId: () => '' })
-    expect(none.toStorageKey('tweaks.account')).toBe('helm.tweaks')
-    expect(none.classify('helm.tweaks').split).toBe(true)
-    expect(none.classify('helm.p.abc.tweaks')).toBeNull()
-  })
-
-  it('without getActiveProfileId any tweaks key shape is accepted', () => {
-    const reg = createKeyRegistry({ namespace: 'helm' })
-    expect(reg.classify('helm.tweaks').split).toBe(true)
-    expect(reg.classify('helm.p.zzz.tweaks').split).toBe(true)
   })
 
   it('desktop accepts every profile tweaks key, whatever the active profile (registry v2)', () => {
@@ -506,7 +492,7 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
 
   it('the per-profile tweaks key is a field map', () => {
     expect(desktop().classify('nexusmd.p.A.tweaks')).toEqual({
-      id: 'nexusmd:p.A.tweaks', level: 'account', kind: 'fields', auto: false,
+      id: 'nexusmd:p.A.tweaks', level: 'account', kind: 'fields', auto: false, pid: 'A',
     })
     const reg = createKeyRegistry({ namespace: 'nexusmd', getActiveProfileId: () => 'A' })
     expect(reg.classify('nexusmd.p.B.tweaks').kind).toBe('fields')
@@ -673,3 +659,65 @@ describe('isLiveSafe: items a running app can take in without a reload', () => {
     expect(desktop().isLiveSafe('helm:p.P1.tweaks#navHidden')).toBe(false)
   })
 });
+
+describe('tweaks field routing (cross-platform)', () => {
+  const desk = createKeyRegistry({ namespace: 'nexusmd' })
+  const phone = createKeyRegistry({ namespace: 'helm', getActiveProfileId: () => 'P1' })
+  const dc = desk.classify('nexusmd.p.P1.tweaks')
+  const pc = phone.classify('helm.p.P1.tweaks')
+
+  it('classifies every profile\'s tweaks key as a field map on both apps', () => {
+    expect(dc).toMatchObject({ id: 'nexusmd:p.P1.tweaks', kind: 'fields', pid: 'P1', level: 'account' })
+    expect(pc).toMatchObject({ id: 'helm:p.P1.tweaks', kind: 'fields', pid: 'P1', level: 'device' })
+    expect(phone.classify('helm.p.P2.tweaks')).toMatchObject({ id: 'helm:p.P2.tweaks', pid: 'P2' })
+    expect(phone.classify('helm.tweaks')).toBe(null)
+  })
+
+  it('routes shared fields to the same neutral id on both apps', () => {
+    for (const f of SHARED_TWEAK_FIELDS) {
+      expect(desk.routeField(dc, f)).toEqual({ id: `p.P1.tweaks#${f}`, level: 'account', shared: true })
+      expect(phone.routeField(pc, f)).toEqual({ id: `p.P1.tweaks#${f}`, level: 'account', shared: true })
+    }
+    expect(SHARED_TWEAK_FIELDS).toEqual(['theme', 'lightTheme', 'dimTheme', 'darkTheme', 'density', 'typeLabels', 'quickLinks', 'showMarkdown'])
+  })
+
+  it('routes homeWidgets to widget records and this device\'s placement', () => {
+    expect(desk.routeField(dc, 'homeWidgets')).toEqual({ widgets: true, base: 'p.P1.widgets', placementId: 'nexusmd:p.P1.widgetPlacement' })
+    expect(phone.routeField(pc, 'homeWidgets')).toEqual({ widgets: true, base: 'p.P1.widgets', placementId: 'helm:p.P1.widgetPlacement' })
+  })
+
+  it('keeps every other field private: desktop dashLayouts per device, Android fields per device', () => {
+    expect(desk.routeField(dc, 'dashLayouts')).toEqual({ id: 'nexusmd:p.P1.tweaks#dashLayouts', level: 'device' })
+    expect(desk.routeField(dc, 'navOrder')).toEqual({ id: 'nexusmd:p.P1.tweaks#navOrder', level: 'account' })
+    expect(phone.routeField(pc, 'widgetOrder')).toEqual({ id: 'helm:p.P1.tweaks#widgetOrder', level: 'device' })
+    expect(desk.routeField(dc, '__proto__')).toBe(null)
+    expect(desk.routeField(desk.classify('nexusmd.p.P1.md_documents'), 'theme')).toBe(null)
+  })
+
+  it('resolves the shared ids to this app\'s tweaks key for that profile', () => {
+    expect(desk.resolveShared('p.P1.tweaks#theme')).toEqual({ kind: 'field', key: 'nexusmd.p.P1.tweaks', field: 'theme', level: 'account', auto: false, shared: true })
+    expect(phone.resolveShared('p.P2.tweaks#quickLinks')).toMatchObject({ kind: 'field', key: 'helm.p.P2.tweaks', field: 'quickLinks' })
+    expect(phone.resolveShared('p.P1.widgets#w1')).toEqual({ kind: 'widget', key: 'helm.p.P1.tweaks', widgetId: 'w1', level: 'account', auto: false, shared: true })
+    expect(desk.resolveShared('nexusmd:p.P1.widgetPlacement')).toEqual({ kind: 'placement', key: 'nexusmd.p.P1.tweaks', level: 'device', auto: false })
+  })
+
+  it('resolves nothing else: other fields, the other app\'s placement, junk', () => {
+    expect(desk.resolveShared('p.P1.tweaks#navOrder')).toBe(null)
+    expect(desk.resolveShared('helm:p.P1.widgetPlacement')).toBe(null)
+    expect(desk.resolveShared('p.P1.ado.org')).toBe(null)
+    expect(desk.resolveShared(42)).toBe(null)
+  })
+
+  it('no longer maps the retired Android tweaks halves', () => {
+    expect(phone.toStorageKey('tweaks.account')).toBe(null)
+    expect(phone.toStorageKey('tweaks.device')).toBe(null)
+  })
+
+  it('names the profile of the new ids and lets open screens take them in', () => {
+    expect(desk.profileOf('p.P1.widgets#w1')).toBe('P1')
+    expect(desk.profileOf('nexusmd:p.P1.widgetPlacement')).toBe('P1')
+    for (const id of ['p.P1.tweaks#theme', 'p.P1.widgets#w1', 'nexusmd:p.P1.widgetPlacement']) expect(desk.isLiveSafe(id)).toBe(true)
+    expect(phone.isLiveSafe('helm:p.P1.widgetPlacement')).toBe(true)
+    expect(desk.isLiveSafe('p.P1.ado.org')).toBe(false)
+  })
+})
