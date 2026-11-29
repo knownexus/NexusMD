@@ -2,7 +2,7 @@
 // stays on its device, and a differing setting is asked about rather than overwritten.
 import { describe, it, expect } from 'vitest'
 import { generateContainerKey, encryptJson, opaqueId } from '../src/modules/account/crypto.js'
-import { fakeServer, device } from './helpers/account-fakes.js'
+import { fakeServer, device, decryptAll } from './helpers/account-fakes.js'
 
 const PROFILES = JSON.stringify([{ id: 'P1', name: 'Work' }])
 const w = (id, type = 'pr', config = {}) => ({ id, type, config })
@@ -66,8 +66,12 @@ describe('cross-platform tweaks sync', () => {
     expect(tw(desk, 'nexusmd')).toMatchObject({ theme: 'dark', quickLinks: [{ label: 'X', url: 'https://x', color: 'red' }] })
   })
 
-  it('a different theme on both sides is asked about, on Android too', async () => {
-    const { phone, desk } = await pair({ theme: 'dark' }, { theme: 'light' })
+  it('after an upgrade, a different theme on both sides is asked about, on Android too', async () => {
+    const { phone, desk } = await pair({}, {})
+    await desk.sync.syncNow() // both devices synced before (the old version)
+    await phone.sync.syncNow()
+    phone.storage.setItem('helm.p.P1.tweaks', JSON.stringify({ theme: 'dark' }))
+    desk.storage.setItem('nexusmd.p.P1.tweaks', JSON.stringify({ theme: 'light' }))
     await desk.sync.syncNow()
     await phone.sync.syncNow()
     expect(tw(phone, 'helm').theme).toBe('dark')
@@ -84,5 +88,36 @@ describe('cross-platform tweaks sync', () => {
     await desk.sync.syncNow()
     expect(tw(desk, 'nexusmd').theme).toBe('light')
     expect(desk.sync.conflicts()).toEqual([])
+  })
+
+  it('a widget that arrives while the tweaks key does not parse waits, and is never deleted once the key is mended', async () => {
+    const { phone, desk } = await pair({}, { homeWidgets: [w('d1', 'builds')] })
+    await phone.sync.syncNow()
+    phone.storage.setItem('helm.p.P1.tweaks', '{broken')
+    await desk.sync.syncNow()
+    await phone.sync.syncNow()
+    expect(phone.storage.getItem('helm.p.P1.tweaks')).toBe('{broken')
+    phone.storage.setItem('helm.p.P1.tweaks', JSON.stringify({ theme: 'light' })) // the app writes the key again
+    await phone.sync.syncNow()
+    await desk.sync.syncNow()
+    expect(tw(desk, 'nexusmd').homeWidgets.map((x) => x.id)).toEqual(['d1'])
+    expect(tw(phone, 'helm').homeWidgets.map((x) => x.id)).toEqual(['d1'])
+  })
+
+  it('purging a profile deletes its shared tweaks and widgets on the server', async () => {
+    const { srv, ck, desk } = await pair({}, { theme: 'dark', homeWidgets: [w('a')] })
+    await desk.sync.syncNow()
+    expect(await desk.sync.purgeProfile('P1')).toEqual({})
+    const items = await decryptAll(srv, ck)
+    expect(items['p.P1.tweaks#theme'].deleted).toBe(true)
+    expect(items['p.P1.widgets#a'].deleted).toBe(true)
+  })
+
+  it('a new device that never synced takes the account\'s shared settings instead of asking', async () => {
+    const { phone, desk } = await pair({ theme: 'system', density: 'balanced' }, { theme: 'dark', density: 'compact' })
+    await desk.sync.syncNow()
+    await phone.sync.syncNow()
+    expect(phone.sync.conflicts()).toEqual([])
+    expect(tw(phone, 'helm')).toMatchObject({ theme: 'dark', density: 'compact' })
   })
 })

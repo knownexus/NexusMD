@@ -172,8 +172,9 @@ and per profile (above); only the sidebar width, the active profile and the app 
 | Device | App preferences that belong to one install: on Windows, close to tray, zoom, open at login and disabled apps |
 
 Android and desktop share the rows marked *both apps* for the same profile. A widget added on one appears at the end on
-the other, at its default width; moving or resizing it there changes only that device. The first time both already hold
-different settings, Settings, Data & sync lists each one to choose from; widgets from both are kept. Older app versions
+the other, at its default width; moving or resizing it there changes only that device. When two devices that synced before
+both hold different settings, Settings, Data & sync lists each one to choose from; widgets from both are kept. A device
+signing in for the first time takes the account's settings. Older app versions
 keep syncing these settings the old way among themselves until they are updated.
 
 Not synced:

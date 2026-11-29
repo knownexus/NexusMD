@@ -27,7 +27,7 @@ import { purgeProfileLocal } from './account-clear.js'
 import {
   DEVICE_CONTEXT, isPlainObject, hashOf, fingerprint, loadMeta, saveMeta, readSnapshot,
   resolveTarget, validValue, localChanged, stampChanges, unchangedSince, writeLocal, mergeRaw,
-  encodeItem, decodeDeviceBlob, decodeChange, fetchFeed, stableJson, readSnapshot as readState, listUnpushed,
+  encodeItem, decodeDeviceBlob, decodeChange, fetchFeed, stableJson, readSnapshot as readState, listUnpushed, CONTAINED,
 } from './account-sync-state.js'
 
 // A secret's remote value in a conflict is kept sealed under the container key: meta lives in
@@ -232,7 +232,7 @@ export function createAccountSync({
     const m = meta.entries[remote.id]
     // A record or field whose container does not parse is never written (that would drop the
     // other records): it waits until the key is readable again.
-    const inContainer = target.kind === 'record' || target.kind === 'field'
+    const inContainer = CONTAINED.has(target.kind)
     if (isUnreadable(remote.id) && (inContainer || (m && m.changedAt != null))) return 'held'
     const remoteHash = remote.deleted ? null : await fingerprint(target, remote.value, ck)
     const merger = target.kind === 'plain' && registry.mergers && registry.mergers[remote.id]
@@ -273,7 +273,10 @@ export function createAccountSync({
       delete meta.conflicts[id]
       return 'same'
     }
-    const take = m ? !localChanged(m, local) : (!local || !!(registry.wasDeviceLevelInM1 && registry.wasDeviceLevelInM1(id)))
+    // A device that has never finished a sync holds only what its app starts with: it takes the account's shared values
+    // rather than asking about defaults nobody chose. A device that synced before (an upgrade) is asked.
+    const fresh = !!target.shared && meta.lastSyncAt == null
+    const take = m ? !localChanged(m, local) : (!local || fresh || !!(registry.wasDeviceLevelInM1 && registry.wasDeviceLevelInM1(id)))
     if (take) {
       if (!(await unchangedSince(ctx, target, state.rawOf(id)))) return 'held'
       meta.entries[id] = record()
@@ -578,7 +581,9 @@ export function createAccountSync({
       out.push({ id, value: e.value, hash: e.hash, deleted: false, ifMatch: (m && m.revision) || 0, updatedAt })
     }
     for (const [id, m] of Object.entries(meta.entries)) {
-      if (m.level !== 'account' || m.deleted || !(m.revision > 0) || snap.has(id) || isUnavailable(id) || meta.conflicts[id]) continue
+      // An absent tweaks key leaves its items unavailable (never deleted), except for a profile purged for good.
+      const keep = isUnavailable(id) && !purged.has(profileOfId(id))
+      if (m.level !== 'account' || m.deleted || !(m.revision > 0) || snap.has(id) || keep || meta.conflicts[id]) continue
       if (!inScope(id)) continue
       if (meta.pendingPurges[profileOfId(id)]) continue // its data is kept until the owner confirms
       const target = resolveTarget(registry, id)

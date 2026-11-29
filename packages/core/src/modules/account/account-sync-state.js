@@ -128,7 +128,7 @@ function splitSubId(id) {
 }
 
 // Item kinds that live inside a container key (a collection or the tweaks field map).
-const CONTAINED = new Set(['record', 'field', 'widget', 'placement'])
+export const CONTAINED = new Set(['record', 'field', 'widget', 'placement'])
 
 /** Where a canonical id lives on this device, or null (other platform, account secret, not synced). */
 export function resolveTarget(registry, id) {
