@@ -46,6 +46,8 @@ test('switching off the screen the app starts on opens the next one instead', as
     await openWorkScreens(win)
     await screenRow(win, 'Dashboard').locator('label.tgl').click()
     await expect(item(win, 'Dashboard')).toHaveCount(0)
+    // A start, not a reload: a reload comes back to the screen the window was on (Settings).
+    await win.evaluate(() => sessionStorage.removeItem('nexusmd.view'))
     await win.reload()
     // Dashboard was the start screen; now the app opens on the first sidebar entry still on.
     await expect(item(win, 'Settings')).toHaveCount(1, { timeout: 15_000 })
