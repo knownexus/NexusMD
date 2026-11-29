@@ -23,7 +23,12 @@
 /* The branch list's width is dragged with the divider beside it (--gw-list, list-resizer.jsx), but
    never past half the page, so the changes always keep room. */
 .nx-gw-body { flex: 1; min-height: 0; display: grid; grid-template-columns: min(var(--gw-list, 272px), 50%) 6px minmax(0, 1fr); }
-.nx-gw-body[data-list="hidden"] { grid-template-columns: minmax(0, 1fr); }
+.nx-gw-body[data-list="hidden"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+/* With the list hidden on GitHub, the repository's name opens the menu of the others (no overflow: hidden, which would clip it). */
+.nx-gw-repo-menu { margin: 0; min-width: 0; font-size: 16px; }
+.nx-gw-repo-pick { max-width: 100%; padding: 2px 4px; margin-left: -4px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.nx-gw-repo-pick:hover { background: var(--surface-3); }
+.nx-gw-repo-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* GitHub: the repository list (no divider to drag) beside the chosen repository. */
 .nx-gw-body[data-list="github"] { grid-template-columns: min(var(--gw-list, 272px), 50%) 6px minmax(0, 1fr); }
 .nx-gw-body[data-list="github"] ul.nx-gw-list { list-style: none; margin: 0; padding: 0; gap: 4px; }

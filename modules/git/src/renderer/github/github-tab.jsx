@@ -3,6 +3,7 @@ import { githubRepoFromRemote, worktreeId } from '@nexusmd/core'
 import { Icon } from '@nexusmd/ui'
 import { setGitConfig, getGitConfig, LIST_WIDTH } from '../git-config.js'
 import { PaneResizer, usePaneWidth } from '../pane-resizer.jsx'
+import { PopoverMenu } from '../popover-menu.jsx'
 import { useGithub } from './use-github.js'
 import { GithubRepoPane } from './github-repo-pane.jsx'
 import { githubFileActions } from './github-open.js'
@@ -90,9 +91,11 @@ export function GithubTab({ host, adapter, config, snapshot, onOpenLocal }) {
     : []
   const fileActionsFor = branch => githubFileActions({ host, client, repo: chosen, branch, local: localTrees })
   const counts = { prs: prsOf(chosen).length, issues: issuesOf(chosen).length }
+  // The same setting as the Local view's list; hidden, the repository's name is the way to another one.
+  const listHidden = config.view.list === 'hidden'
   return (
-    <div className="nx-gw-body" data-list="github" ref={bodyRef} style={{ '--gw-list': `${list.width}px` }}>
-      <nav aria-label="GitHub" className="nx-gw-aside">
+    <div className="nx-gw-body" data-list={listHidden ? 'hidden' : 'github'} ref={bodyRef} style={{ '--gw-list': `${list.width}px` }}>
+      {!listHidden && <nav aria-label="GitHub" className="nx-gw-aside">
         <ul aria-label="GitHub repositories" className="nx-gw-list">
           {repos.map(repo => {
             const local = copies[repo.toLowerCase()]
@@ -120,12 +123,21 @@ export function GithubTab({ host, adapter, config, snapshot, onOpenLocal }) {
             )
           })}
         </ul>
-      </nav>
-      <PaneResizer label="Resize repository list" width={list.width} fallback={LIST_WIDTH} boxRef={bodyRef} onDrag={list.onDrag} onDone={list.onDone} />
+      </nav>}
+      {!listHidden && <PaneResizer label="Resize repository list" width={list.width} fallback={LIST_WIDTH} boxRef={bodyRef} onDrag={list.onDrag} onDone={list.onDone} />}
       <section aria-label="GitHub repository" className="nx-gw-main">
         <header className="nx-gw-dhead nx-gw-gh-head">
           <div className="nx-gw-dhead-row">
-            <div className="nx-gw-dhead-branch"><h3 className="nx-gw-branch-name">{chosen}</h3></div>
+            <div className="nx-gw-dhead-branch">
+              {listHidden && chosen
+                ? (
+                  <h3 className="nx-gw-repo-menu">
+                    <PopoverMenu label={`${chosen} ▾`} menuLabel="Repositories" align="left" buttonClassName="nx-gw-repo-pick"
+                      items={repos.map(repo => ({ label: repo, checked: repo === chosen, hint: plural(prsOf(repo).length, 'open PR', 'open PRs'), onSelect: () => choose(repo) }))} />
+                  </h3>
+                )
+                : <h3 className="nx-gw-branch-name">{chosen}</h3>}
+            </div>
             <div className="nx-gw-dhead-meta">
               <span>{plural(counts.prs, 'open pull request', 'open pull requests')}</span>
               <span>{plural(counts.issues, 'open issue', 'open issues')}</span>
