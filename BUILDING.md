@@ -90,7 +90,7 @@ npm -w apps/desktop run build:renderer
 # Full platform packages (renderer + electron-builder)
 npm -w apps/desktop run build:win     # NSIS installer + portable .exe → dist/desktop/
 npm -w apps/desktop run build:mac     # DMG + ZIP → dist/desktop/
-npm -w apps/desktop run build:linux   # AppImage → dist/desktop/
+npm -w apps/desktop run build:linux   # AppImage + .rpm → dist/desktop/ (the .rpm needs rpmbuild; on Fedora also libxcrypt-compat)
 ```
 
 ### Publish

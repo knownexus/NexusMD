@@ -33,6 +33,10 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # electron-builder's rpm target shells out to rpmbuild, which the Ubuntu runner lacks.
+      - name: Install rpmbuild
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
       # build:{win,mac,linux} build the Vite renderer then run electron-builder.
       - name: Package + publish
         run: ${{ matrix.build_cmd }}
