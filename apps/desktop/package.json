@@ -7,6 +7,7 @@
   "main": "electron/main.cjs",
   "author": "Knownexus",
   "license": "MIT",
+  "homepage": "https://github.com/knownexus/NexusMD",
   "scripts": {
     "dev": "vite",
     "test": "vitest run",
@@ -127,10 +128,18 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "rpm",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "assets/icon.png",
-      "executableName": "nexusmd"
+      "executableName": "nexusmd",
+      "category": "Office",
+      "maintainer": "Knownexus <19297623+knownexus@users.noreply.github.com>"
     },
     "fileAssociations": [
       {
@@ -191,6 +200,9 @@
         "role": "Editor"
       }
     ],
+    "rpm": {
+      "artifactName": "${productName}-${version}.${arch}.${ext}"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
