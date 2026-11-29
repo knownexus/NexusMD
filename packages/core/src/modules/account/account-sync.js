@@ -143,7 +143,9 @@ export function createAccountSync({
     }
     return removed
   }
-  const ownerEdited = (target) => queues && target.level === 'account' && !target.auto && target.kind !== 'tweaks'
+  // Account-level values the person edits go to the conflict queue on desktop, and on Android for the ids both apps
+  // share (target.shared), so a setting changed on two platforms is asked about rather than overwritten.
+  const ownerEdited = (target) => (queues || !!target.shared) && target.level === 'account' && !target.auto && target.kind !== 'tweaks'
 
   // ---- local observation -------------------------------------------------------------
 
@@ -353,7 +355,7 @@ export function createAccountSync({
       value = e ? e.value : null
     } else if (choice && typeof choice.value === 'string') {
       value = choice.value
-      if (target.kind === 'record' || target.kind === 'field') {
+      if (target.kind === 'record' || target.kind === 'field' || target.kind === 'widget' || target.kind === 'placement') {
         try { value = stableJson(JSON.parse(value)) } catch { value = null }
       }
       if (value == null || !validValue(target, value)) throw new AccountError('invalid', 0, 'The value does not fit this item')

@@ -262,8 +262,14 @@ export async function readSnapshot({ registry, storage, secure, metaKey }, ck) {
     return t && CONTAINED.has(t.kind) ? t.key : null
   }
   const isUnreadable = (id) => unreadable.has(id) || unreadableKeys.has(containerKeyOf(id))
+  // A profile's tweaks key that is absent altogether (reset, never written yet) says nothing about its fields and
+  // widgets: they are repaired from the account, never deleted from it. A key that exists but lacks one does delete it.
+  const inAbsentFieldMap = (id) => {
+    const key = containerKeyOf(id)
+    return !!key && !containers.has(key) && registry.classify(key)?.kind === 'fields'
+  }
   const isUnavailable = (id) => isUnreadable(id)
-    || (!snap.has(id) && resolveTarget(registry, id)?.kind === 'tweaks')
+    || (!snap.has(id) && (resolveTarget(registry, id)?.kind === 'tweaks' || inAbsentFieldMap(id)))
   const rawOf = (id) => {
     const key = containerKeyOf(id)
     if (key) return containers.has(key) ? containers.get(key) : null // the race check looks at the whole container

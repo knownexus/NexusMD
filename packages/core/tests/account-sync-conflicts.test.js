@@ -97,7 +97,7 @@ describe('conflict queue', () => {
     const tweaks = JSON.parse(b.storage.getItem(T))
     expect(tweaks.fontScale).toBe(1.2) // was per device in M1: the server's view setting is adopted
     expect(tweaks.theme).toBe('light') // an account field the owner set: a conflict, kept
-    expect(b.sync.conflicts().map(c => [c.id, c.kind])).toEqual([['nexusmd:p.A.tweaks#theme', 'field']])
+    expect(b.sync.conflicts().map(c => [c.id, c.kind])).toEqual([['p.A.tweaks#theme', 'field']])
   })
 
   it('record deleted on A and edited on B is a conflict on whichever syncs second', async () => {
