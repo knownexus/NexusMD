@@ -26,7 +26,7 @@
 .nx-gw-body[data-list="hidden"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 /* With the list hidden on GitHub, the repository's name opens the menu of the others (no overflow: hidden, which would clip it). */
 .nx-gw-repo-menu { margin: 0; min-width: 0; font-size: 16px; }
-.nx-gw-repo-pick { max-width: 100%; padding: 2px 4px; margin-left: -4px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.nx-gw-repo-pick { max-width: 100%; padding: 2px 4px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .nx-gw-repo-pick:hover { background: var(--surface-3); }
 .nx-gw-repo-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .nx-gw-repo-menu .nx-gw-menu { max-height: 60vh; overflow: auto; }
@@ -36,7 +36,7 @@
 .nx-gw-dhead-actions a.btn { text-decoration: none; }
 /* The Local / GitHub switch, beside the screen title in the top bar (or the page heading). */
 .nx-gw-mode { flex: none; }
-.nx-gw-head-note { font-size: 12.5px; color: var(--text-muted); }
+.nx-gw-head-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--text-muted); }
 .nx-gw-gh-repo { position: relative; }
 .nx-gw-gh-owner { color: var(--text-muted); font-weight: 500; }
 .nx-gw-gh-repo[data-local] .nx-gw-row-meta { padding-right: 64px; }
@@ -374,7 +374,8 @@
 @container nx-page (max-width: 720px) {
   .nx-gw-changes { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(320px, 1fr) auto; }
   .nx-gw-changes > .nx-rail, .nx-gw-changes > .nx-rail-strip { width: auto; border-left: 0; border-top: 1px solid var(--border); }
-  .nx-gw-files-resizer, .nx-gw-fx-resizer { display: none; }
+  /* The files box stays side by side, so its tree divider stays: without it the preview moves into the divider's 6px column. */
+  .nx-gw-files-resizer { display: none; }
   .nx-gw-files { border-right: 0; border-bottom: 1px solid var(--border); max-height: 60vh; }
 }
 .nx-gw-diff-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px 10px; min-height: 42px; padding: 0 14px; border-bottom: 1px solid var(--surface-3); }
@@ -699,13 +700,13 @@
 .nx-gw-pathbar-crumbs .crumb { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .nx-gw-pathbar-crumbs .crumb.last { flex: none; max-width: 100%; font-weight: 600; color: var(--text); }
 .nx-gw-pathbar-crumbs .sep { flex: none; color: var(--text-muted); }
-.nx-gw-pathbar-end { flex: none; margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.nx-gw-pathbar-end { flex: 0 1 auto; min-width: 0; margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; }
 .nx-gw-fx-status { flex: none; display: flex; align-items: center; gap: 14px; height: 26px; padding: 0 14px; border-top: 1px solid var(--border); background: var(--surface); font: 11px var(--mono); color: var(--text-muted); }
 .nx-gw-fx-diff { flex: 1; min-height: 0; overflow: auto; padding: 0 8px; }
 .cm-line.nx-gw-changed-line { background: var(--warning-soft); box-shadow: inset 2px 0 0 var(--warning); }
 
 /* ---------- Files tab right-hand panel ---------- */
-.nx-gw-fx[data-rail] { grid-template-columns: min(var(--gw-fx, 300px), 35%) 6px minmax(0, 1fr) var(--gw-rail, 290px); transition: grid-template-columns .22s cubic-bezier(0.4, 0, 0.2, 1); }
+.nx-gw-fx[data-rail] { grid-template-columns: min(var(--gw-fx, 300px), 35%) 6px minmax(0, 1fr) min(var(--gw-rail, 290px), 30%); transition: grid-template-columns .22s cubic-bezier(0.4, 0, 0.2, 1); }
 .nx-gw-rail-head { padding-right: 28px; min-height: 24px; }
 .nx-gw-rail-file { font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .nx-gw-rail-dir { font: 11px var(--mono); color: var(--text-muted); overflow-wrap: anywhere; }
@@ -736,6 +737,7 @@
 .nx-gw-gh-head .nx-gw-dhead-row { padding-bottom: 8px; }
 /* The counts keep their own width, so beside a long name they move below it instead of stacking one per line. */
 .nx-gw-gh-head .nx-gw-dhead-meta { flex: 1 1 auto; }
+.nx-gw-gh-head .nx-gw-dhead-branch { flex: 0 0 auto; max-width: 100%; }
 
 /* ---------- The Changed pin: a few rows, then a scrolling list on request ---------- */
 .nx-gw-pin-list[data-open] { max-height: 240px; overflow: auto; }

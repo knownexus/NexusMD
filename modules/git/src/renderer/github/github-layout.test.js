@@ -30,6 +30,26 @@ describe('the Git page in a narrow window', () => {
     expect(rule('.nx-gw-pathbar')).toMatch(/flex-wrap:\s*wrap/)
     expect(rule('.nx-gw-pathbar')).toMatch(/min-height:\s*40px/)
   })
+  it('keeps every column of the files box filled: hiding the tree divider put the preview in its 6px column', () => {
+    expect(css).not.toMatch(/\.nx-gw-fx-resizer[^{}]*\{[^}]*display:\s*none/)
+  })
+  it('keeps the details panel to 30% of the files box, so the preview stays readable', () => {
+    expect(rule('.nx-gw-fx[data-rail]')).toMatch(/min\(var\(--gw-rail, 290px\), 30%\)/)
+  })
+  it('gives the repository name its own width, and cuts the top bar note short before it wraps', () => {
+    expect(rule('.nx-gw-gh-head .nx-gw-dhead-branch')).toMatch(/flex:\s*0 0 auto/)
+    expect(rule('.nx-gw-gh-head .nx-gw-dhead-branch')).toMatch(/max-width:\s*100%/)
+    expect(rule('.nx-gw-head-note')).toMatch(/text-overflow:\s*ellipsis/)
+    expect(rule('.nx-gw-head-note')).toMatch(/min-width:\s*0/)
+  })
+  it('wraps the controls at the end of the path bar, so none is cut off in a narrow preview', () => {
+    expect(rule('.nx-gw-pathbar-end')).toMatch(/flex-wrap:\s*wrap/)
+    expect(rule('.nx-gw-pathbar-end')).toMatch(/min-width:\s*0/)
+    expect(rule('.nx-gw-pathbar-end')).not.toMatch(/flex:\s*none/)
+  })
+  it('keeps the menu arrow beside the repository name: a negative margin made the button wrap', () => {
+    expect(rule('.nx-gw-repo-pick')).not.toMatch(/margin[^;]*-\d/)
+  })
   it('scrolls a long repository menu', () => {
     expect(rule('.nx-gw-repo-menu .nx-gw-menu')).toMatch(/max-height:[^;]+;\s*overflow:\s*auto/)
   })
