@@ -4,7 +4,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile(
     Path.Combine(builder.Environment.ContentRootPath, "appsettings.user.json"),
     optional: true,
-    reloadOnChange: true);
+    // The same switch the default appsettings.json sources honour; test hosts turn it off.
+    reloadOnChange: builder.Configuration.GetValue("hostBuilder:reloadConfigOnChange", true));
 
 // JWT bearer auth. Jwt:SigningKey must be >= 32 bytes; outside Development it is mandatory.
 // Resolved lazily (after the host's final configuration is built) so that test hosts and
