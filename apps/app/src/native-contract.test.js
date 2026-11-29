@@ -249,3 +249,25 @@ describe('Opening text files: only text is taken, and its type is passed on', ()
     expect(js).toContain('isMarkdownFile(file)')
   })
 })
+
+describe('Home-screen widgets can be read', () => {
+  const java = fs.readFileSync(path.join(javaDir, 'NexusWidgetProvider.java'), 'utf8')
+
+  it('draws its text opaque: Android reads a colour with no alpha byte as fully transparent', () => {
+    for (const name of ['text', 'muted']) {
+      const colours = java.match(new RegExp(`int ${name} = night \\? (0x[0-9A-Fa-f]+) : (0x[0-9A-Fa-f]+);`))?.slice(1)
+      expect(colours, name).toHaveLength(2)
+      for (const colour of colours) expect(colour, name).toMatch(/^0xFF[0-9A-F]{6}$/i)
+    }
+    // Every text colour is one of those two, so none slips in unchecked.
+    const used = [...java.matchAll(/setTextColor\([^,]+,\s*([^)]+)\)/g)].map(m => m[1])
+    expect(used.length).toBeGreaterThan(0)
+    expect(used.filter(c => c !== 'text' && c !== 'muted')).toEqual([])
+  })
+
+  it('makes the background see-through with the image alpha, not with the colour filter', () => {
+    // The filter is blended over the opaque shape: an alpha there mixes the two colours and leaves the widget solid.
+    expect(java).toMatch(/setInt\(R\.id\.widget_bg, "setColorFilter", Color\.rgb\(/)
+    expect(java).toMatch(/setInt\(R\.id\.widget_bg, "setImageAlpha", alpha\)/)
+  })
+})
