@@ -95,6 +95,18 @@ describe('GithubTab', () => {
   })
 
 
+  it('marks the repositories that have a Local button, and the tab that is showing', async () => {
+    setup()
+    await screen.findByRole('button', { name: /^Open local copy [(]/ })
+    expect(repoItem('acme/web').hasAttribute('data-local')).toBe(true)
+    expect(repoItem('acme/api').hasAttribute('data-local')).toBe(false)
+    const pane = document.querySelector('.nx-gw-gh-pane')
+    expect(pane.getAttribute('data-view')).toBe('prs')
+    fireEvent.click(screen.getByRole('tab', { name: 'Files' }))
+    expect(pane.getAttribute('data-view')).toBe('files')
+    await flushPromises()
+  })
+
   describe('with the repository list hidden', () => {
     const hide = () => setGitConfig({ view: { ...getGitConfig().view, list: 'hidden' } })
 

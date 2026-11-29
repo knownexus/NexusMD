@@ -102,7 +102,7 @@ export function GithubTab({ host, adapter, config, snapshot, onOpenLocal }) {
             const cut = repo.indexOf('/') + 1
             const prs = prsOf(repo).length
             return (
-              <li key={repo} aria-label={repo} className="nx-gw-gh-repo">
+              <li key={repo} aria-label={repo} className="nx-gw-gh-repo" data-local={local ? '' : undefined}>
                 <button type="button" className="nx-gw-row" aria-current={repo === chosen ? 'true' : undefined} onClick={() => choose(repo)}
                   aria-label={`${repo}, ${plural(prs, 'open PR', 'open PRs')}, ${plural(issuesOf(repo).length, 'issue', 'issues')}`}>
                   <span className="nx-gw-dot" data-tone={prs ? 'info' : 'muted'} />
