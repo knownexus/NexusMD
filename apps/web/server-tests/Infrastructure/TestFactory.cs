@@ -27,6 +27,12 @@ public sealed class TestFactory : WebApplicationFactory<Program>
     /// </summary>
     public IDictionary<string, string?> Overrides { get; } = new Dictionary<string, string?>();
 
+    // A config file watcher holds an inotify instance until its host is disposed, and Linux allows 128 per
+    // user, fewer than the suite's hosts. WebApplication.CreateBuilder reads it from the environment before it
+    // adds the files, so it is set once for the whole test process.
+    static TestFactory() =>
+        Environment.SetEnvironmentVariable("DOTNET_hostBuilder__reloadConfigOnChange", "false");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         Directory.CreateDirectory(Path.Combine(ContentRoot, "wwwroot"));
