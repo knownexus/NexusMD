@@ -1,12 +1,25 @@
 import React from 'react'
 import { CodeEditor, languageForPath } from '@nexusmd/editor-kit/code-editor.jsx'
 import { findMatches } from '@nexusmd/core'
-import { useFind, FindBar, useFindShortcut, useDomFind } from '@nexusmd/ui'
+import { useFind, FindBar, useFindShortcut, useDomFind, useMarkdownTextSize, useCtrlWheelTextSize, TextSizeControls } from '@nexusmd/ui'
 import { ipcMessage } from './use-git-actions.js'
 import { fileStats, formatSize } from './file-stats.js'
 
 // Given to the find hooks while there is nothing to search: closed, and Ctrl+F does nothing.
 const NO_FIND = { open: false, query: '', matchCase: false, index: 0, count: 0, report() {}, setOpen() {} }
+
+/** The preview's text size buttons, for the path bar. The size is the app's one text size, as rendered Markdown uses. */
+export function PreviewTextSize() {
+  const [size, setSize] = useMarkdownTextSize()
+  return <TextSizeControls size={size} onChange={setSize} />
+}
+
+// Ctrl+scroll over what is inside changes the text size. A component of its own so that it is mounted with the
+// content: the wheel listener is bound once, and the preview is drawn before its file has loaded.
+function Zoomable({ rootRef, size, setSize, children }) {
+  useCtrlWheelTextSize(rootRef, size, setSize)
+  return <div ref={rootRef} style={{ display: 'contents' }}>{children}</div>
+}
 
 /**
  * A file's text, read-only and highlighted, for the explorer's preview. `load()` resolves
@@ -18,6 +31,7 @@ const NO_FIND = { open: false, query: '', matchCase: false, index: 0, count: 0, 
  */
 export function TextPreview({ path, load, loadKey, extra = null, markedLines = null, showStatus = false, renderText = null, line = null, findQuery = null, findToken = null }) {
   const [state, setState] = React.useState({ status: 'loading' })
+  const [textSize, setTextSize] = useMarkdownTextSize()
   const latest = React.useRef(load)
   latest.current = load
   React.useEffect(() => {
@@ -70,19 +84,19 @@ export function TextPreview({ path, load, loadKey, extra = null, markedLines = n
   if (state.status === 'note') return <div className="nx-gw-fx-note nx-gw-fx-pad">{state.note}{extra && <> {extra}</>}</div>
   if (renderText) {
     return (
-      <div ref={rootRef} style={{ display: 'contents' }}>
+      <Zoomable rootRef={rootRef} size={textSize} setSize={setTextSize}>
         <FindBar find={find} />
         <div ref={renderedRef} style={{ display: 'contents' }}>{renderText(state.text)}</div>
-      </div>
+      </Zoomable>
     )
   }
   const stats = showStatus ? fileStats(state.text, path) : null
   return (
-    <div ref={rootRef} style={{ display: 'contents' }}>
+    <Zoomable rootRef={rootRef} size={textSize} setSize={setTextSize}>
       <FindBar find={find} />
       <div className="nx-gw-fx-code">
         <CodeEditor key={path} value={state.text} language={languageForPath(path)} ariaLabel={`Preview of ${path}`} readOnly lineClasses={lineClasses} line={line}
-          apiRef={codeApi} onFind={() => find.setOpen(true)} />
+          fontSize={Math.round(12 * textSize) / 100} apiRef={codeApi} onFind={() => find.setOpen(true)} />
       </div>
       {stats && (
         <div role="status" aria-label="File details" className="nx-gw-fx-status">
@@ -93,6 +107,6 @@ export function TextPreview({ path, load, loadKey, extra = null, markedLines = n
           <span>{stats.encoding}</span>
         </div>
       )}
-    </div>
+    </Zoomable>
   )
 }

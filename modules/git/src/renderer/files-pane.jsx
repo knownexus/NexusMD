@@ -16,7 +16,7 @@ import { useRecentFiles } from './use-recent-files.js'
 import { relativeTime } from './history-pane.jsx'
 import { Icon, Segmented, pinToHome } from '@nexusmd/ui'
 import { localPinTarget } from './shortcut-open.js'
-import { TextPreview } from './file-preview.jsx'
+import { TextPreview, PreviewTextSize } from './file-preview.jsx'
 import { RepoSearchPanel } from './repo-search-panel.jsx'
 import { ImageView } from './image-view.jsx'
 import { isImagePath } from './image-types.js'
@@ -167,6 +167,7 @@ function LocalPreview({ path, change, d, worktreePath, version, repoName, view, 
         {change && !image && (
           <Segmented size="sm" ariaLabel="File or diff" value={view} onChange={onView} options={[{ id: 'file', label: 'File' }, { id: 'diff', label: 'Diff' }]} />
         )}
+        {!image && !showDiff && <PreviewTextSize />}
       </PathBar>
       {image
         ? <div className="nx-gw-fx-pad"><ImageView name={path} loadKey={`${path}\0${version}`} load={() => d.adapter.readImage(d.repo, worktreePath, d.registered, path, 'working')} emptyText="This file isn’t there any more." /></div>

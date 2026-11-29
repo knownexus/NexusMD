@@ -23,6 +23,13 @@ describe('CodeEditor', () => {
     const small = render(<CodeEditor value="x" language="text" onChange={() => {}} ariaLabel="x" minHeight={96} />)
     expect(hostOf(small.container).style.minHeight).toBe('96px')
   })
+  it('draws at the font size it is given, and at its own without one', () => {
+    const hostOf = c => c.querySelector('.cm-editor').parentElement
+    const { container, rerender } = render(<CodeEditor value="x" language="text" ariaLabel="x" />)
+    expect(hostOf(container).style.getPropertyValue('--nx-code-size')).toBe('')
+    rerender(<CodeEditor value="x" language="text" ariaLabel="x" fontSize={15} />)
+    expect(hostOf(container).style.getPropertyValue('--nx-code-size')).toBe('15px')
+  })
   it('replaces the document when the value changes from outside', () => {
     const { container, rerender } = render(<CodeEditor value="one" language="text" onChange={() => {}} ariaLabel="x" />)
     rerender(<CodeEditor value="two" language="text" onChange={() => {}} ariaLabel="x" />)

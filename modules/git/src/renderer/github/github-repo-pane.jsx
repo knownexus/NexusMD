@@ -157,7 +157,7 @@ export function GithubRepoPane({ repo, client, refreshKey, openPR, openItem, ope
   const count = { prs: counts.prs, issues: counts.issues }
 
   return (
-    <div className="nx-gw-gh-pane">
+    <div className="nx-gw-gh-pane" data-view={tab}>
       <div className="nx-gw-tabs">
         <div role="tablist" aria-label="Repository views" style={{ display: 'contents' }}>
           {GITHUB_TABS.map(t => (

@@ -95,12 +95,59 @@ describe('GithubTab', () => {
   })
 
 
+  it('marks the repositories that have a Local button, and the tab that is showing', async () => {
+    setup()
+    await screen.findByRole('button', { name: /^Open local copy [(]/ })
+    expect(repoItem('acme/web').hasAttribute('data-local')).toBe(true)
+    expect(repoItem('acme/api').hasAttribute('data-local')).toBe(false)
+    const pane = document.querySelector('.nx-gw-gh-pane')
+    expect(pane.getAttribute('data-view')).toBe('prs')
+    fireEvent.click(screen.getByRole('tab', { name: 'Files' }))
+    expect(pane.getAttribute('data-view')).toBe('files')
+    await flushPromises()
+  })
+
+  describe('with the repository list hidden', () => {
+    const hide = () => setGitConfig({ view: { ...getGitConfig().view, list: 'hidden' } })
+
+    it('drops the list and its divider, and changes repository from the name', async () => {
+      hide()
+      setup()
+      expect(screen.queryByRole('list', { name: 'GitHub repositories' })).toBeNull()
+      expect(screen.queryByRole('separator', { name: 'Resize repository list' })).toBeNull()
+      expect(document.querySelector('.nx-gw-body').getAttribute('data-list')).toBe('hidden')
+      fireEvent.click(screen.getByRole('button', { name: 'acme/web ▾' }))
+      const menu = screen.getByRole('menu', { name: 'Repositories' })
+      const web = within(menu).getByRole('menuitemradio', { name: /^acme\/web/ })
+      expect(web.getAttribute('aria-checked')).toBe('true')
+      expect(web.textContent).toContain('2 open PRs')
+      fireEvent.click(within(menu).getByRole('menuitemradio', { name: /^acme\/api/ }))
+      expect(getGitConfig().view.githubRepo).toBe('acme/api')
+      expect(screen.getByRole('button', { name: 'acme/api ▾' })).toBeTruthy()
+      await flushPromises()
+    })
+
+    it('keeps the name as plain text while the list is shown', async () => {
+      setup()
+      expect(screen.getByRole('heading', { name: 'acme/web' })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'acme/web ▾' })).toBeNull()
+      await flushPromises()
+    })
+
+    it('draws without a menu when Work has no repository ticked', async () => {
+      hide()
+      setup({ github: { repos: [], http, cached: { prs: [], issues: [] } } })
+      expect(screen.queryByRole('button', { name: /▾$/ })).toBeNull()
+      await flushPromises()
+    })
+  })
+
   it('reads remotes again only when the registered repositories change, not on other view writes', async () => {
     const { git } = setup()
     await screen.findByRole('button', { name: /^Open local copy [(]/ })
     expect(git.remotes).toHaveBeenCalledTimes(2)
     fireEvent.click(within(repoItem('acme/api')).getByRole('button', { name: /^acme\/api/ }))
-    act(() => { setGitConfig({ view: { ...getGitConfig().view, list: 'hidden' } }) })
+    act(() => { setGitConfig({ view: { ...getGitConfig().view, split: 0.5 } }) })
     await flushPromises()
     expect(git.remotes).toHaveBeenCalledTimes(2)
     act(() => { setGitConfig({ repos: [...getGitConfig().repos, { name: 'later', path: 'C:/repos/later' }] }) })

@@ -47,10 +47,13 @@ describe('the top bar controls', () => {
     expect(screen.getByRole('button', { name: 'Show repositories' })).toBeTruthy()
   })
 
-  it('on GitHub shows only the repository note', () => {
-    render(<GitTopbarControls bar={bar({ onGithub: true, repoNote: '2 repositories from Work\'s GitHub connection' })} />)
+  it('on GitHub shows the repository note and the list button, and none of the local actions', () => {
+    const b = bar({ onGithub: true, repoNote: '2 repositories from Work\'s GitHub connection' })
+    render(<GitTopbarControls bar={b} />)
     expect(screen.getByText("2 repositories from Work's GitHub connection")).toBeTruthy()
-    for (const name of [/Jump to branch/, 'Fetch all', /^Pull all/, 'Refresh', 'Hide repositories']) expect(screen.queryByRole('button', { name })).toBeNull()
+    for (const name of [/Jump to branch/, 'Fetch all', /^Pull all/, 'Refresh']) expect(screen.queryByRole('button', { name })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide repositories' }))
+    expect(b.onToggleList).toHaveBeenCalledTimes(1)
   })
 
   it('does not redraw its subscribers for an equal publish', () => {
@@ -79,6 +82,10 @@ describe('the top bar layout rules', () => {
     const r = rule('.nx-gw-bar')
     expect(r).toMatch(/height:\s*48px/)
     expect(r).toMatch(/flex-wrap:\s*nowrap/)
+  })
+
+  it('gives the details the whole height with the list hidden, however narrow the page', () => {
+    expect(rule('.nx-gw-body[data-list="hidden"]')).toMatch(/grid-template-rows:\s*minmax\(0, 1fr\)/)
   })
 
   it('lets the group picker shrink with an ellipsis instead of pushing the controls out', () => {

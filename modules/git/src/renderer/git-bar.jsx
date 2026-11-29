@@ -51,14 +51,14 @@ export function GitTopbarControls({ bar }) {
           <button type="button" className="nx-gw-icon-btn nx-gw-bar-icon" aria-label="Refresh" title="Read every repository's state again" onClick={bar.onRefresh}>
             <Icon name="refresh" size={14} />
           </button>
-          <button type="button" className="nx-gw-icon-btn nx-gw-bar-icon" aria-pressed={!bar.listHidden}
-            aria-label={bar.listHidden ? 'Show repositories' : 'Hide repositories'}
-            title={bar.listHidden ? 'Show the repository list beside the details' : 'Hide the repository list to give the details the full width'}
-            onClick={bar.onToggleList}>
-            <Icon name="list" size={14} />
-          </button>
         </>
       )}
+      <button type="button" className="nx-gw-icon-btn nx-gw-bar-icon" aria-pressed={!bar.listHidden}
+        aria-label={bar.listHidden ? 'Show repositories' : 'Hide repositories'}
+        title={bar.listHidden ? 'Show the repository list beside the details' : 'Hide the repository list to give the details the full width'}
+        onClick={bar.onToggleList}>
+        <Icon name="list" size={14} />
+      </button>
     </>
   )
 }

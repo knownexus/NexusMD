@@ -17,7 +17,7 @@ const normalize = text => (text ?? '').replace(/\r\n?/g, '\n')
 
 // NexusMD's own colours and monospace stack, so the editor reads like the rest of the app.
 const THEME = EditorView.theme({
-  '&': { color: 'var(--text)', backgroundColor: 'var(--surface-2)', fontSize: '12px', height: '100%' },
+  '&': { color: 'var(--text)', backgroundColor: 'var(--surface-2)', fontSize: 'var(--nx-code-size, 12px)', height: '100%' },
   '.cm-content': { fontFamily: "'Cascadia Code', 'Fira Code', Consolas, Menlo, monospace", caretColor: 'var(--text)' },
   '.cm-gutters': { backgroundColor: 'var(--surface)', color: 'var(--text-muted)', borderRight: '1px solid var(--border)' },
   '&.cm-focused': { outline: '1px solid var(--accent-border, var(--border))' },
@@ -61,8 +61,9 @@ const lineDecorations = (doc, list) => {
  * and returns the number of matches; the marks follow later edits until clearFind().
  *
  * `onFind` is called on Ctrl/Cmd+F, instead of opening CodeMirror's own search panel, so the app can show its find bar.
+ * `fontSize` (px) draws the text at another size than the editor's 12px.
  */
-export function CodeEditor({ value, language, onChange, ariaLabel, line = null, readOnly = false, lineClasses = null, apiRef = null, onFind = null, minHeight = 240 }) {
+export function CodeEditor({ value, language, onChange, ariaLabel, line = null, readOnly = false, lineClasses = null, apiRef = null, onFind = null, minHeight = 240, fontSize = null }) {
   const host = React.useRef(null)
   const view = React.useRef(null)
   const lang = React.useRef(new Compartment())
@@ -164,5 +165,8 @@ export function CodeEditor({ value, language, onChange, ariaLabel, line = null, 
     v.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) })
   }, [line, value])
 
-  return <div ref={host} style={{ flex: 1, minHeight, overflow: 'auto', border: '1px solid var(--border)', borderRadius: 6 }} />
+  // A new size comes in through the stylesheet variable, which CodeMirror doesn't see: have it measure its lines again.
+  React.useEffect(() => { view.current?.requestMeasure() }, [fontSize])
+
+  return <div ref={host} style={{ flex: 1, minHeight, overflow: 'auto', border: '1px solid var(--border)', borderRadius: 6, ...(fontSize ? { '--nx-code-size': `${fontSize}px` } : null) }} />
 }

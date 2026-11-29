@@ -63,6 +63,47 @@ test('the branch list is resized by dragging its divider, and keeps its width', 
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('the file preview grows with Larger text, and the tree leaves it most of the box', async () => {
+  const dir = makeRepo()
+  try {
+    const { win, close } = await launchApp({ seed: seed(dir, 'files') })
+    try {
+      await openGit(win)
+      await win.getByRole('treeitem').filter({ hasText: 'README.md' }).click({ timeout: 30_000 })
+      const size = () => win.locator('.nx-gw-fx-code .cm-content').evaluate(el => parseFloat(getComputedStyle(el).fontSize))
+      await expect.poll(size).toBeCloseTo(12, 1)
+      await win.getByRole('button', { name: 'Larger text' }).click()
+      await expect.poll(size).toBeCloseTo(13.2, 1)
+      const share = await win.locator('.nx-gw-fx').evaluate(el => el.querySelector('.nx-gw-fx-side').getBoundingClientRect().width / el.getBoundingClientRect().width)
+      expect(share).toBeLessThanOrEqual(0.36)
+    } finally { await close() }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('in a narrow window the file preview keeps a readable width beside the tree and the details panel', async () => {
+  const dir = makeRepo()
+  try {
+    const { app, win, close } = await launchApp({ seed: seed(dir, 'files') })
+    try {
+      await openGit(win)
+      await win.getByRole('treeitem').filter({ hasText: 'README.md' }).click({ timeout: 30_000 })
+      const widths = () => win.locator('.nx-gw-fx').evaluate(el => ({ box: el.getBoundingClientRect().width, preview: el.querySelector('.nx-gw-fx-preview').getBoundingClientRect().width }))
+      // 700px of window leaves the page under 720px, where the narrow layout takes over.
+      for (const width of [1000, 700]) {
+        await app.evaluate(({ BrowserWindow }, w) => { const b = BrowserWindow.getAllWindows()[0]; b.setMinimumSize(200, 200); b.setContentSize(w, 800) }, width)
+        await expect.poll(() => win.evaluate(() => innerWidth)).toBeLessThanOrEqual(width + 2)
+        // The panel's columns glide to their new widths.
+        await expect.poll(async () => { const w = await widths(); return w.preview / w.box }, { message: `at ${width}px` }).toBeGreaterThan(0.3)
+        // Every control above the file, the text size ones included, is inside the preview.
+        await expect.poll(() => win.locator('.nx-gw-fx-preview').evaluate(el => {
+          const edge = el.getBoundingClientRect().right
+          return [...el.querySelectorAll('.nx-gw-pathbar button')].filter(b => b.getBoundingClientRect().right > edge + 1).map(b => b.textContent)
+        }), { message: `controls cut off at ${width}px` }).toEqual([])
+      }
+    } finally { await close() }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('the Files tab marks added and modified files, and folders holding them', async () => {
   const dir = makeRepo()
   try {
