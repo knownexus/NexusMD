@@ -975,6 +975,25 @@ public sealed class AccountControllerTests : IDisposable
         Assert.Equal(origin, Assert.Single(allowed!));
     }
 
+    // The browser refuses the real request when a header it sends is missing from Allow-Headers, and fetch throws:
+    // the apps show it as "Network unavailable". These are the headers the account client sends (putDevicePrefs).
+    [Theory]
+    [InlineData("null")]
+    [InlineData("https://nexus.app")]
+    public async Task Cors_allows_every_header_the_account_client_sends(string origin)
+    {
+        var (_, http) = NewHost(_ => { });
+        var r = new HttpRequestMessage(HttpMethod.Options, "/api/devices/d1/prefs");
+        r.Headers.Add("Origin", origin);
+        r.Headers.Add("Access-Control-Request-Method", "PUT");
+        r.Headers.Add("Access-Control-Request-Headers", "authorization,content-type,if-match,x-sync-format");
+        var res = await http.SendAsync(r);
+
+        Assert.True(res.Headers.TryGetValues("Access-Control-Allow-Headers", out var values));
+        var allowed = values!.SelectMany(v => v.Split(',')).Select(h => h.Trim().ToLowerInvariant()).ToHashSet();
+        Assert.Empty(new[] { "authorization", "content-type", "if-match", "x-sync-format" }.Where(h => !allowed.Contains(h)));
+    }
+
     [Fact]
     public async Task Cors_does_not_allow_other_web_origins()
     {
