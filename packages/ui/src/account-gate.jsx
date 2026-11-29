@@ -3,7 +3,7 @@
 // It owns the sync lifecycle: it creates the sync, starts it while children are shown, stops it on
 // sign-out/unmount, and reloads the page when a pull changed local data.
 import React from 'react';
-import { importContainerKey, rendererLog, ignore } from '@nexusmd/core';
+import { importContainerKey, rendererLog, ignore, describeSyncItem } from '@nexusmd/core';
 import { useProfile } from './profile-context.jsx';
 import { toast } from './toast.jsx';
 import { appliedAction } from './applied-policy.js';
@@ -345,9 +345,9 @@ function SwitchScreen({ username, onContinue, onCancel, onSyncFirst, checkUnpush
   );
 }
 
-// "md_documents d1" for nexusmd:p.W.md_documents#d1, "ado.org" for p.W.ado.org.
-export const syncItemLabel = (id) => String(id)
-  .replace(/^sec:(?:nexusmd|helm):/, '').replace(/^(?:nexusmd|helm)[:.]/, '').replace(/^p\.[^.#]+\./, '').replace('#', ' ');
+// A readable name for a sync item: "Document: Meeting notes" for nexusmd:p.W.md_documents#d1 (the value, when given,
+// names a record by its title), "Azure DevOps organisation" for p.W.ado.org.
+export const syncItemLabel = (id, value) => describeSyncItem(id, value);
 
 // A profile purged on another device while this one has edits to it (core pendingPurges): what will
 // be discarded, Export first (a .nmdprofile of that profile), then Discard (confirmed), or Later.

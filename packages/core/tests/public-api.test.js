@@ -54,7 +54,7 @@ const EXPECTED = [
   'opaqueId', 'generateKeyPair', 'wrapPrivateKey', 'unwrapPrivateKey',
   'createAccountClient', 'AccountError', 'serverNameOf',
   'createKeyRegistry', 'TWEAK_ACCOUNT_FIELDS', 'KEY_ALIASES', 'SYNC_SKIP', 'isSkippedKey',
-  'createAccountSync', 'clearAccountLocalData', 'listUnpushed', 'purgeProfileLocal',
+  'createAccountSync', 'clearAccountLocalData', 'listUnpushed', 'describeSyncItem', 'purgeProfileLocal',
   // Field/column visibility catalogs + resolver (configurable cards & tables)
   'WI_CARD_FIELDS', 'WI_TABLE_COLUMNS', 'PR_CARD_FIELDS', 'BUILDS_TABLE_COLUMNS', 'TESTS_TABLE_COLUMNS',
   'defaultConfig', 'resolveFields', 'reorderField', 'toggleField',

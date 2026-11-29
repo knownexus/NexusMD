@@ -629,8 +629,8 @@ describe('AccountGate pending purge', () => {
     mount(a);
     expect(await screen.findByText('shell')).toBeTruthy();
     expect(await screen.findByText(/Work was deleted for good on another device/)).toBeTruthy();
-    expect(screen.getByText('md_documents d1')).toBeTruthy();
-    expect(screen.getByText('ado.org')).toBeTruthy();
+    expect(screen.getByText('Document')).toBeTruthy();
+    expect(screen.getByText('Azure DevOps organisation')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Export first' }));
     fireEvent.change(screen.getByLabelText('Backup password'), { target: { value: 'pw' } });
     fireEvent.change(screen.getByLabelText('Repeat password'), { target: { value: 'pw' } });

@@ -8,7 +8,7 @@
 
 // The event name each live item answers to on `nexusmd:sync-applied` (detail.collId): the phone already re-reads tweaks on 'tweaks'.
 function collOf(id) {
-  if (/tweaks#/.test(id)) return 'tweaks'
+  if (/tweaks#|widgets#|widgetPlacement$/.test(id)) return 'tweaks'
   if (/work\.screens\.off$/.test(id)) return 'work-screens'
   return 'settings-collapsed'
 }
