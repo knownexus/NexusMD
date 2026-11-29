@@ -16,6 +16,7 @@ import { contentHash } from '../sync/hash.js'
 import { encryptJson, decryptJson, opaqueId } from './crypto.js'
 import { AccountError } from './account-client.js'
 import { MACHINE_WRITTEN } from './key-registry.js'
+import { splitWidgets, applyWidget, applyPlacement, widgetIdOf } from './widget-sync.js'
 
 export const ITEM_CONTEXT = 'nexusmd-item|'
 export const DEVICE_CONTEXT = 'nexusmd-device-prefs|'
@@ -126,6 +127,9 @@ function splitSubId(id) {
   return { base: id.slice(0, i), sub: id.slice(i + 1) }
 }
 
+// Item kinds that live inside a container key (a collection or the tweaks field map).
+const CONTAINED = new Set(['record', 'field', 'widget', 'placement'])
+
 /** Where a canonical id lives on this device, or null (other platform, account secret, not synced). */
 export function resolveTarget(registry, id) {
   if (typeof id !== 'string' || !id) return null
@@ -133,6 +137,8 @@ export function resolveTarget(registry, id) {
     const name = registry.secretName(id)
     return name ? { kind: 'secret', name, level: 'account', auto: MACHINE_WRITTEN.some((re) => re.test(name)) } : null
   }
+  const shared = registry.resolveShared ? registry.resolveShared(id) : null
+  if (shared) return shared
   const parts = id.includes('#') ? splitSubId(id) : null
   if (parts) {
     const baseKey = registry.toStorageKey(parts.base)
@@ -142,7 +148,9 @@ export function resolveTarget(registry, id) {
     }
     if (bc && bc.kind === 'fields') {
       if (UNSAFE_FIELDS.has(parts.sub)) return null
-      return { kind: 'field', key: baseKey, field: parts.sub, level: bc.level, auto: !!bc.auto || isAutoField(parts.sub) }
+      const route = registry.routeField ? registry.routeField(bc, parts.sub) : { id, level: bc.level }
+      if (!route || route.id !== id) return null // shared fields and widgets have their own ids
+      return { kind: 'field', key: baseKey, field: parts.sub, level: route.level, auto: !!bc.auto || isAutoField(parts.sub) }
     }
   }
   const key = registry.toStorageKey(id)
@@ -171,9 +179,10 @@ export async function readSnapshot({ registry, storage, secure, metaKey }, ck) {
   const snap = new Map()
   const unreadable = new Map() // id -> raw value seen (null for a secret that does not open)
   const reportable = new Set() // the ids of those worth reporting: one per stored value
-  // Collection / field-map containers by base id: the storage key and its raw value (the
-  // write-race baseline of every record or field in it), and the ones that do not parse.
-  const containers = new Map() // base id -> { key, raw }
+  // Collection / field-map containers by storage key: their raw value (the write-race baseline of every record, field,
+  // widget or placement in it), and the ones that do not parse (by key, and by container id for the report).
+  const containers = new Map() // storage key -> raw
+  const unreadableKeys = new Set()
   const unreadableBases = new Set()
   const keys = []
   for (let i = 0; i < storage.length; i++) {
@@ -205,12 +214,12 @@ export async function readSnapshot({ registry, storage, secure, metaKey }, ck) {
       continue
     }
     if (c.kind === 'collection' || c.kind === 'fields') {
-      containers.set(c.id, { key, raw })
+      containers.set(key, raw)
       const parsed = parseJson(raw)
       const auto = !!c.auto
       if (c.kind === 'collection') {
         const list = recordsOf(parsed, c.collection.path)
-        if (!list) { unreadableBases.add(c.id); continue }
+        if (!list) { unreadableKeys.add(key); unreadableBases.add(c.id); continue }
         for (const r of list) {
           const recordId = recordIdOf(r)
           const id = recordId == null ? null : `${c.id}#${recordId}`
@@ -219,12 +228,25 @@ export async function readSnapshot({ registry, storage, secure, metaKey }, ck) {
           snap.set(id, { level: c.level, value, raw, storageKey: key, secret: false, kind: 'record', recordId, auto, hash: hashOf(value) })
         }
       } else {
-        if (!isPlainObject(parsed)) { unreadableBases.add(c.id); continue }
+        if (!isPlainObject(parsed)) { unreadableKeys.add(key); unreadableBases.add(c.id); continue }
         for (const field of Object.keys(parsed)) {
           if (UNSAFE_FIELDS.has(field)) continue
+          const route = registry.routeField ? registry.routeField(c, field) : { id: `${c.id}#${field}`, level: c.level }
+          if (!route) continue
+          if (route.widgets) {
+            const { records, placement } = splitWidgets(parsed[field])
+            for (const [wid, rec] of records) {
+              const value = stableJson(rec)
+              snap.set(`${route.base}#${wid}`, { level: 'account', value, raw, storageKey: key, secret: false, kind: 'widget', widgetId: wid, auto: false, shared: true, hash: hashOf(value) })
+            }
+            const pv = stableJson(placement)
+            snap.set(route.placementId, { level: 'device', value: pv, raw, storageKey: key, secret: false, kind: 'placement', auto: false, hash: hashOf(pv) })
+            continue
+          }
           const value = stableJson(parsed[field])
-          snap.set(`${c.id}#${field}`, {
-            level: c.level, value, raw, storageKey: key, secret: false, kind: 'field', field, auto: auto || isAutoField(field), hash: hashOf(value),
+          snap.set(route.id, {
+            level: route.level, value, raw, storageKey: key, secret: false, kind: 'field', field,
+            auto: auto || isAutoField(field), hash: hashOf(value), ...(route.shared ? { shared: true } : {}),
           })
         }
       }
@@ -235,23 +257,25 @@ export async function readSnapshot({ registry, storage, secure, metaKey }, ck) {
     if (JSON_PLAIN[c.id] && !jsonFits(JSON_PLAIN[c.id], parseJson(raw))) { unreadable.set(c.id, raw); reportable.add(c.id); continue }
     snap.set(c.id, { level: c.level, value: raw, raw, storageKey: key, secret: false, hash: hashOf(raw) })
   }
-  const baseOf = (id) => (typeof id === 'string' && id.includes('#') ? splitSubId(id)?.base : undefined)
-  const isUnreadable = (id) => unreadable.has(id) || unreadableBases.has(baseOf(id))
+  const containerKeyOf = (id) => {
+    const t = resolveTarget(registry, id)
+    return t && CONTAINED.has(t.kind) ? t.key : null
+  }
+  const isUnreadable = (id) => unreadable.has(id) || unreadableKeys.has(containerKeyOf(id))
   const isUnavailable = (id) => isUnreadable(id)
     || (!snap.has(id) && resolveTarget(registry, id)?.kind === 'tweaks')
   const rawOf = (id) => {
-    const cont = containers.get(baseOf(id))
-    if (cont) return cont.raw // a record or field: the race check looks at the whole container
+    const key = containerKeyOf(id)
+    if (key) return containers.has(key) ? containers.get(key) : null // the race check looks at the whole container
     return snap.has(id) ? snap.get(id).raw : unreadable.has(id) ? unreadable.get(id) : null
   }
   /**
-   * After this device wrote a record or field, the container's new raw value is the baseline,
-   * so the next record of the same key in this round is not mistaken for a race.
+   * After this device wrote into a container, its new raw value is the baseline, so the next item of the same key in
+   * this round is not mistaken for a race.
    */
   const noteWritten = (target) => {
-    if (!target || (target.kind !== 'record' && target.kind !== 'field')) return
-    const c = registry.classify(target.key)
-    if (c && c.id) containers.set(c.id, { key: target.key, raw: storage.getItem(target.key) })
+    if (!target || !CONTAINED.has(target.kind)) return
+    containers.set(target.key, storage.getItem(target.key))
   }
   /** The items to tell the user about, one per stored value (tweaks count once, not once per half). */
   const unreadableIds = () => [...new Set([...reportable, ...unreadableBases])].sort()
@@ -339,6 +363,8 @@ export async function writeLocal({ registry, storage, secure }, target, value, d
   const before = storage.getItem(target.key)
   if (target.kind === 'record') return writeRecord(storage, target, before, value, deleted)
   if (target.kind === 'field') return writeField(storage, target, before, value, deleted)
+  if (target.kind === 'widget') return writeWidget(storage, target, before, value, deleted)
+  if (target.kind === 'placement') return writePlacement(storage, target, before, value, deleted)
   if (target.kind === 'tweaks') {
     if (deleted) return false // tweaks halves are never deleted, only replaced
     const local = parseJson(before)
@@ -412,6 +438,40 @@ function writeField(storage, target, before, value, deleted) {
     if (has && stableJson(obj[target.field]) === stableJson(v)) return false
     obj[target.field] = v
   }
+  storage.setItem(target.key, JSON.stringify(obj))
+  return true
+}
+
+/** The tweaks object of a container, {} when absent; null when it does not parse (never written then). */
+function tweaksOf(before) {
+  if (before == null) return {}
+  const obj = parseJson(before)
+  return isPlainObject(obj) ? obj : null
+}
+
+/** One widget of `homeWidgets`: set in place (keeping this device's width), appended when new, or removed. */
+function writeWidget(storage, target, before, value, deleted) {
+  const obj = tweaksOf(before)
+  if (!obj) return false
+  const list = Array.isArray(obj.homeWidgets) ? obj.homeWidgets : []
+  const widget = deleted ? null : parseJson(value)
+  if (!deleted && (!isPlainObject(widget) || widgetIdOf(widget) !== target.widgetId)) return false
+  const next = applyWidget(list, target.widgetId, widget)
+  if (stableJson(next) === stableJson(list)) return false
+  obj.homeWidgets = next
+  storage.setItem(target.key, JSON.stringify(obj))
+  return true
+}
+
+/** This device's placement (order and widths) laid back over `homeWidgets`. Placement is never deleted. */
+function writePlacement(storage, target, before, value, deleted) {
+  if (deleted) return false
+  const obj = tweaksOf(before)
+  if (!obj) return false
+  const list = Array.isArray(obj.homeWidgets) ? obj.homeWidgets : []
+  const next = applyPlacement(list, parseJson(value))
+  if (stableJson(next) === stableJson(list)) return false
+  obj.homeWidgets = next
   storage.setItem(target.key, JSON.stringify(obj))
   return true
 }
@@ -512,6 +572,14 @@ export function validValue(target, value) {
   if (target.kind === 'record') {
     const rec = parseJson(value)
     return isPlainObject(rec) && recordIdOf(rec) === target.recordId
+  }
+  if (target.kind === 'widget') {
+    const w = parseJson(value)
+    return isPlainObject(w) && widgetIdOf(w) === target.widgetId && typeof w.type === 'string' && !!w.type
+  }
+  if (target.kind === 'placement') {
+    const p = parseJson(value)
+    return isPlainObject(p) && Array.isArray(p.order) && (p.widths === undefined || isPlainObject(p.widths))
   }
   if (target.kind === 'field') return parseJson(value) !== undefined
   return true
