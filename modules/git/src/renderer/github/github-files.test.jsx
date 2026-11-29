@@ -4,7 +4,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 vi.mock('@nexusmd/core', async (orig) => ({ ...(await orig()), getGithubFile: vi.fn() }))
 vi.mock('@nexusmd/editor-kit/code-editor.jsx', () => ({
   languageForPath: () => 'plaintext',
-  CodeEditor: ({ value, ariaLabel }) => <textarea aria-label={ariaLabel} value={value} readOnly />,
+  CodeEditor: ({ value, ariaLabel, fontSize }) => <textarea aria-label={ariaLabel} value={value} readOnly data-size={fontSize} />,
 }))
 import { getGithubFile } from '@nexusmd/core'
 import { GithubFiles } from './github-files.jsx'
@@ -175,5 +175,51 @@ describe('GithubFiles: Pin to Dashboard', () => {
     fireEvent.contextMenu(await row('src'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pin to Dashboard' }))
     expect(pinned[0]).toMatchObject({ kind: 'folder', path: '/src', branch: 'main' })
+  })
+})
+
+describe('GithubFiles preview text size', () => {
+  beforeEach(() => localStorage.clear())
+  const md = { tree: [{ path: 'README.md', type: 'blob' }, { path: 'a.js', type: 'blob' }], truncated: false }
+  const open = async (name = 'a.js') => {
+    getGithubFile.mockResolvedValue({ text: '# Title', reason: null, url: '' })
+    render(<GithubFiles repo="acme/web" client={clientWith(md)} branch="main" sha="abc" />)
+    fireEvent.click(await row(name))
+    return screen.findByRole('textbox', { name: `Preview of ${name}` })
+  }
+  const shownSize = () => screen.getByRole('button', { name: 'Reset text size' }).textContent
+
+  it('offers the controls only once a file is picked', async () => {
+    render(<GithubFiles repo="acme/web" client={clientWith(md)} branch="main" sha="abc" />)
+    await screen.findByRole('tree', { name: 'web folders' })
+    expect(screen.queryByRole('group', { name: 'Text size' })).toBeNull()
+  })
+
+  it('makes the source larger and smaller, and remembers the size', async () => {
+    const box = await open()
+    expect(box.getAttribute('data-size')).toBe('12')
+    fireEvent.click(screen.getByRole('button', { name: 'Larger text' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Larger text' }))
+    expect(shownSize()).toBe('125%')
+    expect(box.getAttribute('data-size')).toBe('15')
+    cleanup(); forgetExplorerViews()
+    expect((await open()).getAttribute('data-size')).toBe('15')
+  })
+
+  it('changes one step per Ctrl+scroll on a file that loaded after the screen was drawn', async () => {
+    const box = await open()
+    fireEvent.wheel(box, { ctrlKey: true, deltaY: -100 })
+    expect(shownSize()).toBe('110%')
+    fireEvent.wheel(box, { deltaY: -100 })
+    expect(shownSize()).toBe('110%')
+  })
+
+  it('sizes the rendered Markdown too, one step per Ctrl+scroll', async () => {
+    await open('README.md')
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }))
+    const heading = await screen.findByRole('heading', { name: 'Title' })
+    fireEvent.wheel(heading, { ctrlKey: true, deltaY: -100 })
+    expect(shownSize()).toBe('110%')
+    expect(heading.closest('.md-content').style.fontSize).toBe('110%')
   })
 })

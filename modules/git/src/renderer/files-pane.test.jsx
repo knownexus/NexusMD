@@ -3,7 +3,7 @@ import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-li
 // CodeMirror is tested on its own; the preview here is a plain read-only textarea.
 vi.mock('@nexusmd/editor-kit/code-editor.jsx', () => ({
   languageForPath: () => 'plaintext',
-  CodeEditor: ({ value, ariaLabel, lineClasses }) => <textarea aria-label={ariaLabel} value={value} readOnly data-lines={JSON.stringify((lineClasses ?? []).map(l => l[0]))} />,
+  CodeEditor: ({ value, ariaLabel, lineClasses, fontSize }) => <textarea aria-label={ariaLabel} value={value} readOnly data-size={fontSize} data-lines={JSON.stringify((lineClasses ?? []).map(l => l[0]))} />,
 }))
 
 import { FilesPane, forgetFilesView } from './files-pane.jsx'
@@ -435,6 +435,16 @@ describe('FilesPane preview', () => {
     expect(footer.textContent).toContain('UTF-8')
   })
 
+  it('changes the source text size, and offers no size control over a diff', async () => {
+    localStorage.clear()
+    setup({ changes })
+    await pick('app.jsx')
+    fireEvent.click(await screen.findByRole('button', { name: 'Smaller text' }))
+    expect(screen.getByLabelText('Preview of src/app.jsx').getAttribute('data-size')).toBe('10.8')
+    fireEvent.click(screen.getByRole('tab', { name: 'Diff' }))
+    expect(screen.queryByRole('group', { name: 'Text size' })).toBeNull()
+  })
+
   it('has no File | Diff switch for a file that is not changed', async () => {
     setup({ changes })
     await pick('README.md')
@@ -475,7 +485,9 @@ describe('FilesPane right-hand panel', () => {
     const rail = await screen.findByRole('complementary', { name: 'File details' })
     expect(rail.textContent).toContain('Modified · not staged')
     expect(await screen.findByText('Fix the thing')).toBeTruthy()
-    expect(document.querySelector('.nx-gw-pathbar-end button[title]')).toBeNull()
+    // The file's actions are in the panel; the text size buttons are the preview's own.
+    const titled = [...document.querySelectorAll('.nx-gw-pathbar-end button[title]')]
+    expect(titled.filter(b => !b.closest('[role="group"][aria-label="Text size"]'))).toEqual([])
   })
 
   it('hides to a strip that shows it again, remembered for the tab kind', async () => {
