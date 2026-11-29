@@ -146,7 +146,7 @@ export function ConflictDialog({ conflict: c, profileName, deviceName, sync, onC
     </>
   );
   return (
-    <PlModal open onClose={onClose} title="Sync conflict" sub={`${profileName} · ${syncItemLabel(c.id)}`} wide footer={footer}>
+    <PlModal open onClose={onClose} title="Sync conflict" sub={`${profileName} · ${syncItemLabel(c.id, c.local.value ?? c.remote.value)}`} wide footer={footer}>
       {shape.mode === 'choice' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <p>
@@ -192,7 +192,7 @@ export function SyncConflictsCard({ account = null }) {
       {list.map((c) => (
         <div key={c.id} className="set-row">
           <div className="info">
-            <div className="t">{nameOf(c.profileId)} · {syncItemLabel(c.id)}</div>
+            <div className="t">{nameOf(c.profileId)} · {syncItemLabel(c.id, c.local.value ?? c.remote.value)}</div>
             <div className="d">Changed on this computer and another one{c.detectedAt ? ` (found ${new Date(c.detectedAt).toLocaleString()})` : ''}</div>
           </div>
           <button className="btn sm" onClick={() => setOpen(c)}>Resolve</button>

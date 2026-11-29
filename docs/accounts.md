@@ -151,7 +151,7 @@ the folder exists.
 The older Google Drive / OneDrive backup is behind a switch in Settings, Data & sync. It is off on new installs
 and on for installs where it was already set up. With it off, its buttons and its automatic backup do not run.
 
-## What is synced, and at which level (Android)
+## What is synced, and at which level
 
 Account level means every device on the account shares it. Device level means it is kept per device: a device you
 log in on restores its own value, and other devices do not see it. On Windows almost everything is account level
@@ -161,13 +161,21 @@ and per profile (above); only the sidebar width, the active profile and the app 
 | --- | --- |
 | Account | Connection settings for Azure DevOps, GitHub and Jira (organisation, projects, repositories, queries and similar), including the PATs and tokens stored in secure storage |
 | Account | Profiles list (merged by id: a profile that exists locally and remotely is kept on both) |
-| Account | Theme settings and other appearance tweaks: theme, light, dim and dark themes, density, type labels, quick links, markdown display |
+| Account, per profile, both apps | Theme, light, dim and dark themes, density, type labels, quick links, Documents in the phone's bar |
+| Account, per profile, both apps | Home widgets: which widgets and what each shows |
 | Account | Google and Microsoft sign-in tokens, kept separately per platform (see below) |
 | Account | Other synced settings that are not listed under device level |
 | Device | Sidebar width, work item field layout, builds table layout, notification settings, refresh interval, markdown text size |
-| Device | The rest of the tweaks object: widgets, navigation and any new tweak the app adds later |
+| Device | Where widgets sit (order and width) and, on desktop, the Dashboard grid |
+| Device (Android) | The rest of Android's tweaks: navigation and any new tweak the app adds later |
 | Device | The active profile on that device |
 | Device | App preferences that belong to one install: on Windows, close to tray, zoom, open at login and disabled apps |
+
+Android and desktop share the rows marked *both apps* for the same profile. A widget added on one appears at the end on
+the other, at its default width; moving or resizing it there changes only that device. When two devices that synced before
+both hold different settings, Settings, Data & sync lists each one to choose from; widgets from both are kept. A device
+signing in for the first time takes the account's settings. Older app versions
+keep syncing these settings the old way among themselves until they are updated.
 
 Not synced:
 
@@ -176,8 +184,9 @@ Not synced:
   migration markers, folder URIs that only mean something on one phone.
 - The account session itself (it stays on the device, in secure storage).
 
-On Android, conflicts are settled per setting by the time the edit was first noticed on a device (last writer
-wins). A device that has never synced a value does not overwrite the account's value when it joins.
+On Android, the settings shared with desktop (the *both apps* rows) go to the conflict list like on desktop. Its other
+settings are settled by the time the edit was first noticed on a device (last writer wins). A device that has never
+synced a value does not overwrite the account's value when it joins.
 
 ## Invites
 

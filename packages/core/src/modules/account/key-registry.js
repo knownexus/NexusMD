@@ -98,6 +98,13 @@ export const TWEAK_ACCOUNT_FIELDS = Object.freeze([
   'homeWidgets',
 ])
 
+// The tweaks fields both apps share, per profile, under neutral ids (`p.<pid>.tweaks#<field>`). homeWidgets is shared too,
+// but as one record per widget with its placement kept per device (see routeField and widget-sync.js).
+export const SHARED_TWEAK_FIELDS = Object.freeze(TWEAK_ACCOUNT_FIELDS.filter(f => f !== 'homeWidgets'))
+
+// nexusmd tweaks fields kept per device: where the Dashboard's widgets sit on this machine's screens.
+const DEVICE_TWEAK_FIELDS_V2 = new Set(['dashLayouts'])
+
 // Per-device preferences, matched against the key name without its `<ns>.` / `p.<pid>.` prefix.
 // The Milestone 1 list: still the rule for helm, and what wasDeviceLevelInM1 recognises.
 const M1_DEVICE_LEVEL = [
@@ -150,7 +157,6 @@ export const MACHINE_WRITTEN = Object.freeze([
 
 const isMachineWritten = (name) => MACHINE_WRITTEN.some(re => re.test(name))
 
-const TWEAKS_ACCOUNT_ID = 'tweaks.account'
 const TWEAKS_DEVICE_ID = 'tweaks.device'
 
 const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -174,21 +180,11 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
   const v2 = namespace === 'nexusmd'
   const neverSync = v2 ? NEVER_SYNC : [...NEVER_SYNC, ...CONTENT_NEVER_SYNC]
 
-  const activeProfile = () => {
-    try { return (getActiveProfileId && getActiveProfileId()) || '' } catch { return '' }
-  }
-
   // '<ns>.p.<pid>.<name>' -> { pid, name }; '<ns>.<name>' -> { pid: null, name }.
   const parse = (key) => {
     const rest = key.slice(prefix.length)
     const m = /^p\.([^.]+)\.(.+)$/.exec(rest)
     return m ? { pid: m[1], name: m[2], rest } : { pid: null, name: rest, rest }
-  }
-
-  const tweaksKey = () => {
-    // Android keeps tweaks per profile (getProfileKey('helm.tweaks')); desktop keeps one global key.
-    const pid = namespace === 'helm' ? activeProfile() : ''
-    return pid ? `${prefix}p.${pid}.tweaks` : `${prefix}tweaks`
   }
 
   const isAccountSecretName = (name) => /(?:^|\.)account\./.test(name)
@@ -207,7 +203,7 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
     }
     const auto = isMachineWritten(name)
     const id = `${namespace}:${rest}`
-    if (name === 'tweaks') return { id, level: 'account', kind: 'fields', auto }
+    if (name === 'tweaks') return { id, level: 'account', kind: 'fields', auto, pid }
     const coll = COLLECTIONS.find(c => c.name.test(name))
     if (coll) return { id, level: 'account', kind: 'collection', collection: { path: coll.path }, auto }
     const level = DEVICE_LEVEL.some(re => re.test(name)) ? 'device' : 'account'
@@ -227,14 +223,9 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
     if (!pid && name === 'profiles') return { id: 'profiles', level: 'account' }
     if (!pid && name === 'activeProfileId') return { id: 'activeProfileId', level: 'device' }
 
-    if (name === 'tweaks') {
-      // Several tweaks keys (global, per profile) would collide on one id. When the platform
-      // supplies getActiveProfileId, exactly one key is the tweaks key (see tweaksKey) and any
-      // other shape is ignored. Without it every shape is accepted, which is only safe when the
-      // device holds a single tweaks key.
-      if (getActiveProfileId && storageKey !== tweaksKey()) return null
-      return { id: TWEAKS_ACCOUNT_ID, level: 'account', split: true, accountId: TWEAKS_ACCOUNT_ID, deviceId: TWEAKS_DEVICE_ID }
-    }
+    // Each profile's tweaks are a field map, as on desktop; the shared fields and widgets cross platforms (routeField).
+    // Tweaks outside a profile are not synced.
+    if (name === 'tweaks') return pid ? { id: `${namespace}:${rest}`, level: 'device', kind: 'fields', auto: false, pid } : null
 
     const level = M1_DEVICE_LEVEL.some(re => re.test(name)) ? 'device' : 'account'
     const alias = byName.get(name)
@@ -259,10 +250,6 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
     if (own) {
       if (own[1] !== namespace) return null
       key = `${prefix}${own[2]}`
-    } else if (id === TWEAKS_ACCOUNT_ID || id === TWEAKS_DEVICE_ID) {
-      // Both halves live in the one tweaks key, which classify names by the account id.
-      key = tweaksKey()
-      return classify(key)?.accountId === TWEAKS_ACCOUNT_ID ? key : null
     } else if (id === 'profiles' || id === 'activeProfileId') {
       key = `${prefix}${id}`
     } else {
@@ -415,12 +402,46 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
   // switched off, and which Settings sections are collapsed. The screens that show them read them again when told
   // (see the shell and work-screens). Everything else (documents, tokens, the profiles list, ...) is read when the app
   // starts, so a change to one of those still reloads.
-  const liveSafe = new RegExp(`^${namespace}:p\\.[^.#]+\\.(?:tweaks#|work\\.screens\\.off$|(?:${namespace}\\.)?settings\\.collapsed$)`)
+  const liveSafe = new RegExp(`^(?:${namespace}:p\\.[^.#]+\\.(?:tweaks#|widgetPlacement$|work\\.screens\\.off$|(?:${namespace}\\.)?settings\\.collapsed$)|p\\.[^.#]+\\.(?:tweaks|widgets)#)`)
   const isLiveSafe = (id) => typeof id === 'string' && liveSafe.test(id)
+
+  const tweaksKeyOf = (pid) => `${prefix}p.${pid}.tweaks`
+
+  // Where one field of a profile's tweaks syncs: a shared field to its neutral id, homeWidgets to widget records and this
+  // device's placement, anything else to its private id (nexusmd: account level but dashLayouts; helm: device level, as in M1).
+  function routeField(c, field) {
+    if (!c || c.kind !== 'fields' || !c.pid || typeof field !== 'string' || UNSAFE_KEYS.has(field)) return null
+    if (field === 'homeWidgets') {
+      return { widgets: true, base: `p.${c.pid}.widgets`, placementId: `${namespace}:p.${c.pid}.widgetPlacement` }
+    }
+    if (SHARED_TWEAK_FIELDS.includes(field)) return { id: `p.${c.pid}.tweaks#${field}`, level: 'account', shared: true }
+    const id = `${c.id}#${field}`
+    if (!v2) return { id, level: 'device' }
+    return { id, level: DEVICE_TWEAK_FIELDS_V2.has(field) ? 'device' : 'account' }
+  }
+
+  // The local place of a neutral tweaks / widget id, or of this app's widget placement; null for any other id.
+  const placementRe = new RegExp(`^${namespace}:p\\.([^.#]+)\\.widgetPlacement$`)
+  function resolveShared(id) {
+    if (typeof id !== 'string') return null
+    let m = /^p\.([^.#]+)\.tweaks#(.+)$/.exec(id)
+    if (m) {
+      return SHARED_TWEAK_FIELDS.includes(m[2])
+        ? { kind: 'field', key: tweaksKeyOf(m[1]), field: m[2], level: 'account', auto: false, shared: true }
+        : null
+    }
+    m = /^p\.([^.#]+)\.widgets#(.+)$/.exec(id)
+    if (m) return { kind: 'widget', key: tweaksKeyOf(m[1]), widgetId: m[2], level: 'account', auto: false, shared: true }
+    m = placementRe.exec(id)
+    if (m) return { kind: 'placement', key: tweaksKeyOf(m[1]), level: 'device', auto: false }
+    return null
+  }
 
   return {
     namespace,
     secPrefix,
+    routeField,
+    resolveShared,
     classify,
     toStorageKey,
     splitTweaks,

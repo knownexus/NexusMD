@@ -22,7 +22,7 @@ describe('createAccountSync', () => {
     expect(typeof core.createAccountSync).toBe('function')
   })
 
-  it('snapshot lists syncable keys via the registry, splits tweaks and reads secrets', async () => {
+  it('snapshot lists syncable keys via the registry, routes tweaks fields and reads secrets', async () => {
     const srv = fakeServer()
     const ck = await generateContainerKey()
     const a = device({
@@ -42,11 +42,12 @@ describe('createAccountSync', () => {
     const ids = [...snap.keys()]
     expect(ids.some((id) => id.includes('planner'))).toBe(false)
     expect(ids.filter((id) => id.includes('account'))).toEqual([])
-    // the tweaks split is Android's (helm keeps the M1 registry rules)
-    const phone = device({ srv, ck, ns: 'helm', init: { 'helm.tweaks': JSON.stringify({ theme: 'dark', widgets: ['a'] }) } })
+    // Android's tweaks are a per-profile field map: shared fields under neutral ids, its own fields per device
+    const phone = device({ srv, ck, ns: 'helm', init: { 'helm.p.1.tweaks': JSON.stringify({ theme: 'dark', widgets: ['a'] }) } })
     const psnap = await phone.sync.snapshot()
-    expect(psnap.get('tweaks.account')).toMatchObject({ level: 'account', value: { theme: 'dark' } })
-    expect(psnap.get('tweaks.device')).toMatchObject({ level: 'device', value: { widgets: ['a'] } })
+    expect(psnap.get('p.1.tweaks#theme')).toMatchObject({ level: 'account', value: '"dark"' })
+    expect(psnap.get('helm:p.1.tweaks#widgets')).toMatchObject({ level: 'device', value: '["a"]' })
+    expect(psnap.has('tweaks.account')).toBe(false)
   })
 
   it('first push uploads every account key encrypted; the server never sees plaintext', async () => {
@@ -136,25 +137,25 @@ describe('createAccountSync', () => {
     expect(a.storage.getItem('nexusmd.p.1.ado.org')).toBe('edited-on-b')
   })
 
-  // registry v2: desktop tweaks are a per-profile field map; the split tweaks merge is Android's
+  // Android: the shared theme converges across devices; each device keeps its own (device-level) widgets
   it('two engines converge (A changes, B pulls, B changes later, A pulls)', async () => {
     const srv = fakeServer()
     const ck = await generateContainerKey()
-    const a = device({ srv, ck, ns: 'helm', init: { 'helm.tweaks': JSON.stringify({ theme: 'light', widgets: ['a1'] }) } })
+    const a = device({ srv, ck, ns: 'helm', init: { 'helm.p.1.tweaks': JSON.stringify({ theme: 'light', widgets: ['a1'] }) } })
     await a.sync.syncNow()
-    const b = device({ srv, ck, ns: 'helm', deviceId: 'dev-b', init: { 'helm.tweaks': JSON.stringify({ widgets: ['b1'] }) } })
+    const b = device({ srv, ck, ns: 'helm', deviceId: 'dev-b', init: { 'helm.p.1.tweaks': JSON.stringify({ widgets: ['b1'] }) } })
     await b.sync.syncNow()
-    expect(JSON.parse(b.storage.getItem('helm.tweaks'))).toEqual({ theme: 'light', widgets: ['b1'] })
+    expect(JSON.parse(b.storage.getItem('helm.p.1.tweaks'))).toEqual({ theme: 'light', widgets: ['b1'] })
 
-    a.storage.setItem('helm.tweaks', JSON.stringify({ theme: 'dark', widgets: ['a1'] }))
+    a.storage.setItem('helm.p.1.tweaks', JSON.stringify({ theme: 'dark', widgets: ['a1'] }))
     await a.sync.syncNow()
     await b.sync.syncNow()
-    expect(JSON.parse(b.storage.getItem('helm.tweaks')).theme).toBe('dark')
+    expect(JSON.parse(b.storage.getItem('helm.p.1.tweaks')).theme).toBe('dark')
 
-    b.storage.setItem('helm.tweaks', JSON.stringify({ theme: 'dim', widgets: ['b1'] }))
+    b.storage.setItem('helm.p.1.tweaks', JSON.stringify({ theme: 'dim', widgets: ['b1'] }))
     await b.sync.syncNow()
     await a.sync.syncNow()
-    expect(JSON.parse(a.storage.getItem('helm.tweaks'))).toEqual({ theme: 'dim', widgets: ['a1'] })
+    expect(JSON.parse(a.storage.getItem('helm.p.1.tweaks'))).toEqual({ theme: 'dim', widgets: ['a1'] })
   })
 
   it('first sync on B keeps a differing shared value as a conflict and pushes B-only keys', async () => {
@@ -468,12 +469,12 @@ describe('createAccountSync', () => {
       expect(a.secure.set).not.toHaveBeenCalledWith(NAME, 't-remote')
     })
 
-    it('keeps unreadable tweaks with a pending edit, and repairs them from the remote without one', async () => {
+    it('keeps unreadable tweaks as they are, with or without a pending edit (a field map is never written while it does not parse)', async () => {
       const srv = fakeServer()
       const ck = await generateContainerKey()
       const clockRef = { t: 100 }
       const now = () => clockRef.t
-      const T = 'helm.tweaks' // the split tweaks are Android's (registry v2)
+      const T = 'helm.p.1.tweaks'
       const a = device({ srv, ck, ns: 'helm', init: { [T]: JSON.stringify({ theme: 'dark' }) }, now })
       await a.sync.syncNow()
       const b = device({ srv, ck, ns: 'helm', deviceId: 'dev-b', now })
@@ -495,7 +496,7 @@ describe('createAccountSync', () => {
       b.storage.setItem(T, JSON.stringify({ theme: 'sepia' }))
       await b.sync.syncNow()
       await c.sync.pull()
-      expect(JSON.parse(c.storage.getItem(T))).toEqual({ theme: 'sepia' })
+      expect(c.storage.getItem(T)).toBe('{broken')
     })
   })
 
@@ -532,8 +533,8 @@ describe('createAccountSync', () => {
     it('Android: the active profile is set before the account tweaks land, so the theme is in the key the app reads', async () => {
       const srv = fakeServer()
       const ck = await generateContainerKey()
-      // registry v2: desktop no longer syncs the shared tweaks halves, so another Android device seeds them
-      const a = device({ srv, ck, ns: 'helm', deviceId: 'phone-a', init: { 'helm.profiles': PROFILES, 'helm.tweaks': JSON.stringify({ theme: 'dark' }), 'helm.p.p1.android.org': 'contoso' } })
+      // another Android device seeds the profile's shared tweaks
+      const a = device({ srv, ck, ns: 'helm', deviceId: 'phone-a', init: { 'helm.profiles': PROFILES, 'helm.p.p1.tweaks': JSON.stringify({ theme: 'dark' }), 'helm.p.p1.android.org': 'contoso' } })
       await a.sync.seed()
       let st = null
       const phone = device({ srv, ck, ns: 'helm', deviceId: 'phone', getActiveProfileId: () => st.getItem('helm.activeProfileId') })
@@ -574,7 +575,7 @@ describe('createAccountSync', () => {
     })
   })
 
-  it('device prefs, device-level keys and the tweaks device half go to the device blob, not the item feed', async () => {
+  it('device prefs, device-level keys, Android\'s own tweaks and widget placement go to the device blob, not the item feed', async () => {
     const srv = fakeServer()
     const ck = await generateContainerKey()
     const shell = { closeToTray: true, zoomFactor: 1.2 }
@@ -615,21 +616,24 @@ describe('createAccountSync', () => {
     expect(b.storage.getItem('nexusmd.p.1.sidebar.width')).toBeNull()
     expect(b.storage.getItem('nexusmd.p.1.team.custom')).toBe('tc')
 
-    // the tweaks device half (Android's split tweaks) goes to the device blob too
+    // Android: shared tweaks and widget content go to the item feed; its own fields and widget placement to the device blob
     const psrv = fakeServer()
-    const phone = device({ srv: psrv, ck, ns: 'helm', deviceId: 'phone', devicePrefs, init: { 'helm.tweaks': JSON.stringify({ theme: 'dark', widgets: ['w'] }) } })
+    const PT = 'helm.p.1.tweaks'
+    const x = { id: 'x', type: 'pr', config: { width: 'half' } }
+    const phone = device({ srv: psrv, ck, ns: 'helm', deviceId: 'phone', devicePrefs, init: { [PT]: JSON.stringify({ theme: 'dark', widgets: ['w'], homeWidgets: [x] }) } })
     await phone.sync.push()
     const pitems = await decryptAll(psrv, ck)
-    expect(Object.keys(pitems)).toEqual(['tweaks.account'])
-    expect(pitems['tweaks.account'].value).toEqual({ theme: 'dark' })
+    expect(Object.keys(pitems).sort()).toEqual(['p.1.tweaks#theme', 'p.1.widgets#x'])
+    expect(JSON.parse(pitems['p.1.widgets#x'].value)).toEqual({ id: 'x', type: 'pr', config: {} })
     const pblob = await decryptJson(psrv.prefs.get('phone').ciphertext, ck, 'nexusmd-device-prefs|phone')
-    expect(pblob.entries['tweaks.device'].value).toEqual({ widgets: ['w'] })
+    expect(JSON.parse(pblob.entries['helm:p.1.tweaks#widgets'].value)).toEqual(['w'])
+    expect(JSON.parse(pblob.entries['helm:p.1.widgetPlacement'].value)).toEqual({ order: ['x'], widths: { x: 'half' } })
     const phoneAgain = device({ srv: psrv, ck, ns: 'helm', deviceId: 'phone', devicePrefs: { collect: async () => ({}), apply: async () => {} } })
     await phoneAgain.sync.pull()
-    expect(JSON.parse(phoneAgain.storage.getItem('helm.tweaks'))).toEqual({ theme: 'dark', widgets: ['w'] })
+    expect(JSON.parse(phoneAgain.storage.getItem(PT))).toEqual({ theme: 'dark', widgets: ['w'], homeWidgets: [x] })
     const otherPhone = device({ srv: psrv, ck, ns: 'helm', deviceId: 'phone-b' })
     await otherPhone.sync.pull()
-    expect(JSON.parse(otherPhone.storage.getItem('helm.tweaks'))).toEqual({ theme: 'dark' })
+    expect(JSON.parse(otherPhone.storage.getItem(PT))).toEqual({ theme: 'dark', homeWidgets: [{ id: 'x', type: 'pr', config: {} }] })
   })
 
   describe('a device removed from the account (device prefs answer 404)', () => {
@@ -1117,25 +1121,28 @@ describe('createAccountSync data-safety rules', () => {
     expect((await a.sync.push()).pushed).toBe(1)
   })
 
-  // registry v2: the split tweaks are Android's
-  it('never tombstones the tweaks halves when the tweaks key vanishes', async () => {
+  it('never deletes a profile\'s shared tweaks or widgets when its tweaks key vanishes', async () => {
     const srv = fakeServer()
     const ck = await generateContainerKey()
-    const a = device({ srv, ck, ns: 'helm', init: { 'helm.tweaks': JSON.stringify({ theme: 'dark', widgets: ['x'] }) } })
+    const T = 'helm.p.1.tweaks'
+    const x = { id: 'x', type: 'pr', config: {} }
+    const a = device({ srv, ck, ns: 'helm', init: { [T]: JSON.stringify({ theme: 'dark', widgets: ['x'], homeWidgets: [x] }) } })
     await a.sync.syncNow()
-    const b = device({ srv, ck, ns: 'helm', deviceId: 'dev-b', init: { 'helm.tweaks': JSON.stringify({ widgets: ['b'] }) } })
+    const b = device({ srv, ck, ns: 'helm', deviceId: 'dev-b', init: { [T]: JSON.stringify({ widgets: ['b'] }) } })
     await b.sync.syncNow()
-    a.storage.removeItem('helm.tweaks')
+    a.storage.removeItem(T)
     const r = await a.sync.syncNow()
     expect(r.pushed).toBe(0)
-    expect((await decryptAll(srv, ck))['tweaks.account'].deleted).toBeFalsy()
+    const items = await decryptAll(srv, ck)
+    expect(items['p.1.tweaks#theme'].deleted).toBeFalsy()
+    expect(items['p.1.widgets#x'].deleted).toBeFalsy()
     const blob = await decryptJson(srv.prefs.get('dev-a').ciphertext, ck, 'nexusmd-device-prefs|dev-a')
-    expect(blob.entries['tweaks.device'].value).toEqual({ widgets: ['x'] })
+    expect(JSON.parse(blob.entries['helm:p.1.tweaks#widgets'].value)).toEqual(['x'])
     await b.sync.syncNow()
-    expect(JSON.parse(b.storage.getItem('helm.tweaks'))).toEqual({ theme: 'dark', widgets: ['b'] })
+    expect(JSON.parse(b.storage.getItem(T))).toEqual({ theme: 'dark', widgets: ['b'], homeWidgets: [x] })
   })
 
-  it('never tombstones the tweaks halves when the Android active profile has no tweaks key', async () => {
+  it('switching the Android active profile leaves the other profile\'s tweaks synced as they are', async () => {
     const srv = fakeServer()
     const ck = await generateContainerKey()
     let active = '1'
@@ -1144,18 +1151,14 @@ describe('createAccountSync data-safety rules', () => {
       init: { 'helm.p.1.tweaks': JSON.stringify({ theme: 'dark', navOrder: ['a'] }), 'helm.p.1.android.org': 'o' },
     })
     await phone.sync.syncNow()
-    const rev = srv.prefs.get('phone').revision
     active = '2'
     phone.storage.setItem('helm.p.1.android.org', 'o2') // something else still changes and syncs
     const r = await phone.sync.syncNow()
     expect(r.error).toBeUndefined()
     expect(r.pushed).toBe(1)
     const items = await decryptAll(srv, ck)
-    expect(items['tweaks.account'].deleted).toBeFalsy()
-    expect(items['tweaks.account'].value).toEqual({ theme: 'dark' })
-    const blob = await decryptJson(srv.prefs.get('phone').ciphertext, ck, 'nexusmd-device-prefs|phone')
-    expect(blob.entries['tweaks.device'].value).toEqual({ navOrder: ['a'] })
-    expect(srv.prefs.get('phone').revision).toBe(rev)
+    expect(items['p.1.tweaks#theme'].deleted).toBeFalsy()
+    expect(items['p.1.tweaks#theme'].value).toBe('"dark"')
   })
 
   it('a device without a devicePrefs adapter keeps the blob\'s shell prefs when it re-pushes', async () => {

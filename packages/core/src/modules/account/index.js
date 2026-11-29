@@ -6,3 +6,4 @@ export {
 export { createAccountSync } from './account-sync.js'
 export { clearAccountLocalData, purgeProfileLocal } from './account-clear.js'
 export { listUnpushed } from './account-sync-state.js'
+export { describeSyncItem } from './sync-labels.js'

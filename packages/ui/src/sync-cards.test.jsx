@@ -233,8 +233,8 @@ describe('SyncConflictsCard', () => {
   it('conflicts card lists open conflicts', () => {
     const sync = conflictSync([conflict(), conflict({ id: 'p.H.ado.org', profileId: 'H', kind: 'plain', local: { value: 'a', deleted: false }, remote: { value: 'b', deleted: false, updatedAt: T, revision: 2 } })]);
     withSync(<SyncConflictsCard />, sync);
-    expect(screen.getByText('Work · md_documents d1')).toBeTruthy();
-    expect(screen.getByText('Home · ado.org')).toBeTruthy();
+    expect(screen.getByText('Work · Document: Notes')).toBeTruthy();
+    expect(screen.getByText('Home · Azure DevOps organisation')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Resolve' })).toHaveLength(2);
   });
 
