@@ -116,13 +116,15 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         }
         boolean night = dark(context, cfg);
         int bg = night ? 0x1E2228 : 0xFFFFFF;
-        int text = night ? 0xE8ECF1 : 0x1B1F24;
-        int muted = night ? 0x9AA5B4 : 0x5F6B7A;
+        // Text colours carry their alpha byte: without FF Android draws them fully transparent.
+        int text = night ? 0xFFE8ECF1 : 0xFF1B1F24;
+        int muted = night ? 0xFF9AA5B4 : 0xFF5F6B7A;
         int alpha = Math.round(255 * cfg.opacity / 100f);
 
         Tier tier = tierFor(w, h);
         RemoteViews v = new RemoteViews(context.getPackageName(), tier == Tier.COMPACT ? R.layout.widget_compact : R.layout.widget_list);
-        v.setInt(R.id.widget_bg, "setColorFilter", Color.argb(alpha, Color.red(bg), Color.green(bg), Color.blue(bg)));
+        v.setInt(R.id.widget_bg, "setColorFilter", Color.rgb(Color.red(bg), Color.green(bg), Color.blue(bg)));
+        v.setInt(R.id.widget_bg, "setImageAlpha", alpha);
         v.setTextViewText(R.id.widget_title, title(context));
         v.setTextColor(R.id.widget_title, text);
         float sp = cfg.rowSp();
