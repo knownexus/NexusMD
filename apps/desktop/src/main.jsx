@@ -149,6 +149,19 @@ function ViewBody({ view, active = true, tweaks = DEFAULT_TWEAKS, setTweak = () 
 
 const FIRST_VIEW = INSTALLED_NAV[0]?.id || 'dashboard'
 
+// The screen this window is on, in session storage so a reload (Ctrl+R) comes back to it; a new
+// window or a fresh start still opens on the first screen.
+const VIEW_KEY = 'nexusmd.view'
+function readReloadedView() {
+  try {
+    const v = resolveView(sessionStorage.getItem(VIEW_KEY))
+    return v && !isUninstalledView(v) ? v : null
+  } catch (err) { ignore(log, 'the screen before the reload could not be read, so the first one opens', err, 'debug'); return null }
+}
+function rememberView(view) {
+  try { sessionStorage.setItem(VIEW_KEY, view) } catch (err) { ignore(log, 'the screen could not be kept for a reload', err, 'debug') }
+}
+
 // An install of one app with one screen has nothing to switch between, so it has no sidebar: Settings is
 // a gear in the title bar instead.
 const BARE = isBareStandalone(registry.mode, INSTALLED_NAV.length)
@@ -183,8 +196,10 @@ function WindowControls() {
 }
 
 function App() {
-  // Start on the first installed app's first view (Dashboard in a full install).
-  const [view, setView]         = React.useState(() => resolveView(takeWaitingNavigation()) || FIRST_VIEW)
+  // Start where a waiting link points, else where the window was before a reload, else on the first
+  // installed app's first view (Dashboard in a full install).
+  const [view, setView]         = React.useState(() => resolveView(takeWaitingNavigation()) || readReloadedView() || FIRST_VIEW)
+  React.useEffect(() => { rememberView(view) }, [view])
   // Every view visited this session, in order; mountedViews keeps the kept-alive ones mounted.
   const [visited, setVisited]   = React.useState(() => [view])
   React.useEffect(() => { setVisited(v => (v.includes(view) ? v : [...v, view])) }, [view])
