@@ -114,7 +114,6 @@
   "packages/core/src/log.js": 3,
   "packages/core/src/modules/account/account-sync-state.js": 6,
   "packages/core/src/modules/account/account-sync.js": 6,
-  "packages/core/src/modules/account/key-registry.js": 1,
   "packages/core/src/modules/ado/loader.js": 10,
   "packages/core/src/modules/ado/pr-actions.js": 1,
   "packages/core/src/modules/ado/process-metadata.js": 1,

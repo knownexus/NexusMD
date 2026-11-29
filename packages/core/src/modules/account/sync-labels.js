@@ -2,6 +2,9 @@
 // Ids are self-describing (see key-registry.js), so no registry is needed; a record's title or name is used when the
 // value carries one.
 import { WIDGET_CONFIG_TYPES } from '../widgets/index.js'
+import { rendererLog, ignore } from '../../log.js'
+
+const log = rendererLog('account', 'sync-labels')
 
 const TWEAK_LABELS = {
   theme: 'Theme', lightTheme: 'Light theme', dimTheme: 'Dim theme', darkTheme: 'Dark theme', density: 'Density',
@@ -25,7 +28,10 @@ const PLATFORM = { nexusmd: 'Desktop', helm: 'Android' }
 const parsed = (value) => {
   if (value && typeof value === 'object') return value
   if (typeof value !== 'string') return null
-  try { const v = JSON.parse(value); return v && typeof v === 'object' ? v : null } catch { return null }
+  try { const v = JSON.parse(value); return v && typeof v === 'object' ? v : null } catch (err) {
+    ignore(log, 'a sync item value is not JSON, so it is named without its title', err, 'debug')
+    return null
+  }
 }
 const nameOf = (value) => {
   const v = parsed(value)
@@ -39,7 +45,9 @@ function widgetLabel(value) {
   const t = w && WIDGET_CONFIG_TYPES[w.type]
   if (!t) return 'Widget'
   let title = t.label
-  try { if (typeof t.title === 'function') title = t.title(w.config || {}) || t.label } catch { /* keep the type label */ }
+  try { if (typeof t.title === 'function') title = t.title(w.config || {}) || t.label } catch (err) {
+    ignore(log, 'a widget title could not be built from its settings, so its type names it', err, 'debug')
+  }
   return `Widget: ${title}`
 }
 
