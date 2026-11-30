@@ -120,4 +120,24 @@ describe('cross-platform tweaks sync', () => {
     expect(phone.sync.conflicts()).toEqual([])
     expect(tw(phone, 'helm')).toMatchObject({ theme: 'dark', density: 'compact' })
   })
+
+  it('a device that synced on an older version picks up the shared items it skipped, once it updates', async () => {
+    const srv = fakeServer()
+    const ck = await generateContainerKey()
+    const init = (o) => ({ 'nexusmd.profiles': PROFILES, 'nexusmd.activeProfileId': 'P1', 'nexusmd.p.P1.tweaks': JSON.stringify(o) })
+    const a = device({ srv, ck, deviceId: 'a', init: init({ theme: 'dark', homeWidgets: [w('a1')] }) })
+    const b = device({ srv, ck, deviceId: 'b', init: init({ theme: 'dark' }) })
+    // B on the old version: it does not know the shared ids, so its pulls pass over them.
+    const { resolveShared, routeField, syncVersion } = b.registry
+    Object.assign(b.registry, { resolveShared: undefined, routeField: undefined, syncVersion: undefined })
+    await b.sync.syncNow()
+    await a.sync.syncNow()
+    await b.sync.pull()
+    Object.assign(b.registry, { resolveShared, routeField, syncVersion }) // B updates
+    const r = await b.sync.push({ profileId: 'P1' })
+    expect(r.conflicts).toBe(0)
+    expect(b.sync.conflicts()).toEqual([])
+    await b.sync.syncNow()
+    expect(tw(b, 'nexusmd').homeWidgets.map((x) => x.id)).toEqual(['a1'])
+  })
 })

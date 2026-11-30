@@ -418,7 +418,10 @@ export function createAccountSync({
   // change is left for the next full sync, held like an entry that is looked at again, so the cursor cannot pass it.
   async function pullItems(profileId = null, collect = []) {
     const meta = load()
-    const feed = await fetchFeed(client, meta.cursor, pageSize)
+    // After an update that resolves new ids, read the feed from the start once: an older version passed over the items it
+    // could not place, and its cursor is beyond them. Entries already seen are skipped by revision below.
+    const rescan = registry.syncVersion != null && meta.seenWith !== registry.syncVersion
+    const feed = await fetchFeed(client, rescan ? 0 : meta.cursor, pageSize)
     const latest = new Map()
     for (const c of feed.items) {
       if (!isPlainObject(c) || typeof c.id !== 'string') continue
@@ -465,7 +468,8 @@ export function createAccountSync({
       }
     }
     if (!settled) await settle()
-    meta.cursor = Math.max(meta.cursor, Math.min(feed.cursor, hold))
+    meta.cursor = rescan ? Math.min(feed.cursor, hold) : Math.max(meta.cursor, Math.min(feed.cursor, hold))
+    if (rescan) meta.seenWith = registry.syncVersion
     save(meta)
     return applied
   }

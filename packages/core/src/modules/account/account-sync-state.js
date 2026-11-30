@@ -47,7 +47,7 @@ export const secretFingerprint = (value, ck) => opaqueId(`fp|${value}`, ck)
 export const fingerprint = (target, value, ck) => (target.kind === 'secret' ? secretFingerprint(value, ck) : hashOf(value))
 
 export function emptyMeta() {
-  return { cursor: 0, entries: {}, rejected: {}, conflicts: {}, pendingPurges: {}, devicePrefs: { revision: 0 } }
+  return { cursor: 0, entries: {}, rejected: {}, conflicts: {}, pendingPurges: {}, devicePrefs: { revision: 0 }, seenWith: null }
 }
 
 export function loadMeta(storage, metaKey) {
@@ -62,6 +62,8 @@ export function loadMeta(storage, metaKey) {
     conflicts: isPlainObject(m.conflicts) ? Object.fromEntries(Object.entries(m.conflicts).filter(([, c]) => isPlainObject(c))) : {},
     pendingPurges: isPlainObject(m.pendingPurges) ? Object.fromEntries(Object.entries(m.pendingPurges).filter(([, c]) => isPlainObject(c))) : {},
     devicePrefs: { revision: 0, ...(isPlainObject(m.devicePrefs) ? m.devicePrefs : {}) },
+    // the registry syncVersion of the last full read of the feed (see pullItems); a fixed slot, so writing it moves nothing
+    seenWith: m.seenWith ?? null,
     ...(m.lastSyncAt ? { lastSyncAt: m.lastSyncAt } : {}),
     ...(isPlainObject(m.profileSync) ? { profileSync: { ...m.profileSync } } : {}),
     // when a profile was last saved to / loaded from the server on its own (pid -> time)

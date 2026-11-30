@@ -440,6 +440,9 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
   return {
     namespace,
     secPrefix,
+    // Which ids this registry resolves. A device whose last pull ran with another version (an older app) may have passed
+    // over items it could not place, so its next pull reads the whole feed again (account-sync.js pullItems).
+    syncVersion: 2,
     routeField,
     resolveShared,
     classify,
