@@ -116,6 +116,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
    */
   setCloseToTray: (enabled) => invoke('set-close-to-tray', enabled),
 
+  /** Whether this desktop shows tray icons (false on plain GNOME, where closing the window quits). */
+  getTrayAvailable: () => invoke('get-tray-available'),
+
   /**
    * Open a native folder-picker dialog and return the chosen path (or null).
    * @returns {Promise<string|null>}
@@ -252,6 +255,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   update: {
     check:   () => invoke('updater:check'),
     install: () => invoke('updater:install'),
+    checkNow: () => send('check-for-updates'),
     onAvailable: (callback) => {
       ipcRenderer.removeAllListeners('updater:available');
       ipcRenderer.on('updater:available', (_event, info) => callback(info));

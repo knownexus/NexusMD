@@ -25,13 +25,13 @@ vi.mock('./logs-card.jsx', () => ({ default: () => <div data-testid="logs-card">
 vi.mock('@nexusmd/core', async (importOriginal) => ({ ...(await importOriginal()), graphJSON: vi.fn() }))
 vi.mock('@nexusmd/ui', () => ({
   VsCard: ({ title, children }) => <div data-testid={`vs-card-${(title || '').toLowerCase().replace(/[\s&]+/g, '-')}`}>{children}</div>,
-  VsRow: ({ title, children }) => <div><span>{title}</span><div>{children}</div></div>,
+  VsRow: ({ title, desc, children }) => <div className="set-row"><span>{title}</span>{desc && <span>{desc}</span>}<div>{children}</div></div>,
   VsFullRow: ({ title, children }) => <div><span>{title}</span><div>{children}</div></div>,
   VsSeg: ({ value, options, onChange }) => (
     <div>{options.map(([v, l]) => <button key={v} onClick={() => onChange(v)}>{l}</button>)}</div>
   ),
-  PlToggle: ({ checked, onChange }) => (
-    <button role="switch" aria-checked={checked} onClick={() => onChange(!checked)}>{checked ? 'On' : 'Off'}</button>
+  PlToggle: ({ checked, onChange, disabled }) => (
+    <button role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}>{checked ? 'On' : 'Off'}</button>
   ),
   VsProfiles: () => <div data-testid="vs-profiles">VsProfiles</div>,
   useAccount: () => ({ sync: null }),
@@ -85,7 +85,7 @@ const defaultProps = {
   onRefreshData: vi.fn(),
 }
 
-import { DesktopSettings, visibleSettingsTabs } from './desktop-settings.jsx'
+import { DesktopSettings, DesktopAppCard, visibleSettingsTabs } from './desktop-settings.jsx'
 import { buildRegistry } from './shell/registry.js'
 
 describe('DesktopSettings tab navigation', () => {
@@ -352,5 +352,42 @@ describe('DesktopSettings remembers the tab it was left on', () => {
   it('shows Collapse all / Expand all', () => {
     render(<DesktopSettings {...defaultProps} />)
     expect(screen.getByTestId('collapse-controls')).toBeTruthy()
+  })
+})
+
+describe('DesktopAppCard: updates and the tray', () => {
+  const card = async (api = {}) => {
+    Object.assign(window.electronAPI, api)
+    render(<DesktopAppCard />)
+    await screen.findByText('Close to tray')
+    await Promise.resolve()
+  }
+
+  it('Check now asks the app to check for updates, and says when it checks on its own', async () => {
+    const checkNow = vi.fn()
+    await card({ update: { checkNow } })
+    expect(screen.getByText(/checks when it starts and every 6 hours/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }))
+    expect(checkNow).toHaveBeenCalledTimes(1)
+  })
+
+  it('without a system tray, close-to-tray is off limits and says why', async () => {
+    await card({ getTrayAvailable: vi.fn(() => Promise.resolve(false)) })
+    expect(await screen.findByText(/no system tray, so closing the window quits NexusMD/)).toBeTruthy()
+    const row = screen.getByText('Close to tray').closest('.set-row')
+    expect(row.querySelector('[role=switch]').disabled).toBe(true)
+  })
+
+  it('with a tray, close-to-tray works as before', async () => {
+    await card({ getTrayAvailable: vi.fn(() => Promise.resolve(true)) })
+    const row = screen.getByText('Close to tray').closest('.set-row')
+    expect(row.querySelector('[role=switch]').disabled).toBe(false)
+    expect(screen.queryByText(/no system tray/)).toBeNull()
+  })
+
+  it('the sign-in option does not name Windows', async () => {
+    await card()
+    expect(screen.getByText('Start NexusMD when I sign in')).toBeTruthy()
+    expect(screen.queryByText(/Windows/)).toBeNull()
   })
 })

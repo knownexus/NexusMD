@@ -9,6 +9,8 @@ export const appPrefsAdapter = {
   setLoginItemEnabled(enabled) { return api()?.setLoginItemEnabled?.(enabled) },
   getCloseToTray() { return api()?.getCloseToTray?.() },
   setCloseToTray(enabled) { return api()?.setCloseToTray?.(enabled) },
+  // False on a desktop that shows no tray icons (plain GNOME): closing the window quits there.
+  getTrayAvailable() { return api()?.getTrayAvailable?.() },
   pickOutputFolder() { return api()?.pickOutputFolder?.() },
   getZoomFactor() { return api()?.getZoomFactor?.() },
   setZoomFactor(factor) { return api()?.setZoomFactor?.(factor) },
