@@ -167,15 +167,31 @@ describe('File or folder shortcuts on the desktop Dashboard', () => {
   }
   const tile = name => screen.getByRole('button', { name: new RegExp(`^${name}`) })
 
-  it('shows a repository shortcut although the Repo widget is not offered, and opens it in the local clone found by remote', async () => {
+  const opened = async calls => {
+    await vi.waitFor(() => expect(calls.some(c => c[0] === 'git.openPath')).toBe(true))
+    return calls.find(c => c[0] === 'git.openPath')[1]
+  }
+
+  it('shows a repository shortcut although the Repo widget is not offered; one from before "from" opens on GitHub, even with a local clone', async () => {
     const { host, calls } = hostWith()
     mount(<Harness host={host} initial={[gitLink()]} />)
     await screen.findByText('app.js')
     fireEvent.click(tile('app.js'))
-    await vi.waitFor(() => expect(calls.some(c => c[0] === 'git.openPath')).toBe(true))
-    expect(calls.find(c => c[0] === 'git.openPath')[1]).toEqual({
-      path: '/src/app.js', kind: 'file', repoPath: 'C:/repos/nexus', githubRepo: 'knownexus/nexus',
-    })
+    expect(await opened(calls)).toEqual({ path: '/src/app.js', kind: 'file', githubRepo: 'knownexus/nexus' })
+  })
+
+  it('a shortcut pinned from the GitHub tab opens the GitHub tab at its branch, never the local clone', async () => {
+    const { host, calls } = hostWith()
+    mount(<Harness host={host} initial={[gitLink({ from: 'github', branch: 'dev' })]} />)
+    fireEvent.click(await screen.findByText('app.js'))
+    expect(await opened(calls)).toEqual({ path: '/src/app.js', kind: 'file', branch: 'dev', githubRepo: 'knownexus/nexus' })
+  })
+
+  it('a shortcut pinned from a local repo opens the local clone, with GitHub only as the fallback', async () => {
+    const { host, calls } = hostWith()
+    mount(<Harness host={host} initial={[gitLink({ from: 'local' })]} />)
+    fireEvent.click(await screen.findByText('app.js'))
+    expect(await opened(calls)).toEqual({ path: '/src/app.js', kind: 'file', repoPath: 'C:/repos/nexus', githubRepo: 'knownexus/nexus' })
   })
 
   it('carries the shortcut’s branch', async () => {
@@ -330,7 +346,7 @@ describe('Making a File or folder shortcut on the desktop Dashboard', () => {
     expect(saved[1]).toEqual([{
       id: expect.any(String), type: 'link',
       config: {
-        target: 'git', kind: 'file', path: '/src/app.js',
+        target: 'git', kind: 'file', path: '/src/app.js', from: 'local',
         repo: { provider: 'github', name: 'nexus', fullName: 'knownexus/nexus', remote: 'github.com/knownexus/nexus' },
       },
     }])

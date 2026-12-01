@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  normalizeRepoPath, normalizeRemote, remoteFromRemotes, repoKeys, githubRepoOf, cloneRepoIdentity, savedDocIds, savedDocList, childrenAt, resolveRepo, readTarget, targetPlace, linkPage, shortcutTitle, shortcutSub,
+  normalizeRepoPath, normalizeRemote, remoteFromRemotes, repoKeys, githubRepoOf, cloneRepoIdentity, linkOpensOn, savedDocIds, savedDocList, childrenAt, resolveRepo, readTarget, targetPlace, linkPage, shortcutTitle, shortcutSub,
   shortcutIcon, linkId, makeLinkWidget, resolveLink, LINK_UNAVAILABLE, newWidgetsAfterSave,
 } from '../src/index.js'
 
@@ -309,5 +309,24 @@ describe('resolveLink', () => {
   })
   it('reports an incomplete shortcut', () => {
     expect(resolveLink({ target: 'git' }, { repos })).toEqual({ ok: false, reason: LINK_UNAVAILABLE.invalid })
+  })
+})
+
+describe('where a git shortcut opens', () => {
+  const local = { provider: 'local', name: 'scratch' }
+  it('readTarget keeps where the shortcut was pinned from, and nothing else in that field', () => {
+    expect(readTarget(gitFile({ from: 'github' })).from).toBe('github')
+    expect(readTarget(gitFile({ from: 'local' })).from).toBe('local')
+    expect(readTarget(gitFile({ from: 'elsewhere' }))).not.toHaveProperty('from')
+  })
+  it('a shortcut pinned from a local repo opens locally; one pinned from GitHub opens on GitHub', () => {
+    expect(linkOpensOn(readTarget(gitFile({ from: 'local' })))).toBe('local')
+    expect(linkOpensOn(readTarget(gitFile({ from: 'github', branch: 'dev' })))).toBe('github')
+  })
+  it('a shortcut from before this (no from) opens remotely when the repo is on GitHub, else locally', () => {
+    expect(linkOpensOn(readTarget(gitFile()))).toBe('github')
+    expect(linkOpensOn(readTarget(gitFile({ branch: 'dev' })))).toBe('github')
+    expect(linkOpensOn(readTarget(gitFile({ repo: local })))).toBe('local')
+    expect(linkOpensOn(readTarget(gitFile({ repo: { provider: 'ado', name: 'api', project: 'Core' } })))).toBe('local')
   })
 })

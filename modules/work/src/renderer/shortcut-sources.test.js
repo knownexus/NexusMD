@@ -74,7 +74,7 @@ describe('the desktop Dashboard’s shortcut sources', () => {
       const root = (await git.roots())[0]
       const t = git.toTarget(root, { name: 'app.js', path: '/src/app.js', isFolder: false })
       expect(t).toEqual({
-        target: 'git', kind: 'file', path: '/src/app.js',
+        target: 'git', kind: 'file', path: '/src/app.js', from: 'local',
         repo: { provider: 'github', name: 'nexus', fullName: 'knownexus/nexus', remote: 'github.com/knownexus/nexus' },
       })
       expect(readTarget(t)).not.toBeNull()
@@ -82,7 +82,7 @@ describe('the desktop Dashboard’s shortcut sources', () => {
     it('names a clone with no remote by its folder, and the repository itself as its top folder', async () => {
       const git = by(make(), 'git')
       const scratch = (await git.roots())[1]
-      expect(git.toTarget(scratch, null)).toEqual({ target: 'git', kind: 'folder', path: '/', repo: { provider: 'local', name: 'scratch' } })
+      expect(git.toTarget(scratch, null)).toEqual({ target: 'git', kind: 'folder', path: '/', from: 'local', repo: { provider: 'local', name: 'scratch' } })
     })
   })
 

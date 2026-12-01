@@ -33,7 +33,7 @@ export function createTargetSources({ caps, picker = null, storage = globalThis.
       roots: async () => (await caps.call('git.listRepos')).map(r => ({ id: r.path, title: r.name, sub: r.remote ? remoteLabel(r.remote) : r.path, repo: r })),
       list: async (root, path) => childrenAt(await filesOf(root.id), path),
       toTarget: (root, entry) => ({
-        target: 'git', kind: entry && !entry.isFolder ? 'file' : 'folder', path: entry?.path ?? '/',
+        target: 'git', kind: entry && !entry.isFolder ? 'file' : 'folder', path: entry?.path ?? '/', from: 'local',
         repo: cloneRepoIdentity({ name: root.repo.name, remote: root.repo.remote }),
       }),
     })

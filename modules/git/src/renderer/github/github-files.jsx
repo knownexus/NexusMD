@@ -110,7 +110,7 @@ export function GithubFiles({
         viewKey={`github:${repo}@${branch}`} menuItems={row => [
           ...(row.kind === 'file' ? actions(row.path).map(({ label, onSelect }) => ({ label, onSelect })) : []),
           // On the branch being looked at, so the shortcut opens what was pinned.
-          { label: 'Pin to Dashboard', onSelect: () => pinToHome({ target: 'git', kind: row.kind === 'file' ? 'file' : 'folder', path: `/${row.path}`, branch, repo: { provider: 'github', name: repo.split('/').pop(), fullName: repo } }) },
+          { label: 'Pin to Dashboard', onSelect: () => pinToHome({ target: 'git', kind: row.kind === 'file' ? 'file' : 'folder', path: `/${row.path}`, branch, from: 'github', repo: { provider: 'github', name: repo.split('/').pop(), fullName: repo } }) },
         ]}
         preview={preview} highlightMatches previewHead={head} rail={details} railLabel="File details" railOpen={rail.open} onRailToggle={rail.toggle}
         // Searches exactly the shown commit, so it is offered once that commit is known.

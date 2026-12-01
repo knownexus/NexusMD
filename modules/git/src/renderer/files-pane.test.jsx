@@ -562,7 +562,7 @@ describe('FilesPane: Pin to Dashboard', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pin to Dashboard' }))
     await waitFor(() => expect(pinned).toHaveLength(1))
     expect(pinned[0]).toEqual({
-      target: 'git', kind: 'file', path: '/README.md',
+      target: 'git', kind: 'file', path: '/README.md', from: 'local',
       repo: { provider: 'github', name: 'web', fullName: 'acme/web', remote: 'github.com/acme/web' },
     })
     expect(adapter.remotes).toHaveBeenCalledWith(repo, repo.path, registered)

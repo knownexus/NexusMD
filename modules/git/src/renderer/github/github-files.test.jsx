@@ -167,7 +167,7 @@ describe('GithubFiles: Pin to Dashboard', () => {
     render(<GithubFiles repo="acme/web" client={clientWith()} branch="feature/x" sha="abc" />)
     fireEvent.contextMenu(await row('a.js'))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pin to Dashboard' }))
-    expect(pinned).toEqual([{ target: 'git', kind: 'file', path: '/a.js', branch: 'feature/x', repo: { provider: 'github', name: 'web', fullName: 'acme/web' } }])
+    expect(pinned).toEqual([{ target: 'git', kind: 'file', path: '/a.js', branch: 'feature/x', from: 'github', repo: { provider: 'github', name: 'web', fullName: 'acme/web' } }])
   })
 
   it('pins a folder too, which had no menu before', async () => {
