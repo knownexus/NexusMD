@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 
 vi.mock('@nexusmd/core', async (orig) => ({ ...(await orig()), getGithubFile: vi.fn() }))
 vi.mock('@nexusmd/editor-kit/code-editor.jsx', () => ({
@@ -221,5 +221,37 @@ describe('GithubFiles preview text size', () => {
     fireEvent.wheel(heading, { ctrlKey: true, deltaY: -100 })
     expect(shownSize()).toBe('110%')
     expect(heading.closest('.md-content').style.fontSize).toBe('110%')
+  })
+})
+
+describe('GithubFiles search', () => {
+  it('searches the shown commit and opens a result at its line with the find bar on the term', async () => {
+    getGithubFile.mockResolvedValue({ text: 'one\nfoo bar\n', reason: null, url: 'https://github.com/x' })
+    const search = vi.fn(async () => ({ results: [{ path: 'src/b.js', matches: [{ line: 2, text: 'foo bar', start: 0, end: 3 }] }], capped: false }))
+    render(<GithubFiles repo="acme/web" client={clientWith()} branch="main" sha="abc1234" search={search} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Search in files/ }))
+    fireEvent.change(screen.getByLabelText('Search text'), { target: { value: 'foo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect(search).toHaveBeenCalledWith('foo', { matchCase: false, folders: [], extensions: [] })
+    fireEvent.click(await screen.findByRole('button', { name: /2\s*foo bar/ }))
+    await waitFor(() => expect(screen.getByLabelText('Find in file').value).toBe('foo'))
+    expect(getGithubFile).toHaveBeenCalledWith(expect.anything(), 'acme/web', { path: 'src/b.js', ref: 'main' })
+  })
+
+  it('the default search asks git for the shown sha with the token', async () => {
+    const githubGrep = vi.fn(async () => ({ results: [], capped: false }))
+    vi.stubGlobal('electronAPI', { git: { githubGrep } })
+    render(<GithubFiles repo="acme/web" client={clientWith()} branch="main" sha="abc1234" getToken={() => 'tok'} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Search in files/ }))
+    fireEvent.change(screen.getByLabelText('Search text'), { target: { value: 'foo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    await screen.findByText('No matches')
+    expect(githubGrep).toHaveBeenCalledWith('acme/web', 'abc1234', 'tok', 'foo', { matchCase: false, folders: [], extensions: [] })
+  })
+
+  it('offers no search before the shown commit is known', async () => {
+    render(<GithubFiles repo="acme/web" client={clientWith()} branch="main" sha="" />)
+    await screen.findAllByRole('treeitem')
+    expect(screen.queryByRole('button', { name: /Search in files/ })).toBeNull()
   })
 })

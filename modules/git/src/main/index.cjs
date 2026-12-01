@@ -8,12 +8,28 @@
 //   ctx.preloadPath                              preload script for pop-out windows
 //   ctx.windowIcon()                             current window icon (follows the theme)
 //   ctx.loadRenderer(win, hash)                  load the app's renderer into a window
+const path = require('node:path');
+const { moduleLogger } = require('@nexusmd/main-kit/logging');
 const gitIpc = require('./git.cjs');
+
+const modLog = moduleLogger('git');
 const { createPopouts } = require('./popout.cjs');
+
+// <userData>/github-search, or null outside the app (no Electron app to ask, as in tests).
+function githubCacheDir() {
+  try {
+    const userData = require('electron').app?.getPath?.('userData');
+    return userData ? path.join(userData, 'github-search') : null;
+  } catch (err) {
+    modLog.warn('no data folder for GitHub search clones, so GitHub search is off', err);
+    return null;
+  }
+}
 
 function register(ctx) {
   const { ipcMain } = ctx;
-  const processes = gitIpc.register(ipcMain);
+  // GitHub repos searched without a local clone keep a shallow clone each under the app's data folder.
+  const processes = gitIpc.register(ipcMain, { githubCacheDir: githubCacheDir() });
 
   // Pop-out windows: the editor, conflict and diff screens in a window of their own.
   const popouts = createPopouts({

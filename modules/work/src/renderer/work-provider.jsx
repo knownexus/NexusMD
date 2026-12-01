@@ -84,6 +84,8 @@ export function WorkProvider({ host, view, children }) {
         return {
           repos: config.repos,
           http: githubHttp,
+          // The token itself, for git (searching a repo through a clone). Read when asked, never kept on the object.
+          token: () => getGithubConfig().pat || null,
           inWork: config.inWork,
           cached: {
             prs: (snap.PRS || []).filter(p => p.source === 'github'),

@@ -31,6 +31,6 @@
     "^oauth:",
     "^secure-?storage",
     "^secrets?:",
-    "^account:(?:login|token|refresh)"
+    "^account:(?:login|token|refresh)", "^git:githubGrep$"
   ]
 }

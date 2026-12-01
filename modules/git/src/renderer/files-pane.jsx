@@ -332,7 +332,8 @@ export function FilesPane({ adapter, host = null, repo, worktreePath, registered
           <>
             <ChangedPin marks={marks} picked={picked} pick={pick} />
             <RecentPin recent={recent.recent} picked={picked} pick={pick} />
-            <RepoSearchPanel key={viewKey} adapter={adapter} repo={repo} worktreePath={worktreePath} registered={registered}
+            <RepoSearchPanel key={viewKey} scopeId={repo?.path}
+              search={(q, opts) => adapter.grep(repo, worktreePath, registered, q, opts)}
               onOpen={(path, line, query) => { setView('file'); setJump({ path, line: { line }, query, token: Date.now() }); pick(path) }} />
           </>
         )} footer={marks.files.size > 0 && <Legend marks={marks} />}
