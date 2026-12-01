@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body { margin: 0; background: #f1efea; color: #1b1f24; font-family: Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: #9a7e22; } a:hover { color: #7a6318; }
+</style>
+</helmet>
+
+<section id="3a" style="padding: 56px; display: flex; flex-direction: column; gap: 28px; border-bottom: 1px solid rgba(27,31,36,0.1);">
+  <div style="display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap;">
+    <div style="display: flex; flex-direction: column; gap: 10px; max-width: 420px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="font: 500 12px 'Roboto Mono', monospace; background: #1b1f24; color: #f1efea; padding: 3px 8px; border-radius: 6px;">3a</span>
+        <span style="font: 700 22px Roboto, sans-serif;">Widget settings</span>
+      </div>
+      <div style="font-size: 14px; line-height: 1.5; color: #5f6b7a; text-wrap: pretty;">Left: today’s dialog (WidgetConfigActivity, Theme.Material.Light.Dialog). Right: proposed screen — every control is live and drives the preview.</div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 10px 32px; font-size: 13px; line-height: 1.45;">
+      <div><b style="font-weight: 500;">See it before you place it.</b> <span style="color: #5f6b7a;">Live preview on a wallpaper, updates as you change settings.</span></div>
+      <div><b style="font-weight: 500;">One tap per choice.</b> <span style="color: #5f6b7a;">Segmented controls replace 13 stacked radio buttons; no scrolling.</span></div>
+      <div><b style="font-weight: 500;">Grouped by intent.</b> <span style="color: #5f6b7a;">Appearance, then content — in the app’s own colors and type.</span></div>
+      <div><b style="font-weight: 500;">Clear exits.</b> <span style="color: #5f6b7a;">Cancel up top, a full-width “Add widget” at thumb reach.</span></div>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 48px; flex-wrap: wrap; align-items: flex-start;">
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="font: 500 12px 'Roboto Mono', monospace; color: #5f6b7a; text-transform: uppercase; letter-spacing: 0.06em;">Current</div>
+      <div style="width: 360px; height: 780px; border-radius: 32px; overflow: hidden; position: relative; background: repeating-linear-gradient(135deg, #d9d4c9 0 14px, #d3cdc1 14px 28px); box-shadow: 0 0 0 8px #1b1f24; font-family: Roboto, sans-serif;">
+        <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.6);"></div>
+        <div style="position: absolute; left: 16px; right: 16px; top: 60px; background: #fafafa; border-radius: 2px; box-shadow: 0 24px 38px rgba(0,0,0,0.14), 0 9px 46px rgba(0,0,0,0.12); color: rgba(0,0,0,0.87);">
+          <div style="padding: 24px 24px 4px; font-size: 20px; font-weight: 500;">Widget settings</div>
+          <div style="padding: 16px; display: flex; flex-direction: column;">
+            <div style="font-size: 14px; font-weight: 700; padding: 14px 0 4px;">Theme</div>
+            <sc-for list="{{ curRadios.theme }}" as="r" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; gap: 12px; height: 32px; font-size: 14px;">
+                <div style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 10px; border: 2px solid {{ r.ring }}; display: flex; align-items: center; justify-content: center; margin-left: 6px;"><div style="width: 10px; height: 10px; border-radius: 5px; background: {{ r.dot }};"></div></div>
+                <div>{{ r.label }}</div>
+              </div>
+            </sc-for>
+            <div style="font-size: 14px; font-weight: 700; padding: 14px 0 4px;">Background opacity: 100%</div>
+            <div style="height: 32px; display: flex; align-items: center; padding: 0 16px; position: relative;">
+              <div style="flex: 1; height: 2px; background: #009688;"></div>
+              <div style="position: absolute; right: 10px; width: 12px; height: 12px; border-radius: 6px; background: #009688;"></div>
+            </div>
+            <div style="font-size: 14px; font-weight: 700; padding: 14px 0 4px;">Text size</div>
+            <sc-for list="{{ curRadios.text }}" as="r" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; gap: 12px; height: 32px; font-size: 14px;">
+                <div style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 10px; border: 2px solid {{ r.ring }}; display: flex; align-items: center; justify-content: center; margin-left: 6px;"><div style="width: 10px; height: 10px; border-radius: 5px; background: {{ r.dot }};"></div></div>
+                <div>{{ r.label }}</div>
+              </div>
+            </sc-for>
+            <div style="font-size: 14px; font-weight: 700; padding: 14px 0 4px;">Rows shown</div>
+            <sc-for list="{{ curRadios.rows }}" as="r" hint-placeholder-count="4">
+              <div style="display: flex; align-items: center; gap: 12px; height: 32px; font-size: 14px;">
+                <div style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 10px; border: 2px solid {{ r.ring }}; display: flex; align-items: center; justify-content: center; margin-left: 6px;"><div style="width: 10px; height: 10px; border-radius: 5px; background: {{ r.dot }};"></div></div>
+                <div>{{ r.label }}</div>
+              </div>
+            </sc-for>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 16px; height: 32px; font-size: 14px;">
+              <div>Show title and count</div>
+              <div style="position: relative; width: 36px; height: 20px; display: flex; align-items: center;">
+                <div style="width: 34px; height: 14px; border-radius: 7px; background: rgba(0,150,136,0.5);"></div>
+                <div style="position: absolute; right: 0; width: 20px; height: 20px; border-radius: 10px; background: #009688; box-shadow: 0 1px 3px rgba(0,0,0,0.3);"></div>
+              </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; margin-top: 16px;">
+              <div style="height: 36px; padding: 0 16px; min-width: 88px; box-sizing: border-box; border-radius: 2px; background: #d6d7d7; box-shadow: 0 1px 2px rgba(0,0,0,0.24); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; text-transform: uppercase;">Done</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+      <div style="font: 500 12px 'Roboto Mono', monospace; color: #5f6b7a; text-transform: uppercase; letter-spacing: 0.06em;">Proposed</div>
+      <div style="width: 360px; height: 780px; border-radius: 32px; overflow: hidden; position: relative; background: #f4f1e8; box-shadow: 0 0 0 8px #1b1f24; font-family: Geist, Roboto, sans-serif; color: #2c2618; display: flex; flex-direction: column;">
+        <div style="height: 56px; flex: none; display: flex; align-items: center; padding: 0 8px; gap: 4px;">
+          <div style="height: 40px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 500; color: #76705e; cursor: pointer;" style-hover="background: #ebe5d4;">Cancel</div>
+          <div style="flex: 1; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin-right: 72px;">Tasks widget</div>
+        </div>
+        <div style="margin: 0 16px; height: 248px; flex: none; border-radius: 20px; background: {{ pvWall }}; display: flex; align-items: center; justify-content: center; position: relative;">
+          <sc-for list="{{ pvTiers }}" as="tier" hint-placeholder-count="1">
+            <div style="position: relative; width: {{ tier.w }}px; height: {{ tier.h }}px; border-radius: 22px; overflow: hidden; flex: none; font-family: Roboto, sans-serif; box-shadow: 0 1px 2px rgba(0,0,0,0.08), 0 4px 14px rgba(0,0,0,0.06);">
+              <div style="position: absolute; inset: 0; background: {{ tier.c.bg }}; opacity: {{ tier.c.alpha }};"></div>
+              <div style="position: relative; height: 100%; box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column;">
+                <sc-if value="{{ tier.showHeader }}">
+                  <div style="display: flex; align-items: center; gap: 8px; height: 36px; margin-bottom: 4px; flex: none;">
+                    <div style="font-size: {{ tier.titleFs }}px; font-weight: 500; color: {{ tier.c.text }};">{{ tier.title }}</div>
+                    <div style="font-size: {{ tier.countFs }}px; color: {{ tier.c.muted }}; white-space: nowrap;">{{ tier.count }}</div>
+                    <div style="flex: 1;"></div>
+                    <div style="width: 36px; height: 36px; border-radius: 18px; background: {{ tier.c.accentSoft }}; color: {{ tier.c.accent }}; display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; flex: none;">+</div>
+                  </div>
+                </sc-if>
+                <sc-for list="{{ tier.rows }}" as="row" hint-placeholder-count="3">
+                  <div style="display: flex; align-items: center; gap: 10px; height: {{ tier.rowH }}px; flex: none; border-top: {{ row.border }};">
+                    <div style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 9px; border: 1.5px solid {{ row.boxBorder }}; flex: none;"></div>
+                    <div style="flex: 1; min-width: 0; font-size: {{ tier.rowFs }}px; color: {{ row.textColor }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ row.text }}</div>
+                    <div style="width: 8px; height: 8px; border-radius: 4px; background: {{ row.dot }}; flex: none;"></div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+          <div style="position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; font: 500 10px 'Roboto Mono', monospace; color: {{ pvInk }};">PREVIEW · RESIZE ON HOME SCREEN FOR MORE ROWS</div>
+        </div>
+
+        <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 20px;">
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #76705e; padding: 0 4px;">Appearance</div>
+            <div style="background: #fbf8ee; border: 1px solid #c9bd9c; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="width: 84px; font-size: 13.5px; font-weight: 500;">Theme</div>
+                <div style="flex: 1; display: flex; gap: 2px; background: #ebe5d4; border-radius: 10px; padding: 3px;">
+                  <sc-for list="{{ optTheme }}" as="o" hint-placeholder-count="3">
+                    <div onClick="{{ o.onPick }}" style="flex: 1; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: {{ o.weight }}; background: {{ o.bg }}; color: {{ o.fg }}; box-shadow: {{ o.shadow }}; cursor: pointer;">{{ o.label }}</div>
+                  </sc-for>
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="width: 84px; font-size: 13.5px; font-weight: 500;">Background</div>
+                <input type="range" min="20" max="100" step="5" value="{{ cfgOpacity }}" onChange="{{ onOpacity }}" style="flex: 1; min-width: 0; accent-color: #9a7e22; height: 34px; margin: 0;">
+                <div style="width: 40px; text-align: right; font-size: 12px; font-family: 'Geist Mono', 'Roboto Mono', monospace; color: #76705e;">{{ cfgOpacityLabel }}</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="width: 84px; font-size: 13.5px; font-weight: 500;">Text size</div>
+                <div style="flex: 1; display: flex; gap: 2px; background: #ebe5d4; border-radius: 10px; padding: 3px;">
+                  <sc-for list="{{ optText }}" as="o" hint-placeholder-count="3">
+                    <div onClick="{{ o.onPick }}" title="{{ o.value }}" style="flex: 1; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: {{ o.fs }}px; font-weight: {{ o.weight }}; background: {{ o.bg }}; color: {{ o.fg }}; box-shadow: {{ o.shadow }}; cursor: pointer;">Aa</div>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #76705e; padding: 0 4px;">Content</div>
+            <div style="background: #fbf8ee; border: 1px solid #c9bd9c; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="width: 84px; font-size: 13.5px; font-weight: 500;">Rows</div>
+                <div style="flex: 1; display: flex; gap: 2px; background: #ebe5d4; border-radius: 10px; padding: 3px;">
+                  <sc-for list="{{ optRows }}" as="o" hint-placeholder-count="4">
+                    <div onClick="{{ o.onPick }}" style="flex: 1; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: {{ o.weight }}; background: {{ o.bg }}; color: {{ o.fg }}; box-shadow: {{ o.shadow }}; cursor: pointer;">{{ o.label }}</div>
+                  </sc-for>
+                </div>
+              </div>
+              <div onClick="{{ onHeader }}" style="display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer;">
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 2px;">
+                  <div style="font-size: 13.5px; font-weight: 500;">Title and count</div>
+                  <div style="font-size: 12px; color: #76705e;">Hide to fit one more row</div>
+                </div>
+                <div style="width: 40px; height: 24px; border-radius: 12px; background: {{ swTrack }}; display: flex; align-items: center; justify-content: {{ swJustify }}; padding: 2px; box-sizing: border-box; flex: none;">
+                  <div style="width: 20px; height: 20px; border-radius: 10px; background: #fbf8ee; box-shadow: 0 1px 2px rgba(44,38,24,0.2);"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="flex: none; padding: 12px 16px 24px; border-top: 1px solid #ebe5d4; background: #f4f1e8;">
+          <div style="height: 48px; border-radius: 12px; background: #9a7e22; color: #fbf8ee; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; cursor: pointer;" style-hover="filter: brightness(0.95);">Add widget</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="2a" style="padding: 56px; display: flex; flex-direction: column; gap: 28px;">
+  <div style="display: flex; gap: 40px; align-items: flex-start; flex-wrap: wrap;">
+    <div style="display: flex; flex-direction: column; gap: 10px; max-width: 420px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="font: 500 12px 'Roboto Mono', monospace; background: #1b1f24; color: #f1efea; padding: 3px 8px; border-radius: 6px;">2a</span>
+        <span style="font: 700 22px Roboto, sans-serif;">Proposed widgets</span>
+      </div>
+      <div style="font-size: 14px; line-height: 1.5; color: #5f6b7a; text-wrap: pretty;">Same four widgets, same three size tiers, same per-widget settings (try the Tweaks panel). Compare with <a href="#1a">1a</a>. Task circles are clickable.</div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 10px 32px; font-size: 13px; line-height: 1.45; color: #1b1f24;">
+      <div><b style="font-weight: 500;">40dp rows with dividers.</b> <span style="color: #5f6b7a;">Rows were ~21dp — each row is now a comfortable tap target.</span></div>
+      <div><b style="font-weight: 500;">Act without opening the app.</b> <span style="color: #5f6b7a;">Tick a task off; + adds a task or note.</span></div>
+      <div><b style="font-weight: 500;">Status by color.</b> <span style="color: #5f6b7a;">Priority dots and pills, a red chip for failed builds.</span></div>
+      <div><b style="font-weight: 500;">Compact tiles explain the number.</b> <span style="color: #5f6b7a;">“12 open tasks” instead of a bare 12.</span></div>
+      <div><b style="font-weight: 500;">Honest footer.</b> <span style="color: #5f6b7a;">Shows how many rows are hidden and when it last synced.</span></div>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-start;">
+    <sc-for list="{{ proposed }}" as="th" hint-placeholder-count="2">
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="font: 500 12px 'Roboto Mono', monospace; color: #5f6b7a; text-transform: uppercase; letter-spacing: 0.06em;">{{ th.label }}</div>
+        <div style="padding: 28px; border-radius: 28px; background: {{ th.wallBg }}; display: flex; flex-direction: column; gap: 22px;">
+          <div style="display: flex; gap: 24px; font: 500 11px 'Roboto Mono', monospace; color: {{ th.wallInk }};">
+            <div style="width: 150px;">COMPACT · 150×84</div><div style="width: 250px;">LIST · 250×200</div><div style="width: 330px;">LARGE · 330×320</div>
+          </div>
+          <sc-for list="{{ th.kinds }}" as="k" hint-placeholder-count="4">
+            <div style="display: flex; gap: 24px; align-items: flex-start;">
+              <sc-for list="{{ k.tiers }}" as="tier" hint-placeholder-count="3">
+                <div style="position: relative; width: {{ tier.w }}px; height: {{ tier.h }}px; border-radius: 22px; overflow: hidden; flex: none; box-shadow: 0 1px 2px rgba(0,0,0,0.08), 0 4px 14px rgba(0,0,0,0.06);">
+                  <div style="position: absolute; inset: 0; background: {{ tier.c.bg }}; opacity: {{ tier.c.alpha }};"></div>
+                  <sc-if value="{{ tier.isCompact }}" hint-placeholder-val="{{ false }}">
+                    <div style="position: relative; height: 100%; box-sizing: border-box; padding: 10px 12px 10px 16px; display: flex; gap: 8px; cursor: pointer;">
+                      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center;">
+                        <div style="flex: none; font-size: {{ tier.bigFs }}px; font-weight: 700; line-height: 1; color: {{ tier.c.text }}; letter-spacing: -0.02em;">{{ tier.big }}</div>
+                        <div style="flex: none; margin-top: 3px; line-height: 1.2; font-size: {{ tier.labelFs }}px; color: {{ tier.c.text }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ tier.label }}</div>
+                        <sc-if value="{{ tier.showSub }}">
+                          <div style="flex: none; margin-top: 1px; line-height: 1.2; font-size: {{ tier.subFs }}px; font-weight: 500; color: {{ tier.c.danger }}; white-space: nowrap;">{{ tier.sub }}</div>
+                        </sc-if>
+                      </div>
+                      <sc-if value="{{ tier.action }}">
+                        <div title="{{ tier.actionLabel }}" style="width: 36px; height: 36px; border-radius: 18px; background: {{ tier.c.accentSoft }}; color: {{ tier.c.accent }}; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 400; line-height: 1; flex: none;" style-hover="filter: brightness(0.95);">+</div>
+                      </sc-if>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ tier.isList }}" hint-placeholder-val="{{ true }}">
+                    <div style="position: relative; height: 100%; box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column;">
+                      <sc-if value="{{ tier.showHeader }}">
+                        <div style="display: flex; align-items: center; gap: 8px; height: 36px; margin-bottom: 4px; flex: none;">
+                          <div style="font-size: {{ tier.titleFs }}px; font-weight: 500; color: {{ tier.c.text }};">{{ tier.title }}</div>
+                          <div style="font-size: {{ tier.countFs }}px; color: {{ tier.c.muted }}; white-space: nowrap;">{{ tier.count }}</div>
+                          <sc-if value="{{ tier.showFailed }}">
+                            <div style="font-size: {{ tier.chipFs }}px; font-weight: 500; color: {{ tier.c.danger }}; background: {{ tier.c.dangerSoft }}; padding: 2px 8px; border-radius: 999px; white-space: nowrap;">{{ tier.failed }}</div>
+                          </sc-if>
+                          <div style="flex: 1;"></div>
+                          <sc-if value="{{ tier.action }}">
+                            <div title="{{ tier.actionLabel }}" style="width: 36px; height: 36px; border-radius: 18px; background: {{ tier.c.accentSoft }}; color: {{ tier.c.accent }}; display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; flex: none; cursor: pointer;" style-hover="filter: brightness(0.95);">+</div>
+                          </sc-if>
+                        </div>
+                      </sc-if>
+                      <sc-for list="{{ tier.rows }}" as="row" hint-placeholder-count="3">
+                        <div style="display: flex; align-items: center; gap: 10px; height: {{ tier.rowH }}px; flex: none; border-top: {{ row.border }}; margin: 0 -6px; padding: 0 6px; border-radius: 0; cursor: pointer;" style-hover="background: rgba(127,127,127,0.08);">
+                          <sc-if value="{{ row.check }}">
+                            <div onClick="{{ row.onToggle }}" style="width: 28px; height: 28px; margin: 0 -5px; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer;">
+                              <div style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 9px; border: 1.5px solid {{ row.boxBorder }}; background: {{ row.boxBg }}; color: {{ row.c.bg }}; font-size: 12px; font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center;">{{ row.tick }}</div>
+                            </div>
+                          </sc-if>
+                          <div style="flex: 1; min-width: 0; font-size: {{ tier.rowFs }}px; color: {{ row.textColor }}; text-decoration: {{ row.deco }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ row.text }}</div>
+                          <sc-if value="{{ row.showDot }}">
+                            <div style="width: 8px; height: 8px; border-radius: 4px; background: {{ row.dot }}; flex: none;"></div>
+                          </sc-if>
+                          <sc-if value="{{ row.showPill }}">
+                            <div style="font-size: {{ tier.chipFs }}px; font-weight: 500; color: {{ row.dot }}; background: {{ row.pillBg }}; padding: 2px 8px; border-radius: 999px; flex: none;">{{ row.pill }}</div>
+                          </sc-if>
+                          <sc-if value="{{ row.showKind }}">
+                            <div style="font-size: {{ tier.chipFs }}px; color: {{ row.c.muted }}; flex: none;">{{ row.kind }}</div>
+                          </sc-if>
+                        </div>
+                      </sc-for>
+                      <sc-if value="{{ tier.showFooter }}">
+                        <div style="margin-top: auto; height: 28px; flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;">
+                          <div style="font-size: {{ tier.footFs }}px; color: {{ tier.c.muted }};">{{ tier.updated }}</div>
+                          <div style="font-size: {{ tier.footFs }}px; font-weight: 500; color: {{ tier.c.accent }}; cursor: pointer;">{{ tier.more }}</div>
+                        </div>
+                      </sc-if>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+</section>
+
+<section id="1a" style="padding: 56px; display: flex; flex-direction: column; gap: 28px; border-top: 1px solid rgba(27,31,36,0.1);">
+  <div style="display: flex; flex-direction: column; gap: 10px; max-width: 560px;">
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <span style="font: 500 12px 'Roboto Mono', monospace; background: #1b1f24; color: #f1efea; padding: 3px 8px; border-radius: 6px;">1a</span>
+      <span style="font: 700 22px Roboto, sans-serif;">Current widgets</span>
+    </div>
+    <div style="font-size: 14px; line-height: 1.5; color: #5f6b7a;">Recreated from NexusWidgetProvider.java, widget_list.xml and widget_compact.xml.</div>
+  </div>
+  <div style="display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-start;">
+    <sc-for list="{{ current }}" as="th" hint-placeholder-count="2">
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="font: 500 12px 'Roboto Mono', monospace; color: #5f6b7a; text-transform: uppercase; letter-spacing: 0.06em;">{{ th.label }}</div>
+        <div style="padding: 28px; border-radius: 28px; background: {{ th.wallBg }}; display: flex; flex-direction: column; gap: 22px;">
+          <div style="display: flex; gap: 24px; font: 500 11px 'Roboto Mono', monospace; color: {{ th.wallInk }};">
+            <div style="width: 150px;">COMPACT · 150×84</div><div style="width: 250px;">LIST · 250×200</div><div style="width: 330px;">LARGE · 330×320</div>
+          </div>
+          <sc-for list="{{ th.kinds }}" as="k" hint-placeholder-count="4">
+            <div style="display: flex; gap: 24px; align-items: flex-start;">
+              <sc-for list="{{ k.tiers }}" as="tier" hint-placeholder-count="3">
+                <div style="position: relative; width: {{ tier.w }}px; height: {{ tier.h }}px; border-radius: 16px; overflow: hidden; flex: none; font-family: Roboto, sans-serif;">
+                  <div style="position: absolute; inset: 0; background: {{ tier.c.bg }}; opacity: {{ tier.c.alpha }};"></div>
+                  <sc-if value="{{ tier.isCompact }}" hint-placeholder-val="{{ false }}">
+                    <div style="position: relative; height: 100%; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.17;">
+                      <div style="font-size: {{ tier.bigFs }}px; font-weight: 700; color: {{ tier.c.text }}; white-space: nowrap;">{{ tier.big }}</div>
+                      <div style="font-size: {{ tier.titleFs }}px; color: {{ tier.c.muted }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;">{{ tier.title }}</div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ tier.isList }}" hint-placeholder-val="{{ true }}">
+                    <div style="position: relative; height: 100%; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; line-height: 1.17; overflow: hidden;">
+                      <sc-if value="{{ tier.showHeader }}">
+                        <div style="display: flex; align-items: flex-start;">
+                          <div style="flex: 1; min-width: 0; font-size: {{ tier.titleFs }}px; font-weight: 700; color: {{ tier.c.text }}; white-space: nowrap; overflow: hidden;">{{ tier.title }}</div>
+                          <div style="font-size: {{ tier.countFs }}px; color: {{ tier.c.muted }}; white-space: nowrap;">{{ tier.count }}</div>
+                        </div>
+                      </sc-if>
+                      <sc-if value="{{ tier.showEmpty }}">
+                        <div style="margin-top: 6px; font-size: {{ tier.rowFs }}px; color: {{ tier.c.muted }};">{{ tier.empty }}</div>
+                      </sc-if>
+                      <sc-for list="{{ tier.rows }}" as="row" hint-placeholder-count="5">
+                        <div style="display: flex; margin-top: 5px; flex: none;">
+                          <div style="flex: 1; min-width: 0; font-size: {{ tier.rowFs }}px; color: {{ row.c.text }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ row.text }}</div>
+                          <sc-if value="{{ row.showMeta }}">
+                            <div style="margin-left: 8px; font-size: {{ tier.metaFs }}px; color: {{ row.c.muted }}; white-space: nowrap;">{{ row.meta }}</div>
+                          </sc-if>
+                        </div>
+                      </sc-for>
+                      <sc-if value="{{ tier.showFooter }}">
+                        <div style="margin-top: 8px; font-size: {{ tier.footFs }}px; color: {{ tier.c.muted }}; white-space: nowrap;">{{ tier.footer }}</div>
+                      </sc-if>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;textSize&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;Small&quot;, &quot;Medium&quot;, &quot;Large&quot;], &quot;default&quot;: &quot;Medium&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Widget settings&quot;}, &quot;opacity&quot;: {&quot;editor&quot;: &quot;range&quot;, &quot;min&quot;: 20, &quot;max&quot;: 100, &quot;step&quot;: 5, &quot;unit&quot;: &quot;%&quot;, &quot;default&quot;: 100, &quot;tsType&quot;: &quot;number&quot;, &quot;section&quot;: &quot;Widget settings&quot;}, &quot;maxRows&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;As many as fit&quot;, &quot;3&quot;, &quot;5&quot;, &quot;8&quot;], &quot;default&quot;: &quot;As many as fit&quot;, &quot;tsType&quot;: &quot;string&quot;, &quot;section&quot;: &quot;Widget settings&quot;}, &quot;showHeader&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Widget settings&quot;}}">
+const UPDATED = '10:42';
+const DATA = {
+  tasks: { open: 12, items: [
+    { id: 't1', title: 'Review Q4 roadmap draft', priority: 'High' },
+    { id: 't2', title: 'Fix flaky login test on CI', priority: 'High' },
+    { id: 't3', title: 'Reply to Dana about API limits', priority: 'Medium' },
+    { id: 't4', title: 'Update onboarding docs', priority: 'Medium' },
+    { id: 't5', title: 'Book design review slot', priority: 'Low' },
+    { id: 't6', title: 'Clean up stale branches', priority: 'Low' },
+    { id: 't7', title: 'Renew signing certificate', priority: 'High' },
+    { id: 't8', title: 'Draft sprint retro notes', priority: 'Medium' } ] },
+  notes: { items: ['Standup — Monday', 'Ideas for offline sync', 'Release checklist v2.4', 'Meeting with infra team', 'Reading list', 'Q1 hiring plan'] },
+  git: { openPrs: 4, failedBuilds: 1, items: ['Add OAuth refresh for GitHub tokens', 'Widgets: size-aware layouts', 'Fix markdown table export', 'Bump Capacitor to 7.2'] },
+  links: [['apps/app/android', 'folder'], ['README.md', 'file'], ['Release process', 'document'], ['widget_list.xml', 'file']],
+};
+const PAL = {
+  light: { bg: '#FFFFFF', text: '#1B1F24', muted: '#5F6B7A', divider: 'rgba(27,31,36,0.08)', accent: '#9a7e22', accentSoft: 'rgba(154,126,34,0.12)', danger: '#a02617', dangerSoft: 'rgba(160,38,23,0.10)', warning: '#a85e10', warningSoft: 'rgba(168,94,16,0.10)', lowSoft: 'rgba(95,107,122,0.12)',
+    wallBg: 'repeating-linear-gradient(135deg, #d9d4c9 0 14px, #d3cdc1 14px 28px)', wallInk: '#6b655a', label: 'Light' },
+  dark: { bg: '#1E2228', text: '#E8ECF1', muted: '#9AA5B4', divider: 'rgba(232,236,241,0.09)', accent: '#d9b85a', accentSoft: 'rgba(217,184,90,0.16)', danger: '#f8a090', dangerSoft: 'rgba(248,160,144,0.14)', warning: '#eeb056', warningSoft: 'rgba(238,176,86,0.14)', lowSoft: 'rgba(154,165,180,0.16)',
+    wallBg: 'repeating-linear-gradient(135deg, #2b2e34 0 14px, #26292e 14px 28px)', wallInk: '#8d939c', label: 'Dark' },
+};
+const TIERS = [{ key: 'compact', w: 150, h: 84 }, { key: 'list', w: 250, h: 200 }, { key: 'large', w: 330, h: 320 }];
+const KINDS = ['tasks', 'git', 'notes', 'links'];
+
+// Mirrors the *WidgetProvider.content() implementations.
+function content(kind) {
+  if (kind === 'tasks') { const o = DATA.tasks.open; return { title: 'Tasks', big: String(o), count: o === 1 ? '1 open' : o + ' open', empty: 'Nothing to do.', rows: DATA.tasks.items.map(t => ({ text: '\u2022 ' + t.title, meta: t.priority })) }; }
+  if (kind === 'notes') return { title: 'Notes', big: String(DATA.notes.items.length), count: '', empty: 'No notes yet.', rows: DATA.notes.items.map(t => ({ text: t, meta: '' })) };
+  if (kind === 'git') { const p = DATA.git.openPrs, f = DATA.git.failedBuilds; return { title: 'Git', big: String(p), count: p + (p === 1 ? ' open PR' : ' open PRs') + (f > 0 ? ' · ' + f + ' failed' : ''), empty: 'No open pull requests.', rows: DATA.git.items.map(t => ({ text: t, meta: '' })) }; }
+  return { title: 'Links', big: String(DATA.links.length), count: '', empty: 'Pin a file or repo from Home to see it here.', rows: DATA.links.map(([t, k]) => ({ text: t, meta: k })) };
+}
+
+class Component extends DCLogic {
+  state = { done: {} };
+
+  cfg() {
+    const p = this.props;
+    const sp = { Small: 11, Medium: 13, Large: 16 }[p.textSize ?? 'Medium'] ?? 13;
+    const maxRows = { 'As many as fit': 0, '3': 3, '5': 5, '8': 8 }[String(p.maxRows ?? 'As many as fit')] ?? 0;
+    return { sp, alpha: Math.max(20, Math.min(100, p.opacity ?? 100)) / 100, header: p.showHeader ?? true, maxRows };
+  }
+
+  current(theme, cfg) {
+    const c = { ...PAL[theme], alpha: cfg.alpha }, sp = cfg.sp;
+    return { label: PAL[theme].label, wallBg: c.wallBg, wallInk: c.wallInk, kinds: KINDS.map(kind => {
+      const ct = content(kind);
+      return { tiers: TIERS.map(t => {
+        if (t.key === 'compact') return { ...t, c, isCompact: true, isList: false, big: ct.big || '–', title: ct.title, bigFs: sp * 2.4, titleFs: sp };
+        const large = t.key === 'large';
+        const rowDp = sp * 1.25 + 5, headerDp = cfg.header ? sp + 2 + 6 : 0, footerDp = large ? sp + 8 : 0;
+        const fit = Math.max(1, Math.floor((t.h - 24 - headerDp - footerDp) / rowDp));
+        const show = Math.min(fit, 8, cfg.maxRows || 8, ct.rows.length);
+        return { ...t, c, isCompact: false, isList: true, title: ct.title, count: ct.count, showHeader: cfg.header,
+          titleFs: sp + 2, countFs: sp - 1, rowFs: sp, metaFs: sp - 2, footFs: sp - 3,
+          showEmpty: ct.rows.length === 0, empty: ct.empty, showFooter: large, footer: 'Updated ' + UPDATED,
+          rows: ct.rows.slice(0, show).map(r => ({ ...r, c, showMeta: large && !!r.meta })) };
+      }) };
+    }) };
+  }
+
+  proposed(theme, cfg) {
+    const c = { ...PAL[theme], alpha: cfg.alpha }, sp = cfg.sp;
+    const rowH = { 11: 36, 13: 40, 16: 48 }[sp];
+    const done = this.state.done;
+    const doneCount = DATA.tasks.items.filter(t => done[t.id]).length;
+    const open = DATA.tasks.open - doneCount;
+    const prio = { High: [c.danger, c.dangerSoft], Medium: [c.warning, c.warningSoft], Low: [c.muted, c.lowSoft] };
+    const spec = {
+      tasks: { title: 'Tasks', big: String(open), label: open === 1 ? 'open task' : 'open tasks', count: open + ' open', total: DATA.tasks.open, action: true, actionLabel: 'Add task',
+        rows: DATA.tasks.items.map(t => ({ id: t.id, text: t.title, priority: t.priority })) },
+      git: { title: 'Git', big: String(DATA.git.openPrs), label: 'open PRs', sub: DATA.git.failedBuilds ? DATA.git.failedBuilds + ' build failed' : '', count: DATA.git.openPrs + ' PRs', failed: DATA.git.failedBuilds ? DATA.git.failedBuilds + ' failed' : '', total: DATA.git.openPrs,
+        rows: DATA.git.items.map(t => ({ text: t })) },
+      notes: { title: 'Notes', big: String(DATA.notes.items.length), label: 'recent notes', count: DATA.notes.items.length + ' recent', total: DATA.notes.items.length, action: true, actionLabel: 'New note',
+        rows: DATA.notes.items.map(t => ({ text: t })) },
+      links: { title: 'Links', big: String(DATA.links.length), label: 'pinned links', count: DATA.links.length + ' pinned', total: DATA.links.length,
+        rows: DATA.links.map(([t, k]) => ({ text: t, kind: k })) },
+    };
+    return { label: PAL[theme].label, wallBg: c.wallBg, wallInk: c.wallInk, kinds: KINDS.map(kind => {
+      const s = spec[kind];
+      return { tiers: TIERS.map(t => {
+        if (t.key === 'compact') return { ...t, c, isCompact: true, isList: false, big: s.big, label: s.label, showSub: !!s.sub, sub: s.sub, action: !!s.action, actionLabel: s.actionLabel,
+          bigFs: Math.round(sp * 2.3), labelFs: sp - 1, subFs: sp - 2 };
+        const large = t.key === 'large';
+        const fit = Math.max(1, Math.floor((t.h - 24 - (cfg.header ? 40 : 0) - (large ? 28 : 0)) / rowH));
+        const show = Math.min(fit, cfg.maxRows || 8, s.rows.length);
+        const hidden = s.total - show;
+        return { ...t, c, isCompact: false, isList: true, rowH, title: s.title, count: s.count, showFailed: !!s.failed, failed: s.failed, action: !!s.action, actionLabel: s.actionLabel,
+          showHeader: cfg.header, titleFs: sp + 3, countFs: sp, chipFs: sp - 1, rowFs: sp + 1, footFs: sp - 1,
+          showFooter: large, updated: 'Updated ' + UPDATED, more: hidden > 0 ? '+' + hidden + ' more' : 'Open ›',
+          rows: s.rows.slice(0, show).map((r, i) => {
+            const isDone = !!(r.id && done[r.id]);
+            const pr = r.priority ? prio[r.priority] : null;
+            return { text: r.text, c, border: i === 0 && cfg.header ? '1px solid transparent' : i === 0 ? 'none' : '1px solid ' + c.divider,
+              check: kind === 'tasks', tick: isDone ? '✓' : '', boxBorder: isDone ? c.accent : c.muted, boxBg: isDone ? c.accent : 'transparent',
+              textColor: isDone ? c.muted : c.text, deco: isDone ? 'line-through' : 'none',
+              showDot: !!pr && !large, showPill: !!pr && large, dot: pr ? pr[0] : 'transparent', pillBg: pr ? pr[1] : 'transparent', pill: r.priority || '',
+              showKind: !!r.kind, kind: r.kind || '',
+              onToggle: r.id ? (e) => { e && e.stopPropagation && e.stopPropagation(); this.setState(st => ({ done: { ...st.done, [r.id]: !st.done[r.id] } })); } : undefined };
+          }) };
+      }) };
+    }) };
+  }
+
+  seg(values, current, key, extra) {
+    return values.map((v, i) => {
+      const sel = v === current;
+      return { value: v, label: v, sel, bg: sel ? '#fbf8ee' : 'transparent', fg: sel ? '#2c2618' : '#76705e', weight: sel ? 600 : 500,
+        shadow: sel ? '0 1px 2px rgba(44,38,24,0.12), 0 0 0 1px rgba(44,38,24,0.04)' : 'none', ...(extra ? extra(v, i) : {}),
+        onPick: () => this.setState({ [key]: v }) };
+    });
+  }
+
+  configVals() {
+    const s = this.state;
+    const theme = s.cfgTheme ?? 'System', text = s.cfgText ?? 'Medium', rows = s.cfgRows ?? 'Fit', op = s.cfgOpacity ?? 100, header = s.cfgHeader ?? true;
+    const sp = { Small: 11, Medium: 13, Large: 16 }[text];
+    const th = theme === 'Dark' ? 'dark' : 'light';
+    const pv = this.proposed(th, { sp, alpha: op / 100, header, maxRows: rows === 'Fit' ? 0 : Number(rows) }).kinds[0].tiers[1];
+    const radio = (labels, cur) => labels.map(l => ({ label: l, ring: l === cur ? '#009688' : 'rgba(0,0,0,0.54)', dot: l === cur ? '#009688' : 'transparent' }));
+    return {
+      curRadios: { theme: radio(['Follow system', 'Light', 'Dark'], 'Follow system'), text: radio(['Small', 'Medium', 'Large'], 'Medium'), rows: radio(['As many as fit', '3', '5', '8'], 'As many as fit') },
+      pvTiers: [pv], pvWall: PAL[th].wallBg, pvInk: PAL[th].wallInk,
+      optTheme: this.seg(['System', 'Light', 'Dark'], theme, 'cfgTheme'),
+      optText: this.seg(['Small', 'Medium', 'Large'], text, 'cfgText', (v, i) => ({ fs: [12, 14, 17][i] })),
+      optRows: this.seg(['Fit', '3', '5', '8'], rows, 'cfgRows'),
+      cfgOpacity: op, cfgOpacityLabel: op + '%',
+      onOpacity: (e) => this.setState({ cfgOpacity: Number(e.target.value) }),
+      onHeader: () => this.setState({ cfgHeader: !header }),
+      swTrack: header ? '#9a7e22' : '#c9bd9c', swJustify: header ? 'flex-end' : 'flex-start',
+    };
+  }
+
+  renderVals() {
+    const cfg = this.cfg();
+    return {
+      ...this.configVals(),
+      current: ['light', 'dark'].map(t => this.current(t, cfg)),
+      proposed: ['light', 'dark'].map(t => this.proposed(t, cfg)),
+    };
+  }
+}
+</script>
+</body>
+</html>
