@@ -7,7 +7,7 @@ import { createGoogleEvent } from './google-calendar.js';
 import { refreshNow } from './refresh.js';
 import { helmPushPref, effectiveNeedsMe, Flash, Sheet } from './components.jsx';
 import { getIsoYearWeek, getMondayOfDate, getYearWeekForOffset, orderTabs, moveTab, placeTabs, newWidgetsAfterSave } from '@nexusmd/core';
-import { OPEN_SETTINGS_EVENT, loadGlobalNotes } from '@nexusmd/ui';
+import { OPEN_SETTINGS_EVENT, loadGlobalNotes, saveGlobalNotes } from '@nexusmd/ui';
 import { HelmData, HelmApi } from './data.jsx';
 import { useProfile, ProfileProvider } from './profile-context.jsx';
 import { useTweaks } from './tweaks-panel.jsx';
@@ -35,7 +35,7 @@ import { scriptRunnerAdapter } from './adapters/api-script-runner.js';
 import { apiHttpAdapter } from './adapters/api-http.js';
 import { secureStorageAdapter } from './adapters/secureStorage.js';
 import { watchOpenedFiles } from './opened-file.js';
-import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, applyDoneTasks, takeDoneTasks, saveDoneTasksToWeek, focusQuickAdd, WIDGET_ACTION_EVENT } from './home-screen-widgets.js';
+import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, applyDoneTasks, takeDoneTasks, saveDoneTasksToWeek, focusQuickAdd, WIDGET_ACTION_EVENT, takeDoneNotes, saveDoneNotes, NOTES_CHANGED_EVENT } from './home-screen-widgets.js';
 import { deepLinkAdapter } from './adapters/deepLink.js';
 import { registerCloudDeepLink, hydrateCloudTokens } from './cloud-auth.js';
 import { startAppAutoSync } from './sync.js';
@@ -1163,8 +1163,10 @@ function AppShell() {
     try { notes = loadGlobalNotes() || []; } catch (_) {}
     pushWidgetSnapshot(buildWidgetSnapshot({
       tasks: plannerData.tasks, notes, prs, builds: HelmData?.BUILDS || [], homeWidgets: widgetsRef.current,
+      needsMe: p => effectiveNeedsMe(p, needsMeCriteria),
     }));
-  }, [plannerData, prs]);
+  }, [plannerData, prs, needsMeCriteria]);
+  const pushWidgetsRef = useRef(pushWidgets); pushWidgetsRef.current = pushWidgets;
   useEffect(() => {
     if (!homeWidgetsPlugin) return undefined;
     const t = setTimeout(pushWidgets, 800);
@@ -1181,7 +1183,14 @@ function AppShell() {
       saveDoneTasksToWeek(ids, { yearWeek: getYearWeekForOffset(0), load: loadWeekPlanner, save: saveWeekPlanner });
       setPlannerData(prev => applyDoneTasks(prev, ids));
     };
-    const take = () => takeDoneTasks().then(apply);
+    const applyNotes = (ids) => {
+      const weekLabel = `W${getYearWeekForOffset(0).week}`;
+      if (saveDoneNotes(ids, { load: loadGlobalNotes, save: saveGlobalNotes, weekLabel })) {
+        window.dispatchEvent(new CustomEvent(NOTES_CHANGED_EVENT));
+        pushWidgetsRef.current();
+      }
+    };
+    const take = () => { takeDoneTasks().then(apply); takeDoneNotes().then(applyNotes); };
     take();
     const onShow = () => { if (document.visibilityState === 'visible') take(); };
     document.addEventListener('visibilitychange', onShow);

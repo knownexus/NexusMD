@@ -71,3 +71,18 @@ describe.runIf(haveJava)('DoneTasks (compiled)', () => {
     expect(run('DoneTasks.ids("[\\"a\\",\\"b\\"]").size()')).toBe('2')
   })
 })
+
+describe.runIf(haveJava)('labels for Notes and Git rows (compiled)', () => {
+  const NOW = 1764590000000 // a fixed "now", in ms
+  it('gives a note its age: now, minutes, hours, days, then weeks; nothing without a date', () => {
+    const age = (ms) => `WidgetLayoutMath.ageLabel(${NOW}L, ${NOW}L - ${ms}L)`
+    expect(run(`${age(30_000)} + "," + ${age(5 * 60_000)} + "," + ${age(3 * 3600_000)} + "," + ${age(2 * 86400_000)} + "," + ${age(23 * 86400_000)}`)).toBe('now,5m,3h,2d,3w')
+    expect(run(`"[" + WidgetLayoutMath.ageLabel(${NOW}L, 0L) + "]"`)).toBe('[]')
+    // a date in the future (another device's clock) reads as now, never negative
+    expect(run(`WidgetLayoutMath.ageLabel(${NOW}L, ${NOW}L + 60000L)`)).toBe('now')
+  })
+  it('maps a PR review state to a pill: needs you (warning), changes (danger), approved (muted), none', () => {
+    expect(run('WidgetLayoutMath.prLevel("needs") + "," + WidgetLayoutMath.prLevel("changes") + "," + WidgetLayoutMath.prLevel("approved") + "," + WidgetLayoutMath.prLevel("") + "," + WidgetLayoutMath.prLevel(null)')).toBe('2,3,1,0,0')
+    expect(run('WidgetLayoutMath.prLabel("needs") + "," + WidgetLayoutMath.prLabel("changes") + "," + WidgetLayoutMath.prLabel("approved") + "," + WidgetLayoutMath.prLabel("x")')).toBe('Needs you,Changes,Approved,')
+  })
+})

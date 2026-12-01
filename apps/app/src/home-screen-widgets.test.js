@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, applyDoneTasks, takeDoneTasks, saveDoneTasksToWeek } from './home-screen-widgets.js'
+import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, applyDoneTasks, takeDoneTasks, saveDoneTasksToWeek, takeDoneNotes, saveDoneNotes, NOTES_CHANGED_EVENT } from './home-screen-widgets.js'
 
 const link = { id: 'w1', type: 'link', config: { target: 'git', kind: 'file', path: '/README.md', repo: { provider: 'github', name: 'NexusMD', fullName: 'knownexus/NexusMD' } } }
 
@@ -16,11 +16,11 @@ describe('buildWidgetSnapshot', () => {
   })
   it('never exposes confidential notes', () => {
     const s = buildWidgetSnapshot({ notes: [{ id: 1, title: 'Secret', confidential: true }, { id: 2, title: '', body: '# Hello world' }] })
-    expect(s.notes.items).toEqual([{ id: '2', title: 'Hello world' }])
+    expect(s.notes.items).toEqual([{ id: '2', title: 'Hello world', updatedAt: 0 }])
   })
   it('summarises active, non-draft PRs and failed builds', () => {
     const s = buildWidgetSnapshot({ prs: [{ id: 1, title: 'A', status: 'active' }, { id: 2, title: 'B', status: 'active', draft: true }, { id: 3, title: 'C', status: 'merged' }], builds: [{ status: 'failed' }, { status: 'success' }] })
-    expect(s.git).toEqual({ openPrs: 1, failedBuilds: 1, items: [{ id: '1', title: 'A' }] })
+    expect(s.git).toEqual({ openPrs: 1, failedBuilds: 1, items: [{ id: '1', title: 'A', state: '' }] })
   })
   it('lists only valid link widgets', () => {
     const s = buildWidgetSnapshot({ homeWidgets: [link, { id: 'x', type: 'link', config: {} }, { id: 'y', type: 'stats' }] })
@@ -134,5 +134,77 @@ describe('the app opens the + where it belongs', () => {
   const app = fs.readFileSync(path.resolve(import.meta.dirname, 'app.jsx'), 'utf8')
   it('passes the route\'s filter with the navigation', () => {
     expect(app).toMatch(/\.\.\.\(r\.filter \? \{ filter: r\.filter \} : \{\}\)/)
+  })
+})
+
+describe('the snapshot for all four widgets', () => {
+  it('lists open notes only, each with when it last changed (the Notes widget shows its age)', () => {
+    const s = buildWidgetSnapshot({ notes: [
+      { id: 'a', title: 'Open', status: 'open', updatedAt: '2026-12-01T10:00:00.000Z' },
+      { id: 'b', title: 'Done', status: 'done', updatedAt: '2026-12-01T10:00:00.000Z' },
+      { id: 'c', title: 'Old style, no status' },
+    ] })
+    expect(s.notes.items).toEqual([
+      { id: 'a', title: 'Open', updatedAt: Date.parse('2026-12-01T10:00:00.000Z') },
+      { id: 'c', title: 'Old style, no status', updatedAt: 0 },
+    ])
+  })
+
+  it('gives each open PR its review state for me: needs me, changes asked, approved, or none', () => {
+    const prs = [
+      { id: 1, title: 'Mine to review', status: 'active', reviewers: [{ vote: 0 }] },
+      { id: 2, title: 'Changes asked', status: 'active', reviewers: [{ vote: -10 }, { vote: 10 }] },
+      { id: 3, title: 'Waiting for author', status: 'active', reviewers: [{ vote: -5 }] },
+      { id: 4, title: 'Approved', status: 'active', reviewers: [{ vote: 10 }, { vote: 5 }] },
+      { id: 5, title: 'Nothing yet', status: 'active', reviewers: [] },
+    ]
+    const s = buildWidgetSnapshot({ prs, needsMe: p => p.id === 1 })
+    expect(s.git.items.map(i => i.state)).toEqual(['needs', 'changes', 'changes', 'approved', ''])
+    expect(buildWidgetSnapshot({ prs }).git.items[0].state).toBe('')
+  })
+})
+
+describe('notes ticked on the widget', () => {
+  it('takes the pending note ticks from the plugin, and never throws', async () => {
+    expect(await takeDoneNotes({ takeDoneNotes: async () => ({ ids: ['gn1', 2] }) })).toEqual(['gn1', '2'])
+    expect(await takeDoneNotes({ takeDoneNotes: async () => { throw new Error('x') } })).toEqual([])
+    expect(await takeDoneNotes(null)).toEqual([])
+  })
+
+  it('marks them done as the Notes screen does (status, this week, changed now), and saves once', () => {
+    const saves = []
+    const notes = [{ id: 'gn1', title: 'a', status: 'open' }, { id: 'gn2', title: 'b', status: 'open' }, { id: 'gn3', status: 'done', completedWeek: 'W40' }]
+    const changed = saveDoneNotes(['gn1', 'gn3', 'gone'], { load: () => notes, save: n => saves.push(n), weekLabel: 'W49', now: () => '2026-12-02T09:00:00.000Z' })
+    expect(changed).toBe(true)
+    expect(saves).toEqual([[
+      { id: 'gn1', title: 'a', status: 'done', completedWeek: 'W49', updatedAt: '2026-12-02T09:00:00.000Z' },
+      { id: 'gn2', title: 'b', status: 'open' },
+      { id: 'gn3', status: 'done', completedWeek: 'W40' },
+    ]])
+    expect(saveDoneNotes(['gone'], { load: () => notes, save: n => saves.push(n), weekLabel: 'W49' })).toBe(false)
+    expect(saveDoneNotes([], { load: () => notes, save: n => saves.push(n), weekLabel: 'W49' })).toBe(false)
+    expect(saves).toHaveLength(1)
+  })
+
+  it('the app takes note ticks with task ticks and tells an open Notes screen to reload', () => {
+    const app = fs.readFileSync(path.resolve(import.meta.dirname, 'app.jsx'), 'utf8')
+    const notesView = fs.readFileSync(path.resolve(import.meta.dirname, 'views/view-notes.jsx'), 'utf8')
+    expect(app).toMatch(/takeDoneNotes\(\)/)
+    expect(app).toMatch(/saveDoneNotes\(/)
+    expect(app).toMatch(/dispatchEvent\(new CustomEvent\(NOTES_CHANGED_EVENT/)
+    expect(notesView).toMatch(/addEventListener\(NOTES_CHANGED_EVENT/)
+    expect(notesView).toMatch(/setNotesRaw\(loadGlobalNotes\(\)\)/)
+  })
+})
+
+describe('the + on every widget', () => {
+  it('Git opens the pull requests; Links opens Home on adding a shortcut', () => {
+    expect(routeWidgetLink('nexusmd://widget/git/new')).toEqual({ view: 'pr' })
+    expect(routeWidgetLink('nexusmd://widget/link/new')).toEqual({ view: 'dashboard', action: 'add-shortcut' })
+  })
+  it('Home opens its widget sheet on a shortcut for that action', () => {
+    const home = fs.readFileSync(path.resolve(import.meta.dirname, 'views/view-dashboard.jsx'), 'utf8')
+    expect(home).toMatch(/takeNavAction\('add-shortcut'\)/)
+    expect(home).toMatch(/initialType=\{widgetSheet\?\.type/)
   })
 })

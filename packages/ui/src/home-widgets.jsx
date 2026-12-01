@@ -326,15 +326,17 @@ function RepoPicker({ value, onPick, listRepoChoices }) {
 // and editable here).
 // With onMove(widget, dir), editing also offers Move earlier (-1) / Move later (+1); canMove(widget, dir) greys
 // out a step that has nowhere to go.
-export function WidgetSheet({ open, widget, offScreens = [], onClose, onSave, onRemove, onMove, canMove, Sheet = DefaultSheet, listRepoChoices, targetSources, showWidth = true }) {
+// `initialType` opens a new widget on that type (a phone home-screen widget's + for links), skipping the type list.
+export function WidgetSheet({ open, widget, offScreens = [], onClose, onSave, onRemove, onMove, canMove, Sheet = DefaultSheet, listRepoChoices, targetSources, showWidth = true, initialType = null }) {
   const editing = !!widget;
   const [type, setType] = useState(null);
   const [config, setConfig] = useState({});
   useEffect(() => {
     if (!open) return;
     if (widget && WIDGET_TYPES[widget.type]) { setType(widget.type); setConfig({ ...WIDGET_TYPES[widget.type].defaults, ...(widget.config || {}) }); }
+    else if (initialType && WIDGET_TYPES[initialType]) { setType(initialType); setConfig({ ...WIDGET_TYPES[initialType].defaults }); }
     else { setType(null); setConfig({}); }
-  }, [open, widget]);
+  }, [open, widget, initialType]);
   const t = type && WIDGET_TYPES[type];
   const choose = (k) => { setType(k); setConfig({ ...WIDGET_TYPES[k].defaults }); };
   // A File-or-folder shortcut being made is first picked (and can be picked again), then named.
