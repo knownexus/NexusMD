@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor, within, act } from '@testing-library/react'
 import { GithubError } from '@nexusmd/core'
 import { GithubRepoPane } from './github-repo-pane.jsx'
+import { requestGithubView, takeGithubView } from '../shortcut-open.js'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); takeGithubView('acme/web') })
 
 const iso = () => new Date().toISOString()
 const pr = (number, title, login = 'ann') => ({ number, title, state: 'open', user: { login }, created_at: iso(), updated_at: iso(), html_url: `https://github.com/acme/web/pull/${number}`, head: { ref: 'f' }, base: { ref: 'main' } })
@@ -139,6 +140,33 @@ describe('GithubRepoPane', () => {
       expect(screen.getByText('src')).toBeTruthy()
       expect(screen.getByRole('button', { name: /^⑂ main/ })).toBeTruthy()
       expect(screen.queryByLabelText('Branch')).toBeNull()
+    })
+
+    describe('a Home shortcut', () => {
+      const view = (over = {}) => ({ githubRepo: 'acme/web', branch: null, open: ['src'], selected: 'src/a.js', ...over })
+      it('opens on Files with the file picked, on the default branch when the shortcut names none', async () => {
+        requestGithubView(view())
+        pane(repoClient())
+        const row = await screen.findByRole('treeitem', { name: /a\.js/ })
+        expect(row.getAttribute('aria-selected')).toBe('true')
+        expect(screen.getByRole('tab', { name: 'Files' }).getAttribute('aria-selected')).toBe('true')
+        expect(screen.getByRole('button', { name: /^⑂ main/ })).toBeTruthy()
+      })
+      it('opens on the branch it names', async () => {
+        const client = repoClient()
+        const get = client.get.getMockImplementation()
+        client.get.mockImplementation(async path => (path === 'repos/acme/web/git/trees/b2?recursive=1' ? { tree: [{ path: 'src', type: 'tree' }, { path: 'src/a.js', type: 'blob' }], truncated: false } : get(path)))
+        requestGithubView(view({ branch: 'old' }))
+        pane(client)
+        expect((await screen.findByRole('treeitem', { name: /a\.js/ })).getAttribute('aria-selected')).toBe('true')
+        expect(screen.getByRole('button', { name: /^⑂ old/ })).toBeTruthy()
+      })
+      it('is heard by a pane that is already showing another tab', async () => {
+        pane(repoClient())
+        expect(screen.getByRole('tab', { name: 'Pull requests' }).getAttribute('aria-selected')).toBe('true')
+        act(() => requestGithubView(view()))
+        expect((await screen.findByRole('treeitem', { name: /a\.js/ })).getAttribute('aria-selected')).toBe('true')
+      })
     })
 
     it('falls back to the default branch when the picked branch is deleted on the Branches tab', async () => {

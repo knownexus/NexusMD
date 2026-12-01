@@ -5,6 +5,8 @@ import { GithubBranches } from './github-branches.jsx'
 import { GithubHistory } from './github-history.jsx'
 import { GithubFiles } from './github-files.jsx'
 import { GithubCard, Notice } from './github-ui.jsx'
+import { seedExplorerView } from '../file-explorer.jsx'
+import { takeGithubView, GITHUB_VIEW_EVENT } from '../shortcut-open.js'
 
 export const GITHUB_TABS = [
   { id: 'prs', label: 'Pull requests' },
@@ -146,6 +148,25 @@ export function GithubRepoPane({ repo, client, refreshKey, openPR, openItem, ope
 
   const defaultName = branches ? (branches.find(b => b.isDefault)?.name ?? branches[0]?.name ?? '') : ''
   const branch = branches && branches.some(b => b.name === picked) ? picked : defaultName
+
+  // A Home shortcut to a file or folder here (shortcut-open.js): heard now or found waiting when this pane is drawn. It
+  // shows Files; once the branches are known, the shortcut's branch (else the default) is picked and the explorer
+  // for that branch shows the place.
+  const [want, setWant] = React.useState(() => takeGithubView(repo))
+  React.useEffect(() => {
+    const take = () => { const v = takeGithubView(repo); if (v) setWant(v) }
+    window.addEventListener(GITHUB_VIEW_EVENT, take)
+    return () => window.removeEventListener(GITHUB_VIEW_EVENT, take)
+  }, [repo])
+  React.useEffect(() => {
+    if (!want) return
+    if (tab !== 'files') { setTab('files'); return }
+    if (!branches) return
+    const target = want.branch && branches.some(b => b.name === want.branch) ? want.branch : defaultName
+    setWant(null)
+    setPicked(target)
+    seedExplorerView(`github:${repo}@${target}`, want)
+  }, [want, tab, branches, defaultName, repo])
 
   const branchView = Component => {
     if (branchError) return <Notice kind="error">{branchError}</Notice>

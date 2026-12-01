@@ -11,7 +11,7 @@ import { GroupPicker } from './group-picker.jsx'
 import { BranchList, visibleTrees } from './branch-list.jsx'
 import { usePathsMissing, Icon, toast } from '@nexusmd/ui'
 import { seedExplorerView } from './file-explorer.jsx'
-import { takeOpenRequest, planOpen, OPEN_EVENT } from './shortcut-open.js'
+import { takeOpenRequest, planOpen, requestGithubView, OPEN_EVENT } from './shortcut-open.js'
 import { useGitShortcuts } from './use-git-shortcuts.js'
 import { BranchSwitcher } from './branch-switcher.jsx'
 import { AttentionOverview } from './attention-overview.jsx'
@@ -124,14 +124,14 @@ function GitWorkspace({ adapter, host, active }) {
   }, [])
   React.useEffect(() => {
     if (!openReq || !snapshot) return
-    const plan = planOpen(openReq, { repos: config.repos, trees: snapshot.worktrees ?? [] })
+    const plan = planOpen(openReq, { repos: config.repos, trees: snapshot.worktrees ?? [], github: !!github })
     setOpenReq(null)
     const current = getGitConfig().view
     if (plan.kind === 'local') {
       seedExplorerView(plan.viewKey, plan)
       setGitConfig({ view: { ...current, tab: undefined, group: ALL_PROJECTS, selected: worktreeId(plan.tree), panel: 'files', collapsed: current.collapsed.filter(n => n !== plan.repo.name) } })
     } else if (plan.kind === 'github' && github) {
-      if (plan.viewKey) seedExplorerView(plan.viewKey, plan)
+      requestGithubView(plan)
       setGitConfig({ view: { ...current, tab: 'github', githubRepo: plan.githubRepo } })
     } else {
       toast('That repository is not available here.', 'error')
