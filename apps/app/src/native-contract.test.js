@@ -374,6 +374,21 @@ describe('Home-screen widgets can be read', () => {
     expect(providers.Notes).toMatch(/WidgetLayoutMath\.ageLabel\(/)
   })
 
+  it('shows each widget in the widget picker as it looks (a sample layout on Android 12+, a picture before)', () => {
+    const ALWAYS = ['FrameLayout', 'LinearLayout', 'TextView', 'ImageView']
+    const tags = (xml) => [...xml.matchAll(/<([A-Za-z][A-Za-z.]*)[\s>/]/g)].map(m => m[1]).filter(t => t !== 'xml')
+    for (const kind of ['tasks', 'notes', 'git', 'link']) {
+      const info = read('android', 'app', 'src', 'main', 'res', 'xml', `widget_info_${kind}.xml`)
+      expect(info, kind).toContain(`android:previewLayout="@layout/widget_preview_${kind}"`)
+      expect(info, kind).toContain(`android:previewImage="@drawable/widget_preview_${kind}"`)
+      const layout = read('android', 'app', 'src', 'main', 'res', 'layout', `widget_preview_${kind}.xml`)
+      expect(tags(layout).filter(t => !ALWAYS.includes(t)), kind).toEqual([])
+      const png = path.join(ANDROID, 'app', 'src', 'main', 'res', 'drawable-nodpi', `widget_preview_${kind}.png`)
+      expect(fs.existsSync(png), `${kind} png`).toBe(true)
+      expect(fs.readFileSync(png).subarray(1, 4).toString(), `${kind} png`).toBe('PNG')
+    }
+  })
+
   it('makes the background see-through with the image alpha, not with the colour filter', () => {
     // The filter is blended over the opaque shape: an alpha there mixes the two colours and leaves the widget solid.
     expect(java).toMatch(/setInt\(R\.id\.widget_bg, "setColorFilter", Color\.rgb\(/)
