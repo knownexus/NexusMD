@@ -287,6 +287,13 @@ describe('what it offers other apps', () => {
     expect(gh.inWork).toBe(false)
     expect(gh.cached).toEqual({ prs: [ghPr], issues: [ghItem], builds: [ghRun] })
   })
+  it('hands the GitHub token over when asked, and keeps it off the object', () => {
+    saveGithubConfig({ pat: 'ghp_test', repos: ['acme/web'] })
+    mount()
+    const gh = capabilities.call('work.github')
+    expect(Object.values(gh)).not.toContain('ghp_test')
+    expect(gh.token()).toBe('ghp_test')
+  })
   it('offers nothing when GitHub is not configured', () => {
     mount()
     expect(capabilities.call('work.github')).toBeNull()
