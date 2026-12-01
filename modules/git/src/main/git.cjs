@@ -22,6 +22,7 @@ const { registerShell } = require('./git-shell.cjs');
 const { createSourceReader } = require('./git-source.cjs');
 const { moduleLogger, ignore, ignored } = require('@nexusmd/main-kit/logging');
 const modLog = moduleLogger('git');
+const { createGithubSearch } = require('./github-search.cjs');
 
 const STRIP_ENV = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'];
 const BRANCH_FORMAT = '--format=%(refname)%00%(objectname)%00%(subject)%00%(upstream:short)';
@@ -1036,6 +1037,16 @@ function register(ipcMain, deps = {}) {
 
   // The Git Workspace file editor (git-files.cjs): list, read and write worktree files.
   registerFiles(handle, { git, requireExactWorktree, requirePaths, withRepoLock, reveal: deps.reveal, openExternal: deps.openExternal });
+
+  // Searching GitHub repos viewed without a local clone (github-search.cjs): a shallow clone per repo in the app's data.
+  // Always answered, so the channel exists; without a data folder (outside the app) it says searching isn't available.
+  const githubSearch = deps.githubCacheDir
+    ? createGithubSearch({ git, cacheDir: deps.githubCacheDir, ...(deps.remoteFor ? { remoteFor: deps.remoteFor } : {}) })
+    : null;
+  handle('git:githubGrep', (_e, fullName, sha, token, query, options) => (githubSearch
+    ? githubSearch.grep(fullName, sha, token, query, options)
+    : Promise.reject(new Error('Searching GitHub repos is not available here.'))));
+  if (githubSearch) githubSearch.prune({ olderThanDays: 30 }).catch(ignored(modLog, 'old GitHub search clones could not be removed this time'));
 
   // Copying dropped files into a worktree folder (git-import.cjs).
   registerImport(handle, { requireExactWorktree, withRepoLock });
