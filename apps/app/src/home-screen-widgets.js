@@ -3,9 +3,10 @@
 // keeps it in SharedPreferences for the widget providers to draw. A tap on a widget opens nexusmd://widget/<kind>,
 // which routeWidgetLink() turns back into a navigation inside the app.
 import { registerPlugin, Capacitor } from '@capacitor/core'
-import { readTarget, shortcutTitle } from '@nexusmd/core'
+import { readTarget, shortcutTitle, rendererLog, ignore } from '@nexusmd/core'
 
 export const homeWidgetsPlugin = Capacitor.isNativePlatform() ? registerPlugin('HomeWidgets') : null
+const log = rendererLog('app', 'home-screen-widgets')
 
 const MAX = { tasks: 8, notes: 8, git: 6, links: 8 }
 const clip = (s, n = 80) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -23,7 +24,8 @@ export function buildWidgetSnapshot({ tasks = [], notes = [], prs = [], builds =
   for (const w of Array.isArray(homeWidgets) ? homeWidgets : []) {
     if (w?.type !== 'link') continue
     const t = readTarget(w.config)
-    if (t) links.push({ id: String(w.id), title: clip(shortcutTitle(t), 60), kind: t.target })
+    // `kind` is what the Links widget shows at the end of the row: folder, file or document.
+    if (t) links.push({ id: String(w.id), title: clip(shortcutTitle(t), 60), kind: t.target === 'doc' ? 'document' : t.kind === 'folder' ? 'folder' : 'file' })
   }
   return {
     v: 1,
@@ -52,6 +54,8 @@ export async function pushWidgetSnapshot(snapshot, plugin = homeWidgetsPlugin) {
 }
 
 const VIEWS = { tasks: 'planner', notes: 'notes', git: 'pr' }
+// The widgets' + buttons: open the app on a new task (the Planner's quick add) or a new note.
+const ACTIONS = { 'tasks/new': { view: 'planner', action: 'new-task' }, 'notes/new': { view: 'notes', action: 'new-note' } }
 
 /**
  * What a nexusmd://widget/... address asks the app to do, or null when it is not a widget address.
@@ -62,6 +66,7 @@ export function routeWidgetLink(url, homeWidgets = []) {
   try { u = new URL(String(url)) } catch { return null }
   if (u.protocol !== 'nexusmd:' || u.hostname !== 'widget') return null
   const kind = u.pathname.replace(/^\/+/, '')
+  if (ACTIONS[kind]) return { ...ACTIONS[kind] }
   if (VIEWS[kind]) return { view: VIEWS[kind] }
   if (kind === 'link') {
     const w = (Array.isArray(homeWidgets) ? homeWidgets : []).find(x => x?.type === 'link' && String(x.id) === u.searchParams.get('id'))
@@ -70,3 +75,40 @@ export function routeWidgetLink(url, homeWidgets = []) {
   }
   return null
 }
+
+/** This week's planner with the tasks ticked on a widget set to Done; the same object when nothing changes. */
+export function applyDoneTasks(plannerData, ids) {
+  const want = new Set((Array.isArray(ids) ? ids : []).map(String))
+  const tasks = plannerData && Array.isArray(plannerData.tasks) ? plannerData.tasks : null
+  if (!want.size || !tasks) return plannerData
+  let changed = false
+  const next = tasks.map(t => {
+    if (!t || !want.has(String(t.id)) || t.status === 'Done') return t
+    changed = true
+    return { ...t, status: 'Done' }
+  })
+  return changed ? { ...plannerData, tasks: next } : plannerData
+}
+
+/** The task ids ticked on a widget since the app last asked (the plugin forgets them once given). Never throws. */
+export async function takeDoneTasks(plugin = homeWidgetsPlugin) {
+  if (!plugin?.takeDoneTasks) return []
+  try {
+    const r = await plugin.takeDoneTasks()
+    return Array.isArray(r?.ids) ? r.ids.map(String) : []
+  } catch (err) {
+    ignore(log, 'the tasks ticked on the widget could not be read; they are asked for again next time', err, 'debug')
+    return []
+  }
+}
+
+/** Focuses the Planner's tasks quick-add field once it is on screen (a widget's +). False when there is none. */
+export async function focusQuickAdd(doc = document, tries = 20, wait = 100) {
+  for (let i = 0; i < tries; i++) {
+    const input = doc.querySelector('input[aria-label="Add to My tasks"]') || doc.querySelector('.qa-bar input')
+    if (input) { input.focus(); return true }
+    await new Promise(r => setTimeout(r, wait))
+  }
+  return false
+}
+

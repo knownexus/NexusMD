@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink } from './home-screen-widgets.js'
+import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, applyDoneTasks, takeDoneTasks } from './home-screen-widgets.js'
 
 const link = { id: 'w1', type: 'link', config: { target: 'git', kind: 'file', path: '/README.md', repo: { provider: 'github', name: 'NexusMD', fullName: 'knownexus/NexusMD' } } }
 
@@ -23,7 +23,7 @@ describe('buildWidgetSnapshot', () => {
   it('lists only valid link widgets', () => {
     const s = buildWidgetSnapshot({ homeWidgets: [link, { id: 'x', type: 'link', config: {} }, { id: 'y', type: 'stats' }] })
     expect(s.links).toHaveLength(1)
-    expect(s.links[0]).toMatchObject({ id: 'w1', kind: 'git' })
+    expect(s.links[0]).toMatchObject({ id: 'w1', kind: 'file' })
   })
   it('tolerates missing or malformed input', () => {
     expect(() => buildWidgetSnapshot({ tasks: null, notes: 'x', prs: undefined, homeWidgets: {} })).not.toThrow()
@@ -57,5 +57,42 @@ describe('routeWidgetLink', () => {
     expect(routeWidgetLink('nexusmd://oauth/google')).toBeNull()
     expect(routeWidgetLink('https://example.com/widget/tasks')).toBeNull()
     expect(routeWidgetLink('nonsense')).toBeNull()
+  })
+})
+
+describe('widget actions', () => {
+  it('routes the + buttons to a new task and a new note', () => {
+    expect(routeWidgetLink('nexusmd://widget/tasks/new')).toEqual({ view: 'planner', action: 'new-task' })
+    expect(routeWidgetLink('nexusmd://widget/notes/new')).toEqual({ view: 'notes', action: 'new-note' })
+    expect(routeWidgetLink('nexusmd://widget/tasks')).toEqual({ view: 'planner' })
+  })
+
+  it('marks the ticked tasks Done in this week, dropping ids it does not know', () => {
+    const data = { tasks: [{ id: 't1', task: 'a' }, { id: 2, task: 'b', status: 'To Do' }, { id: 't3', task: 'c', status: 'Done' }], notes: [] }
+    const next = applyDoneTasks(data, ['t1', '2', 'gone'])
+    expect(next.tasks.map(t => t.status)).toEqual(['Done', 'Done', 'Done'])
+    expect(next.notes).toBe(data.notes)
+    expect(applyDoneTasks(data, ['gone'])).toBe(data)
+    expect(applyDoneTasks(data, [])).toBe(data)
+    expect(applyDoneTasks({}, ['t1'])).toEqual({})
+  })
+
+  it('names what each link opens as the Links widget shows it: folder, file or document', () => {
+    const w = (id, config) => ({ id, type: 'link', config })
+    const repo = { provider: 'github', name: 'NexusMD', fullName: 'knownexus/NexusMD' }
+    const s = buildWidgetSnapshot({ homeWidgets: [
+      w('a', { target: 'git', kind: 'folder', path: '/src', repo }),
+      w('b', { target: 'git', kind: 'file', path: '/README.md', repo }),
+      w('c', { target: 'doc', tool: 'markdown', docId: 'd1', name: 'Plan' }),
+      w('d', { target: 'editor', kind: 'file', path: 'C:/x.md', name: 'x.md', platform: 'android' }),
+    ] })
+    expect(s.links.map(l => l.kind)).toEqual(['folder', 'file', 'document', 'file'])
+  })
+
+  it('takes the pending completions from the plugin, and never throws', async () => {
+    expect(await takeDoneTasks({ takeDoneTasks: async () => ({ ids: ['t1', 2] }) })).toEqual(['t1', '2'])
+    expect(await takeDoneTasks({ takeDoneTasks: async () => { throw new Error('x') } })).toEqual([])
+    expect(await takeDoneTasks(null)).toEqual([])
+    expect(await takeDoneTasks({ takeDoneTasks: async () => ({ ids: 'nope' }) })).toEqual([])
   })
 })

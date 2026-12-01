@@ -108,6 +108,12 @@ export function NotesView({ onAddTask, onFlash }) {
     setNotes(ns => [n, ...ns]);
     setOpenId(n.id);
   };
+  // A widget's "New note": start one as soon as Notes opens.
+  useEffect(() => {
+    if (window.NexusMDNav?.action !== 'new-note') return;
+    window.NexusMDNav = { ...window.NexusMDNav, action: null };
+    create();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const remove = (id) => {
     const at = notes.findIndex(n => n.id === id);
     const gone = notes[at];
