@@ -11,6 +11,8 @@ import { useFilePrs, useFileCommits } from './use-file-prs.js'
 import { TextPreview, PreviewTextSize } from '../file-preview.jsx'
 import { isImagePath } from '../image-types.js'
 import { githubBlobUrl } from './github-open.js'
+import { RepoSearchPanel } from '../repo-search-panel.jsx'
+import { gitAdapter } from '../git-adapter.js'
 
 const log = rendererLog('git', 'github-files')
 
@@ -48,8 +50,12 @@ function FilesRail({ repo, client, branch, sha, path, openPRs, refreshKey, actio
 
 export function GithubFiles({
   repo, client, branch, sha, refreshKey = 0, fileActions = path => [{ label: 'Open on GitHub', onSelect: () => window.open(githubBlobUrl(repo, branch, path), '_blank', 'noopener,noreferrer') }],
-  branches = [], onBranch = null, openPRs = [], onViewPrs = () => {},
+  branches = [], onBranch = null, openPRs = [], onViewPrs = () => {}, getToken = () => null, search = null,
 }) {
+  // A clicked search result: the file to show, at which line, with the find bar on the term.
+  const [jump, setJump] = React.useState(null)
+  // The lines of this repo at the shown commit, searched through the main process's clone of it (github-search.cjs).
+  const runSearch = search || ((q, opts) => gitAdapter.githubGrep(repo, sha, getToken(), q, opts))
   const [state, setState] = React.useState({ key: null, files: null, truncated: false, error: null })
   const [note, setNote] = React.useState(null)
   const rootRef = React.useRef(null)
@@ -77,6 +83,7 @@ export function GithubFiles({
   const mdView = path => (md.path === path ? md.view : 'source')
   const preview = path => (
     <TextPreview path={path} loadKey={key}
+      line={jump?.path === path ? { line: jump.line } : null} findQuery={jump?.path === path ? jump.query : null} findToken={jump?.path === path ? jump.token : null}
       load={() => getGithubFile(client, repo, { path, ref: branch }).then(f => (f.text == null ? { text: null, note: REASONS[f.reason] ?? REASONS.binary } : { text: f.text }))}
       renderText={isMarkdown(path) && mdView(path) === 'preview' ? text => <div className="nx-gw-fx-md"><MarkdownPreview markdown={text} strict ctrlWheel={false} /></div> : null}
       extra={<a href={githubBlobUrl(repo, branch, path)} target="_blank" rel="noopener noreferrer">Open on GitHub</a>} />
@@ -107,7 +114,13 @@ export function GithubFiles({
           // On the branch being looked at, so the shortcut opens what was pinned.
           { label: 'Pin to Dashboard', onSelect: () => pinToHome({ target: 'git', kind: row.kind === 'file' ? 'file' : 'folder', path: `/${row.path}`, branch, repo: { provider: 'github', name: repo.split('/').pop(), fullName: repo } }) },
         ]}
-        preview={preview} highlightMatches previewHead={head} rail={details} railLabel="File details" railOpen={rail.open} onRailToggle={rail.toggle} />
+        preview={preview} highlightMatches previewHead={head} rail={details} railLabel="File details" railOpen={rail.open} onRailToggle={rail.toggle}
+        // Searches exactly the shown commit, so it is offered once that commit is known.
+        pins={({ pick }) => (sha ? (
+          <RepoSearchPanel key={`github:${repo}@${sha}`} scopeId={`github:${repo}`} search={runSearch}
+            firstNote={`Downloading ${repo} for searching…`}
+            onOpen={(path, line, query) => { setJump({ path, line, query, token: Date.now() }); pick(path) }} />
+        ) : null)} />
     </div>
   )
 }

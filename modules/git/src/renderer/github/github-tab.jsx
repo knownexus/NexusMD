@@ -153,6 +153,7 @@ export function GithubTab({ host, adapter, config, snapshot, onOpenLocal }) {
           </div>
         </header>
         <GithubRepoPane key={chosen} repo={chosen} client={client} refreshKey={refreshKey} openPR={openPR} openItem={openItem} openBuild={openBuild}
+          getToken={github?.token}
           openPRs={prsOf(chosen)} counts={counts} fileActionsFor={fileActionsFor} />
       </section>
     </div>

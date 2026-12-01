@@ -15,8 +15,8 @@ const reply = {
   capped: false,
 }
 const mount = (grep = vi.fn(async () => reply), onOpen = vi.fn()) => {
-  const adapter = { grep }
-  const view = render(<RepoSearchPanel adapter={adapter} repo={repo} worktreePath="C:/work" registered={['C:/work']} onOpen={onOpen} />)
+  // As the local files pane passes it: the worktree's git grep, and the repo's path as the scope id.
+  const view = render(<RepoSearchPanel search={(q, opts) => grep(repo, 'C:/work', ['C:/work'], q, opts)} scopeId={repo.path} onOpen={onOpen} />)
   fireEvent.click(screen.getByRole('button', { name: /search in files/i }))
   return { grep, onOpen, ...view }
 }
@@ -105,5 +105,45 @@ describe('RepoSearchPanel', () => {
     search('foo')
     await screen.findByText('src/a.cs')
     expect(grep.mock.calls[0][4].folders).toEqual(['src/lib'])
+  })
+})
+
+describe('RepoSearchPanel with a search function', () => {
+  const open = () => fireEvent.click(screen.getByRole('button', { name: /Search in files/ }))
+  const type = (label, v) => fireEvent.change(screen.getByLabelText(label), { target: { value: v } })
+
+  it('calls search with the query and scope, and lists what comes back', async () => {
+    const search = vi.fn(async () => ({ results: [{ path: 'src/a.cs', matches: [{ line: 2, text: 'foo bar', start: 0, end: 3 }] }], capped: false }))
+    const onOpen = vi.fn()
+    render(<RepoSearchPanel search={search} scopeId="github:acme/web" onOpen={onOpen} />)
+    open(); type('Folders', 'src'); type('File types', 'cs'); type('Search text', 'foo')
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect(search).toHaveBeenCalledWith('foo', { matchCase: false, folders: ['src'], extensions: ['cs'] })
+    fireEvent.click(await screen.findByRole('button', { name: /2\s*foo bar/ }))
+    expect(onOpen).toHaveBeenCalledWith('src/a.cs', 2, 'foo')
+  })
+
+  it('keeps the scope per scope id', () => {
+    render(<RepoSearchPanel search={vi.fn()} scopeId="github:acme/web" />)
+    open(); type('Folders', 'docs')
+    expect(JSON.parse(localStorage.getItem('git_search_scope:github:acme/web')).folders).toBe('docs')
+  })
+
+  it('shows the first note until the first search ends, then "Searching…"', async () => {
+    let finish
+    const search = vi.fn(() => new Promise(r => { finish = r }))
+    render(<RepoSearchPanel search={search} scopeId="x" firstNote="Downloading acme/web for searching…" />)
+    open(); type('Search text', 'foo'); fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect(screen.getByRole('status').textContent).toBe('Downloading acme/web for searching…')
+    finish({ results: [], capped: false })
+    await screen.findByText('No matches')
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect(screen.getByRole('status').textContent).toBe('Searching…')
+  })
+
+  it('shows a failed search as the error it carries', async () => {
+    render(<RepoSearchPanel search={vi.fn(async () => { throw new Error("Couldn't download acme/web to search it.") })} scopeId="x" />)
+    open(); type('Search text', 'foo'); fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't download acme/web to search it.")
   })
 })

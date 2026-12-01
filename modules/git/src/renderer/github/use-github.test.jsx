@@ -6,7 +6,7 @@ import { useGithub } from './use-github.js'
 afterEach(cleanup)
 
 const host = () => ({
-  capabilities: { provide: vi.fn(), has: n => n === 'work.github', call: vi.fn(() => ({ repos: ['acme/web'], http: { fetch: vi.fn() }, cached: { prs: [], issues: [] } })) },
+  capabilities: { provide: vi.fn(), has: n => n === 'work.github', call: vi.fn(() => ({ repos: ['acme/web'], http: { fetch: vi.fn() }, token: () => 't0', cached: { prs: [], issues: [] } })) },
 })
 // Lets every promise callback already queued run (setImmediate comes after them all): ordering, not a wait on the clock.
 const tick = () => act(() => new Promise(r => setImmediate(r)))
@@ -16,6 +16,7 @@ describe('useGithub', () => {
     const h = host()
     const { result } = renderHook(() => useGithub(h))
     expect(result.current.refreshKey).toBe(0)
+    expect(result.current.token()).toBe('t0')
     act(() => core._emit('data:updated', { moduleId: 'calendar', data: {} }))
     await tick()
     expect(result.current.refreshKey).toBe(0)

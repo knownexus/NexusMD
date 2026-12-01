@@ -229,6 +229,8 @@ export const IGitAdapter = {
   // Searches the lines of the tracked and untracked (not ignored) text files as plain text. options = { matchCase, folders, extensions }
   // → { results: [{ path, matches: [{ line, text, start, end }] }], capped }  (one match per matching line; capped at 200 files / 50 per file / 1000)
   grep:          async (repo, worktreePath, registered, query, options) => Promise.reject(new Error('IGitAdapter.grep not implemented')),
+  // Searches a GitHub repo ('owner/name') at commit `sha` through a shallow clone; the same result shape as grep.
+  githubGrep:    async (fullName, sha, token, query, options) => Promise.reject(new Error('IGitAdapter.githubGrep not implemented')),
   // → { text, bom, stamp } | { missing: true }; rejects for binary or over-1 MB files
   readFile:      async (repo, worktreePath, registered, rel) => Promise.reject(new Error('IGitAdapter.readFile not implemented')),
   // options = { expectedStamp, overwrite, bom } → { ok: true, stamp } | { ok: false, conflict: true, stamp } | { ok: false, missing: true }
