@@ -275,6 +275,22 @@ describe('Home-screen widgets can be read', () => {
     expect(read('android', 'app', 'src', 'main', 'res', 'drawable', 'widget_bg.xml')).toMatch(/android:radius="22dp"/)
   })
 
+  it('wires the task checkbox only where RemoteViews support it, and lets the app take the ticks', () => {
+    const tick = fs.readFileSync(path.join(javaDir, 'TaskTickReceiver.java'), 'utf8')
+    const plugin = fs.readFileSync(path.join(javaDir, 'HomeWidgetsPlugin.java'), 'utf8')
+    expect(java).toMatch(/Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.S[\s\S]{0,2000}setCompoundButtonChecked/)
+    expect(java).toMatch(/RemoteViews\.RemoteResponse\.fromPendingIntent/)
+    expect(java).toMatch(/FLAG_MUTABLE/)
+    expect(tick).toMatch(/ACTION_TASK_DONE\.equals\(intent\.getAction\(\)\)/)
+    expect(tick).toMatch(/EXTRA_CHECKED/)
+    // Ticks go to a receiver no other app can reach (the widget provider itself has to be exported).
+    expect(java).toMatch(/new Intent\(context, TaskTickReceiver\.class\)/)
+    expect(manifest).toMatch(/android:name="\.TaskTickReceiver" android:exported="false"/)
+    expect(plugin).toMatch(/@PluginMethod\s+public void takeDoneTasks/)
+    expect(plugin).toMatch(/notifyListeners\("widgetTaskDone"/)
+    expect(manifest).not.toMatch(/com\.knownexus\.nexus\.TASK_DONE/)
+  })
+
   it('makes the background see-through with the image alpha, not with the colour filter', () => {
     // The filter is blended over the opaque shape: an alpha there mixes the two colours and leaves the widget solid.
     expect(java).toMatch(/setInt\(R\.id\.widget_bg, "setColorFilter", Color\.rgb\(/)

@@ -251,7 +251,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
                 v.setCompoundButtonChecked(ROW_CHECK[i], done);
                 // These rows are not a collection, so each checkbox has its own broadcast with its task id. It is mutable
                 // because Android adds the new checked state (EXTRA_CHECKED) to it.
-                Intent tick = new Intent(context, TasksWidgetProvider.class).setAction(ACTION_TASK_DONE).putExtra("id", c.ids[i]);
+                Intent tick = new Intent(context, TaskTickReceiver.class).setAction(ACTION_TASK_DONE).putExtra("id", c.ids[i]);
                 PendingIntent onTick = PendingIntent.getBroadcast(context, 100 + i, tick, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
                 v.setOnCheckedChangeResponse(ROW_CHECK[i], RemoteViews.RemoteResponse.fromPendingIntent(onTick));
             } else {

@@ -141,6 +141,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Ticks from the Tasks widget's checkboxes. Not exported: only the widget's own PendingIntents reach it. -->
+        <receiver android:name=".TaskTickReceiver" android:exported="false" />
+
         <receiver android:name=".TasksWidgetProvider" android:exported="true" android:label="@string/widget_tasks_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
