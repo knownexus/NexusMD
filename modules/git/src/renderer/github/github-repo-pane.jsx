@@ -117,7 +117,7 @@ function Builds({ client, repo, refreshKey, onOpen }) {
 }
 
 /** The chosen repository's right pane: a tab per view. History and Files share a picked branch. */
-export function GithubRepoPane({ repo, client, refreshKey, openPR, openItem, openBuild, initialTab = 'prs', confirm, openPRs, counts = {}, fileActionsFor = null }) {
+export function GithubRepoPane({ repo, client, refreshKey, openPR, openItem, openBuild, initialTab = 'prs', confirm, openPRs, counts = {}, fileActionsFor = null, getToken = () => null }) {
   const [tab, setTab] = React.useState(initialTab)
   const [loaded, setLoaded] = React.useState({ repo: null, client: null, list: null })
   const [picked, setPicked] = React.useState('')
@@ -152,7 +152,7 @@ export function GithubRepoPane({ repo, client, refreshKey, openPR, openItem, ope
     if (!branches) return <Notice>Loading branches…</Notice>
     const sha = branches.find(b => b.name === branch)?.sha || ''
     return <Component repo={repo} client={client} branch={branch} sha={sha} refreshKey={refreshKey} {...(fileActionsFor ? { fileActions: fileActionsFor(branch) } : {})}
-      {...(Component === GithubFiles ? { branches, onBranch: setPicked, openPRs: openPRs ?? [], onViewPrs: () => setTab('prs') } : {})} />
+      {...(Component === GithubFiles ? { branches, onBranch: setPicked, openPRs: openPRs ?? [], onViewPrs: () => setTab('prs'), getToken } : {})} />
   }
   const count = { prs: counts.prs, issues: counts.issues }
 
