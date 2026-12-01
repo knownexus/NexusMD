@@ -23,7 +23,11 @@ public class NotesWidgetProvider extends NexusWidgetProvider {
         c.big = String.valueOf(items.length());
         c.count = items.length() + " recent";
         c.total = items.length();
-        for (int i = 0; i < items.length(); i++) c.add(items.getJSONObject(i).optString("title"), "", null);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject n = items.getJSONObject(i);
+            c.add(n.optString("title"), WidgetLayoutMath.ageLabel(now, n.optLong("updatedAt", 0)), null, n.optString("id"), 0, "");
+        }
         return c;
     }
 }

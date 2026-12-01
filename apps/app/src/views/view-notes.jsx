@@ -3,7 +3,7 @@
 // confidential: they use the planner's confidential password, show their title but hide the body
 // while locked, and lock again after a stretch of inactivity.
 import React from 'react';
-import { takeNavAction, WIDGET_ACTION_EVENT } from '../home-screen-widgets.js';
+import { takeNavAction, WIDGET_ACTION_EVENT, NOTES_CHANGED_EVENT } from '../home-screen-widgets.js';
 import {
   loadGlobalNotes, saveGlobalNotes, plMdToHtml,
   loadConfidentialConfig, ConfidentialUnlockModal, ConfidentialSetPasswordModal, saveConfidentialConfig,
@@ -109,6 +109,13 @@ export function NotesView({ onAddTask, onFlash }) {
     setNotes(ns => [n, ...ns]);
     setOpenId(n.id);
   };
+  // Notes ticked done on the Notes widget were saved by the app: read them again, so an edit here does not undo them.
+  useEffect(() => {
+    const reload = () => setNotesRaw(loadGlobalNotes());
+    window.addEventListener(NOTES_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(NOTES_CHANGED_EVENT, reload);
+  }, []);
+
   // A widget's "New note": start one when Notes opens for it, or at once when Notes is already open (the navigation does
   // not remount it). takeNavAction uses the request once, so it never comes back later.
   useEffect(() => {

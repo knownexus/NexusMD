@@ -53,6 +53,14 @@ describe('WidgetSheet', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ type: 'builds', config: expect.objectContaining({ count: 7 }) }))
   })
 
+  it('opens straight on a type when asked (a phone widget\'s + for links), and still adds it as usual', () => {
+    const onSave = vi.fn()
+    render(<WidgetSheet open widget={null} initialType="builds" onClose={() => {}} onSave={onSave} onRemove={() => {}}/>)
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add widget' }))
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ type: 'builds', config: expect.objectContaining({ count: 4 }) }))
+  })
+
   it('asks for a width unless the host sizes widgets itself (showWidth=false)', () => {
     const { unmount } = render(<WidgetSheet open widget={null} onClose={() => {}} onSave={() => {}} onRemove={() => {}}/>)
     fireEvent.click(screen.getByText('Builds'))

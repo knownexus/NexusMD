@@ -27,7 +27,8 @@ public class TasksWidgetProvider extends NexusWidgetProvider {
         for (int i = 0; i < items.length(); i++) {
             JSONObject t = items.getJSONObject(i);
             String priority = t.optString("priority");
-            c.add(t.optString("title"), priority, null, t.optString("id"), WidgetLayoutMath.priorityLevel(priority));
+            int level = WidgetLayoutMath.priorityLevel(priority);
+            c.add(t.optString("title"), priority, null, t.optString("id"), level, WidgetLayoutMath.priorityLabel(level));
         }
         return c;
     }

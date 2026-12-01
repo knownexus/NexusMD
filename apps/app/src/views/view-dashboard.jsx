@@ -1,5 +1,6 @@
 // view-dashboard.jsx — Mobile dashboard
 import { useState, useEffect } from 'react';
+import { takeNavAction, WIDGET_ACTION_EVENT } from '../home-screen-widgets.js';
 import { Icon } from '../icons.jsx';
 import { effectiveNeedsMe } from '../components.jsx';
 import { HelmData, HelmApi } from '../data.jsx';
@@ -40,6 +41,13 @@ function DashboardView({
   // Tiles drill down in place; null shows the default Blockers / Needs-review cards.
   const [drill, setDrill] = useState(null);
   const [widgetSheet, setWidgetSheet] = useState(null);
+  // The Links widget's +: open the widget sheet on a new shortcut, when Home opens for it or while it is open.
+  useEffect(() => {
+    const open = () => { if (takeNavAction('add-shortcut')) setWidgetSheet({ widget: null, type: 'link' }); };
+    open();
+    window.addEventListener(WIDGET_ACTION_EVENT, open);
+    return () => window.removeEventListener(WIDGET_ACTION_EVENT, open);
+  }, []);
   // Arrange mode: each added widget gets a drag handle (see WidgetHost).
   const [arranging, setArranging] = useState(false);
   const shownWidgets = homeWidgets.filter(w => widgetShown(w, offScreens));
@@ -297,7 +305,7 @@ function DashboardView({
           )}
         </div>
         {arranging && <div className="m-row-sub" style={{ marginTop: -4, marginBottom: 12, textAlign: 'center' }}>Drag a widget onto another to move it there</div>}
-        <WidgetSheet open={!!widgetSheet} widget={widgetSheet?.widget || null} offScreens={offScreens}
+        <WidgetSheet open={!!widgetSheet} widget={widgetSheet?.widget || null} initialType={widgetSheet?.type || null} offScreens={offScreens}
           onClose={() => setWidgetSheet(null)}
           onMove={(w, dir) => moveBy(w, dir)} canMove={canMove}
           onSave={w => { setHomeWidgets?.(newWidgetsAfterSave(homeWidgets, w)); setWidgetSheet(null); }}

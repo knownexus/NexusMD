@@ -347,6 +347,55 @@ describe('Home-screen widgets can be read', () => {
     expect(layout).toMatch(/<com\.knownexus\.nexus\.PreviewFrame android:id="@\+id\/config_preview_host"/)
   })
 
+  it('shows a press on every row, the compact tile and the footer link (a ripple), so a tap visibly lands', () => {
+    const ripple = read('android', 'app', 'src', 'main', 'res', 'drawable', 'widget_ripple.xml')
+    expect(ripple).toMatch(/<ripple/)
+    for (const dir of ['layout', 'layout-v31']) {
+      const list = read('android', 'app', 'src', 'main', 'res', dir, 'widget_list.xml')
+      for (let i = 0; i < 8; i++) expect(list, `${dir} row ${i}`).toMatch(new RegExp(`android:id="@\\+id/widget_row${i}"[^>]*android:background="@drawable/widget_ripple"`))
+      expect(list).toMatch(/android:id="@\+id\/widget_more"[^>]*android:background="@drawable\/widget_ripple"/)
+    }
+    const compact = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_compact.xml')
+    expect(compact).toMatch(/android:id="@\+id\/widget_tile"[^>]*android:background="@drawable\/widget_ripple"/)
+  })
+
+  it('gives all four widgets their features: + everywhere, ticks on Tasks and Notes, status on Git, age on Notes', () => {
+    const tick = fs.readFileSync(path.join(javaDir, 'TaskTickReceiver.java'), 'utf8')
+    const plugin = fs.readFileSync(path.join(javaDir, 'HomeWidgetsPlugin.java'), 'utf8')
+    const providers = Object.fromEntries(['Tasks', 'Notes', 'Git', 'Links'].map(k => [k, fs.readFileSync(path.join(javaDir, `${k}WidgetProvider.java`), 'utf8')]))
+    for (const [k, src] of Object.entries(providers)) expect(src, k).toMatch(/c\.addButton = true;/)
+    // Notes rows tick done as Tasks rows do, with their own pending list; the tick says which kind it is.
+    expect(java).toMatch(/boolean checkable = \(isTasks \|\| isNotes\) && Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.S;/)
+    expect(java).toMatch(/putExtra\("kind", p\.kind\(\)\)/)
+    expect(tick).toMatch(/"notes"\.equals\(kind\) \? NexusWidgetProvider\.KEY_DONE_NOTES : NexusWidgetProvider\.KEY_DONE/)
+    expect(plugin).toMatch(/@PluginMethod\s+public void takeDoneNotes/)
+    // Git rows carry their review state as a pill; Notes rows their age.
+    expect(providers.Git).toMatch(/WidgetLayoutMath\.prLevel\(state\)/)
+    expect(providers.Notes).toMatch(/WidgetLayoutMath\.ageLabel\(/)
+  })
+
+  it('hands the launch link over once: cleared once taken, and never for a relaunch from Recents', () => {
+    const plugin = fs.readFileSync(path.join(javaDir, 'HomeWidgetsPlugin.java'), 'utf8')
+    expect(plugin).toMatch(/@PluginMethod\s+public void takeLaunchLink/)
+    expect(plugin).toMatch(/FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY/)
+    expect(plugin).toMatch(/setIntent\(new Intent\(intent\)\.setData\(null\)\)/)
+  })
+
+  it('shows each widget in the widget picker as it looks (a sample layout on Android 12+, a picture before)', () => {
+    const ALWAYS = ['FrameLayout', 'LinearLayout', 'TextView', 'ImageView']
+    const tags = (xml) => [...xml.matchAll(/<([A-Za-z][A-Za-z.]*)[\s>/]/g)].map(m => m[1]).filter(t => t !== 'xml')
+    for (const kind of ['tasks', 'notes', 'git', 'link']) {
+      const info = read('android', 'app', 'src', 'main', 'res', 'xml', `widget_info_${kind}.xml`)
+      expect(info, kind).toContain(`android:previewLayout="@layout/widget_preview_${kind}"`)
+      expect(info, kind).toContain(`android:previewImage="@drawable/widget_preview_${kind}"`)
+      const layout = read('android', 'app', 'src', 'main', 'res', 'layout', `widget_preview_${kind}.xml`)
+      expect(tags(layout).filter(t => !ALWAYS.includes(t)), kind).toEqual([])
+      const png = path.join(ANDROID, 'app', 'src', 'main', 'res', 'drawable-nodpi', `widget_preview_${kind}.png`)
+      expect(fs.existsSync(png), `${kind} png`).toBe(true)
+      expect(fs.readFileSync(png).subarray(1, 4).toString(), `${kind} png`).toBe('PNG')
+    }
+  })
+
   it('makes the background see-through with the image alpha, not with the colour filter', () => {
     // The filter is blended over the opaque shape: an alpha there mixes the two colours and leaves the widget solid.
     expect(java).toMatch(/setInt\(R\.id\.widget_bg, "setColorFilter", Color\.rgb\(/)

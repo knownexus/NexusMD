@@ -16,7 +16,7 @@ const snippet = (body) => clip(String(body ?? '').replace(/[#>*`\-]/g, ''), 80)
  * The data the widgets draw. Confidential notes are left out entirely: a widget is visible on a locked phone.
  * @returns {{ v: 1, updatedAt: number, tasks: {open:number,items:object[]}, notes: {items:object[]}, git: {openPrs:number,failedBuilds:number,items:object[]}, links: object[] }}
  */
-export function buildWidgetSnapshot({ tasks = [], notes = [], prs = [], builds = [], homeWidgets = [], now = Date.now() } = {}) {
+export function buildWidgetSnapshot({ tasks = [], notes = [], prs = [], builds = [], homeWidgets = [], needsMe = () => false, now = Date.now() } = {}) {
   const open = (Array.isArray(tasks) ? tasks : []).filter(t => t && t.status !== 'Done')
   const activePrs = (Array.isArray(prs) ? prs : []).filter(p => p && p.status === 'active' && !p.draft)
   const failed = (Array.isArray(builds) ? builds : []).filter(b => b && b.status === 'failed')
@@ -35,16 +35,32 @@ export function buildWidgetSnapshot({ tasks = [], notes = [], prs = [], builds =
       items: open.slice(0, MAX.tasks).map(t => ({ id: String(t.id), title: clip(t.task || t.title), priority: clip(t.priority, 20) })),
     },
     notes: {
-      items: (Array.isArray(notes) ? notes : []).filter(n => n && !n.confidential).slice(0, MAX.notes)
-        .map(n => ({ id: String(n.id), title: clip(n.title || snippet(n.body) || 'Untitled') })),
+      // Open notes only: the widget ticks them done, as the Notes screen does. `updatedAt` gives the row its age.
+      items: (Array.isArray(notes) ? notes : []).filter(n => n && !n.confidential && n.status !== 'done').slice(0, MAX.notes)
+        .map(n => ({ id: String(n.id), title: clip(n.title || snippet(n.body) || 'Untitled'), updatedAt: Date.parse(n.updatedAt) || 0 })),
     },
     git: {
       openPrs: activePrs.length,
       failedBuilds: failed.length,
-      items: activePrs.slice(0, MAX.git).map(p => ({ id: String(p.id), title: clip(p.title) })),
+      items: activePrs.slice(0, MAX.git).map(p => ({ id: String(p.id), title: clip(p.title), state: prState(p, needsMe) })),
     },
     links: links.slice(0, MAX.links),
   }
+}
+
+/**
+ * A PR's review state as the Git widget shows it: 'needs' (yours to review, by the PR page's own rule), 'changes'
+ * (a reviewer rejected or is waiting for the author), 'approved' (approved, nobody against), or '' (none yet).
+ */
+function prState(pr, needsMe) {
+  let mine = false
+  try { mine = !!needsMe(pr) } catch (err) { ignore(log, 'whether a PR needs me could not be worked out for the widget', err, 'debug') }
+  if (mine) return 'needs'
+  // The app's PRs (ADO and GitHub mappers) keep ids in `reviewers` and the votes in `reviewerDetails`.
+  const votes = (Array.isArray(pr.reviewerDetails) ? pr.reviewerDetails : []).map(r => Number(r?.vote) || 0)
+  if (votes.some(v => v < 0)) return 'changes'
+  if (votes.some(v => v > 0)) return 'approved'
+  return ''
 }
 
 /** Hands the snapshot to the native side. Resolves false (never throws) when there is no native plugin. */
@@ -56,7 +72,13 @@ export async function pushWidgetSnapshot(snapshot, plugin = homeWidgetsPlugin) {
 const VIEWS = { tasks: 'planner', notes: 'notes', git: 'pr' }
 // The widgets' + buttons: open the app on a new task (the Planner's quick add) or a new note.
 // filter 'tasks' makes the Planner switch to the group holding My tasks and scroll to it (its pendingFilter).
-const ACTIONS = { 'tasks/new': { view: 'planner', action: 'new-task', filter: 'tasks' }, 'notes/new': { view: 'notes', action: 'new-note' } }
+// Git's + opens the pull requests (a PR is not made on the phone); Links' + opens Home on adding a shortcut.
+const ACTIONS = {
+  'tasks/new': { view: 'planner', action: 'new-task', filter: 'tasks' },
+  'notes/new': { view: 'notes', action: 'new-note' },
+  'git/new': { view: 'pr' },
+  'link/new': { view: 'dashboard', action: 'add-shortcut' },
+}
 
 /**
  * What a nexusmd://widget/... address asks the app to do, or null when it is not a widget address.
@@ -140,3 +162,38 @@ export function takeNavAction(name) {
   window.NexusMDNav = { ...nav, action: null }
   return true
 }
+
+/** The note ids ticked on the Notes widget since the app last asked (the plugin forgets them once given). Never throws. */
+export async function takeDoneNotes(plugin = homeWidgetsPlugin) {
+  if (!plugin?.takeDoneNotes) return []
+  try {
+    const r = await plugin.takeDoneNotes()
+    return Array.isArray(r?.ids) ? r.ids.map(String) : []
+  } catch (err) {
+    ignore(log, 'the notes ticked on the widget could not be read; they are asked for again next time', err, 'debug')
+    return []
+  }
+}
+
+/** Fired after the notes store changed outside the Notes screen (a widget tick), so an open one reads it again. */
+export const NOTES_CHANGED_EVENT = 'helm:notes-changed'
+
+/**
+ * Marks the ticked notes done as the Notes screen does (status 'done', this week, changed now) in the notes store
+ * (`load()` → notes, `save(notes)`). True when it saved; notes already done or not found are left as they are.
+ */
+export function saveDoneNotes(ids, { load, save, weekLabel, now = () => new Date().toISOString() }) {
+  const want = new Set((Array.isArray(ids) ? ids : []).map(String))
+  if (!want.size) return false
+  const notes = load()
+  if (!Array.isArray(notes)) return false
+  let changed = false
+  const next = notes.map(n => {
+    if (!n || !want.has(String(n.id)) || n.status === 'done') return n
+    changed = true
+    return { ...n, status: 'done', completedWeek: weekLabel, updatedAt: now() }
+  })
+  if (changed) save(next)
+  return changed
+}
+

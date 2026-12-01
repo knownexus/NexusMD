@@ -1,6 +1,8 @@
 package com.knownexus.nexus;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 
 import com.getcapacitor.JSArray;
@@ -38,6 +40,35 @@ public class HomeWidgetsPlugin extends Plugin {
         JSObject e = new JSObject();
         e.put("ids", new JSArray(Collections.singletonList(id)));
         p.notifyListeners("widgetTaskDone", e);
+    }
+
+    /**
+     * The link the app was launched with (a widget tapped while it was closed), once: cleared from the activity's intent
+     * once given, so a page reload does not act on it again, and never given for a relaunch from Recents, whose intent is
+     * the original tap's.
+     */
+    @PluginMethod
+    public void takeLaunchLink(PluginCall call) {
+        JSObject r = new JSObject();
+        Activity activity = getActivity();
+        Intent intent = activity == null ? null : activity.getIntent();
+        if (intent != null && intent.getData() != null) {
+            boolean fromRecents = (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+            if (!fromRecents) r.put("url", intent.getData().toString());
+            activity.setIntent(new Intent(intent).setData(null));
+        }
+        call.resolve(r);
+    }
+
+    /** The note ids ticked on the Notes widget since the last call; they are forgotten once given. */
+    @PluginMethod
+    public void takeDoneNotes(PluginCall call) {
+        SharedPreferences prefs = getContext().getSharedPreferences(NexusWidgetProvider.PREFS, Context.MODE_PRIVATE);
+        List<String> ids = DoneTasks.ids(prefs.getString(NexusWidgetProvider.KEY_DONE_NOTES, null));
+        prefs.edit().remove(NexusWidgetProvider.KEY_DONE_NOTES).apply();
+        JSObject r = new JSObject();
+        r.put("ids", new JSArray(ids));
+        call.resolve(r);
     }
 
     /** The task ids ticked on the widget since the last call; they are forgotten once given. */

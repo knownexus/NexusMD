@@ -7,7 +7,7 @@ import android.content.SharedPreferences;
 import android.widget.RemoteViews;
 
 /**
- * A task's checkbox ticked (or unticked) on the Tasks widget (Android 12+): kept as pending until the app takes it, told to
+ * A task's or note's checkbox ticked (or unticked) on the Tasks or Notes widget (Android 12+): kept as pending until the app takes it, told to
  * the app at once when it is open, and every Tasks widget redraws with it. Not exported: only this app's own widget
  * PendingIntents reach it, so no other app can mark tasks done.
  */
@@ -16,9 +16,12 @@ public class TaskTickReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (!NexusWidgetProvider.ACTION_TASK_DONE.equals(intent.getAction())) return;
         String id = intent.getStringExtra("id");
+        String kind = intent.getStringExtra("kind");
         boolean checked = intent.getBooleanExtra(RemoteViews.EXTRA_CHECKED, true);
+        // Tasks and notes each keep their own pending list.
+        String key = "notes".equals(kind) ? NexusWidgetProvider.KEY_DONE_NOTES : NexusWidgetProvider.KEY_DONE;
         SharedPreferences prefs = context.getSharedPreferences(NexusWidgetProvider.PREFS, Context.MODE_PRIVATE);
-        prefs.edit().putString(NexusWidgetProvider.KEY_DONE, DoneTasks.toggle(prefs.getString(NexusWidgetProvider.KEY_DONE, null), id, checked)).apply();
+        prefs.edit().putString(key, DoneTasks.toggle(prefs.getString(key, null), id, checked)).apply();
         HomeWidgetsPlugin.taskDone(id, checked);
         NexusWidgetProvider.refreshAll(context);
     }

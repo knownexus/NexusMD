@@ -14,4 +14,6 @@
     android:widgetFeatures="reconfigurable"
     android:configure="com.knownexus.nexus.WidgetConfigActivity"
     android:initialLayout="@layout/widget_list"
+    android:previewImage="@drawable/widget_preview_notes"
+    android:previewLayout="@layout/widget_preview_notes"
     android:description="@string/widget_notes_desc" />

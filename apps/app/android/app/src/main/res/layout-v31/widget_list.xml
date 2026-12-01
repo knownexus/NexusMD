@@ -37,7 +37,7 @@
         <TextView android:id="@+id/widget_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" />
 
         <ImageView android:id="@+id/widget_row0_div" android:layout_width="match_parent" android:layout_height="1dp" android:visibility="gone" />
-        <LinearLayout android:id="@+id/widget_row0" android:layout_width="match_parent" android:layout_height="40dp"
+        <LinearLayout android:id="@+id/widget_row0" android:layout_width="match_parent" android:layout_height="40dp" android:background="@drawable/widget_ripple"
             android:orientation="horizontal" android:gravity="center_vertical">
             <CheckBox android:id="@+id/widget_row0_check" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="6dp"
                 android:button="@drawable/widget_check_light" android:background="@null" android:visibility="gone" />
@@ -49,7 +49,7 @@
             <TextView android:id="@+id/widget_row0_m" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:maxLines="1" android:visibility="gone" />
         </LinearLayout>
         <ImageView android:id="@+id/widget_row1_div" android:layout_width="match_parent" android:layout_height="1dp" android:visibility="gone" />
-        <LinearLayout android:id="@+id/widget_row1" android:layout_width="match_parent" android:layout_height="40dp"
+        <LinearLayout android:id="@+id/widget_row1" android:layout_width="match_parent" android:layout_height="40dp" android:background="@drawable/widget_ripple"
             android:orientation="horizontal" android:gravity="center_vertical">
             <CheckBox android:id="@+id/widget_row1_check" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="6dp"
                 android:button="@drawable/widget_check_light" android:background="@null" android:visibility="gone" />
@@ -61,7 +61,7 @@
             <TextView android:id="@+id/widget_row1_m" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:maxLines="1" android:visibility="gone" />
         </LinearLayout>
         <ImageView android:id="@+id/widget_row2_div" android:layout_width="match_parent" android:layout_height="1dp" android:visibility="gone" />
-        <LinearLayout android:id="@+id/widget_row2" android:layout_width="match_parent" android:layout_height="40dp"
+        <LinearLayout android:id="@+id/widget_row2" android:layout_width="match_parent" android:layout_height="40dp" android:background="@drawable/widget_ripple"
             android:orientation="horizontal" android:gravity="center_vertical">
             <CheckBox android:id="@+id/widget_row2_check" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="6dp"
                 android:button="@drawable/widget_check_light" android:background="@null" android:visibility="gone" />
@@ -73,7 +73,7 @@
             <TextView android:id="@+id/widget_row2_m" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:maxLines="1" android:visibility="gone" />
         </LinearLayout>
         <ImageView android:id="@+id/widget_row3_div" android:layout_width="match_parent" android:layout_height="1dp" android:visibility="gone" />
-        <LinearLayout android:id="@+id/widget_row3" android:layout_width="match_parent" android:layout_height="40dp"
+        <LinearLayout android:id="@+id/widget_row3" android:layout_width="match_parent" android:layout_height="40dp" android:background="@drawable/widget_ripple"
             android:orientation="horizontal" android:gravity="center_vertical">
             <CheckBox android:id="@+id/widget_row3_check" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="6dp"
                 android:button="@drawable/widget_check_light" android:background="@null" android:visibility="gone" />
@@ -85,7 +85,7 @@
             <TextView android:id="@+id/widget_row3_m" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:maxLines="1" android:visibility="gone" />
         </LinearLayout>
         <ImageView android:id="@+id/widget_row4_div" android:layout_width="match_parent" android:layout_height="1dp" android:visibility="gone" />
-        <LinearLayout android:id="@+id/widget_row4" android:layout_width="match_parent" android:layout_height="40dp"
+        <LinearLayout android:id="@+id/widget_row4" android:layout_width="match_parent" android:layout_height="40dp" android:background="@drawable/widget_ripple"
             android:orientation="horizontal" android:gravity="center_vertical">
             <CheckBox android:id="@+id/widget_row4_check" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="6dp"
                 android:button="@drawable/widget_check_light" android:background="@null" android:visibility="gone" />
@@ -97,7 +97,7 @@
             <TextView android:id="@+id/widget_row4_m" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:maxLines="1" android:visibility="gone" />
         </LinearLayout>
         <ImageView android:id="@+id/widget_row5_div" android:layout_width="match_parent" android:layout_height="1dp" android:visibility="gone" />
-        <LinearLayout android:id="@+id/widget_row5" android:layout_width="match_parent" android:layout_height="40dp"
+        <LinearLayout android:id="@+id/widget_row5" android:layout_width="match_parent" android:layout_height="40dp" android:background="@drawable/widget_ripple"
             android:orientation="horizontal" android:gravity="center_vertical">
             <CheckBox android:id="@+id/widget_row5_check" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="6dp"
                 android:button="@drawable/widget_check_light" android:background="@null" android:visibility="gone" />
@@ -109,7 +109,7 @@
             <TextView android:id="@+id/widget_row5_m" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:maxLines="1" android:visibility="gone" />
         </LinearLayout>
         <ImageView android:id="@+id/widget_row6_div" android:layout_width="match_parent" android:layout_height="1dp" android:visibility="gone" />
-        <LinearLayout android:id="@+id/widget_row6" android:layout_width="match_parent" android:layout_height="40dp"
+        <LinearLayout android:id="@+id/widget_row6" android:layout_width="match_parent" android:layout_height="40dp" android:background="@drawable/widget_ripple"
             android:orientation="horizontal" android:gravity="center_vertical">
             <CheckBox android:id="@+id/widget_row6_check" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="6dp"
                 android:button="@drawable/widget_check_light" android:background="@null" android:visibility="gone" />
@@ -121,7 +121,7 @@
             <TextView android:id="@+id/widget_row6_m" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:maxLines="1" android:visibility="gone" />
         </LinearLayout>
         <ImageView android:id="@+id/widget_row7_div" android:layout_width="match_parent" android:layout_height="1dp" android:visibility="gone" />
-        <LinearLayout android:id="@+id/widget_row7" android:layout_width="match_parent" android:layout_height="40dp"
+        <LinearLayout android:id="@+id/widget_row7" android:layout_width="match_parent" android:layout_height="40dp" android:background="@drawable/widget_ripple"
             android:orientation="horizontal" android:gravity="center_vertical">
             <CheckBox android:id="@+id/widget_row7_check" android:layout_width="28dp" android:layout_height="28dp" android:layout_marginEnd="6dp"
                 android:button="@drawable/widget_check_light" android:background="@null" android:visibility="gone" />
@@ -138,7 +138,7 @@
         <LinearLayout android:id="@+id/widget_footer" android:layout_width="match_parent" android:layout_height="28dp"
             android:orientation="horizontal" android:gravity="bottom" android:visibility="gone">
             <TextView android:id="@+id/widget_updated" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" />
-            <TextView android:id="@+id/widget_more" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:maxLines="1" />
+            <TextView android:id="@+id/widget_more" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_ripple" android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:fontFamily="sans-serif-medium" android:maxLines="1" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>
