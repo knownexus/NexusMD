@@ -269,9 +269,12 @@ describe('Home-screen widgets can be read', () => {
   it('declares every view id the provider sets, in the layouts', () => {
     const list = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_list.xml')
     const compact = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_compact.xml')
+    const v31 = read('android', 'app', 'src', 'main', 'res', 'layout-v31', 'widget_list.xml')
     const ids = new Set([...java.matchAll(/R\.id\.(widget_[a-z0-9_]+)/g)].map(m => m[1]))
     for (let i = 0; i < 8; i++) for (const s of ['', '_div', '_check', '_t', '_dot', '_pill', '_m']) ids.add(`widget_row${i}${s}`)
-    for (const id of ids) expect(list.includes(`@+id/${id}"`) || compact.includes(`@+id/${id}"`), id).toBe(true)
+    for (const id of ids) expect(list.includes(`@+id/${id}"`) || compact.includes(`@+id/${id}"`) || v31.includes(`@+id/${id}"`), id).toBe(true)
+    // The Android 12+ list has every id the base list has.
+    for (const id of [...list.matchAll(/@\+id\/([a-z0-9_]+)"/g)].map(m => m[1])) expect(v31, id).toContain(`@+id/${id}"`)
     expect(read('android', 'app', 'src', 'main', 'res', 'drawable', 'widget_bg.xml')).toMatch(/android:radius="22dp"/)
   })
 
@@ -305,6 +308,43 @@ describe('Home-screen widgets can be read', () => {
     for (const copy of ['Cancel', 'APPEARANCE', 'CONTENT', 'Title and count', 'Hide to fit one more row', 'PREVIEW · RESIZE ON HOME SCREEN FOR MORE ROWS', 'Add widget']) {
       expect(layout + activity, copy).toContain(copy)
     }
+  })
+
+  it('uses only views a home-screen widget may contain (anything else shows "Can\'t load widget")', () => {
+    // RemoteViews inflate through a filter that admits only classes marked @RemoteView; plain <View> never is, and the
+    // compound buttons only from Android 12 (API 31), so those live in layout-v31 alone.
+    const ALWAYS = ['FrameLayout', 'LinearLayout', 'RelativeLayout', 'GridLayout', 'TextView', 'ImageView', 'Button', 'ImageButton', 'ProgressBar', 'Chronometer', 'ViewFlipper', 'ListView', 'GridView', 'StackView', 'AdapterViewFlipper']
+    const FROM_31 = ['CheckBox', 'Switch', 'RadioButton', 'RadioGroup']
+    const tags = (xml) => [...xml.matchAll(/<([A-Za-z][A-Za-z.]*)[\s>/]/g)].map(m => m[1]).filter(t => t !== 'xml')
+    for (const name of ['widget_list.xml', 'widget_compact.xml']) {
+      const base = read('android', 'app', 'src', 'main', 'res', 'layout', name)
+      expect(tags(base).filter(t => !ALWAYS.includes(t)), name).toEqual([])
+    }
+    const v31 = read('android', 'app', 'src', 'main', 'res', 'layout-v31', 'widget_list.xml')
+    expect(tags(v31).filter(t => !ALWAYS.includes(t) && !FROM_31.includes(t))).toEqual([])
+    expect(tags(v31)).toContain('CheckBox')
+  })
+
+  it('draws the task checkbox as the handoff\'s circle, in the widget\'s own theme', () => {
+    expect(java).toMatch(/setInt\(ROW_CHECK\[i\], "setButtonDrawable", night \? R\.drawable\.widget_check_dark : R\.drawable\.widget_check_light\)/)
+    for (const theme of ['light', 'dark']) {
+      const d = read('android', 'app', 'src', 'main', 'res', 'drawable', `widget_check_${theme}.xml`)
+      expect(d).toMatch(/android:state_checked="true"/)
+      expect(d).toMatch(/android:shape="oval"/)
+    }
+  })
+
+  it('fits rows at the height they really get: sized from code on Android 12+, 40dp from the layout before', () => {
+    expect(java).toMatch(/int rowDp = Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.S \? WidgetLayoutMath\.rowDp\(sp\) : 40;/)
+    expect(java).toMatch(/WidgetLayoutMath\.rowsThatFit\(h, cfg\.showHeader, large, rowDp, cfg\.maxRows, c\.used\)/)
+  })
+
+  it('the settings preview only shows the widget: a tap on it opens nothing and ticks nothing', () => {
+    const frame = fs.readFileSync(path.join(javaDir, 'PreviewFrame.java'), 'utf8')
+    const layout = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_config.xml')
+    expect(frame).toMatch(/public boolean onInterceptTouchEvent\(MotionEvent e\) \{\s*return true;/)
+    expect(frame).toMatch(/public boolean onTouchEvent\(MotionEvent e\) \{\s*return true;/)
+    expect(layout).toMatch(/<com\.knownexus\.nexus\.PreviewFrame android:id="@\+id\/config_preview_host"/)
   })
 
   it('makes the background see-through with the image alpha, not with the colour filter', () => {

@@ -217,7 +217,9 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         }
 
         boolean large = tier == Tier.LARGE;
-        int show = WidgetLayoutMath.rowsThatFit(h, cfg.showHeader, large, sp, cfg.maxRows, c.used);
+        // Rows are sized from code on Android 12+; before that they keep the layout's 40dp.
+        int rowDp = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? WidgetLayoutMath.rowDp(sp) : 40;
+        int show = WidgetLayoutMath.rowsThatFit(h, cfg.showHeader, large, rowDp, cfg.maxRows, c.used);
 
         v.setTextViewText(R.id.widget_empty, c.empty.isEmpty() ? "Open NexusMD to load this." : c.empty);
         v.setTextColor(R.id.widget_empty, muted);
@@ -236,7 +238,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
             v.setViewVisibility(ROW_DIV[i], i > 0 ? View.VISIBLE : View.GONE);
             v.setInt(ROW_DIV[i], "setBackgroundColor", divider);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                v.setViewLayoutHeight(ROW[i], WidgetLayoutMath.rowDp(sp), TypedValue.COMPLEX_UNIT_DIP);
+                v.setViewLayoutHeight(ROW[i], rowDp, TypedValue.COMPLEX_UNIT_DIP);
             }
 
             boolean done = c.done[i];
@@ -248,6 +250,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
 
             if (checkable && c.ids[i] != null) {
                 v.setViewVisibility(ROW_CHECK[i], View.VISIBLE);
+                v.setInt(ROW_CHECK[i], "setButtonDrawable", night ? R.drawable.widget_check_dark : R.drawable.widget_check_light);
                 v.setCompoundButtonChecked(ROW_CHECK[i], done);
                 // These rows are not a collection, so each checkbox has its own broadcast with its task id. It is mutable
                 // because Android adds the new checked state (EXTRA_CHECKED) to it.

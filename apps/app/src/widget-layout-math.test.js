@@ -28,13 +28,21 @@ describe.runIf(haveJava)('WidgetLayoutMath (compiled)', () => {
   it('row heights follow the text size', () => {
     expect(run('WidgetLayoutMath.rowDp(11f) + "," + WidgetLayoutMath.rowDp(13f) + "," + WidgetLayoutMath.rowDp(16f)')).toBe('36,40,48')
   })
-  it('fits rows into the height less padding, header and footer, capped by the setting and the items', () => {
-    expect(run('WidgetLayoutMath.rowsThatFit(200, true, false, 13f, 0, 8)')).toBe('3')
-    expect(run('WidgetLayoutMath.rowsThatFit(320, true, true, 13f, 0, 8)')).toBe('5')
-    expect(run('WidgetLayoutMath.rowsThatFit(320, true, true, 13f, 3, 8)')).toBe('3')
-    expect(run('WidgetLayoutMath.rowsThatFit(320, true, true, 13f, 0, 2)')).toBe('2')
-    expect(run('WidgetLayoutMath.rowsThatFit(200, false, false, 13f, 0, 8)')).toBe('4')
-    expect(run('WidgetLayoutMath.rowsThatFit(0, true, false, 13f, 0, 8)')).toBe('5')
+  it('fits rows (and the 1dp divider between them) into the height less padding, header and footer, capped by the setting and the items', () => {
+    // list 250x200, header, 40dp rows: 200-24-40 = 136 → 3 rows (3*40 + 2 dividers = 122)
+    expect(run('WidgetLayoutMath.rowsThatFit(200, true, false, 40, 0, 8)')).toBe('3')
+    // large 330x320 with footer: 320-24-40-28 = 228 → 5 rows (5*40 + 4 = 204), capped by maxRows 3 and by 2 items
+    expect(run('WidgetLayoutMath.rowsThatFit(320, true, true, 40, 0, 8)')).toBe('5')
+    expect(run('WidgetLayoutMath.rowsThatFit(320, true, true, 40, 3, 8)')).toBe('3')
+    expect(run('WidgetLayoutMath.rowsThatFit(320, true, true, 40, 0, 2)')).toBe('2')
+    // no header: one more row
+    expect(run('WidgetLayoutMath.rowsThatFit(200, false, false, 40, 0, 8)')).toBe('4')
+    // unknown height (older launchers): 5
+    expect(run('WidgetLayoutMath.rowsThatFit(0, true, false, 40, 0, 8)')).toBe('5')
+    // the dividers count: 36dp rows into 228dp fit 6 (6*36 + 5 = 221), never 7 (7*36 + 6 = 258)
+    expect(run('WidgetLayoutMath.rowsThatFit(320, true, true, 36, 0, 8)')).toBe('6')
+    // 48dp rows into 228dp: 4 (4*48 + 3 = 195)
+    expect(run('WidgetLayoutMath.rowsThatFit(320, true, true, 48, 0, 8)')).toBe('4')
   })
   it('maps planner priorities to three levels', () => {
     expect(run('WidgetLayoutMath.priorityLevel("1 - Critical") + "," + WidgetLayoutMath.priorityLevel("2 - High") + "," + WidgetLayoutMath.priorityLevel("3 - Medium") + "," + WidgetLayoutMath.priorityLevel("4 - Low") + "," + WidgetLayoutMath.priorityLevel("") + "," + WidgetLayoutMath.priorityLevel(null)')).toBe('3,3,2,1,0,0')

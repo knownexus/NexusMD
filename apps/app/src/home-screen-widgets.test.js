@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
-import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, applyDoneTasks, takeDoneTasks } from './home-screen-widgets.js'
+import fs from 'node:fs'
+import path from 'node:path'
+import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, applyDoneTasks, takeDoneTasks, saveDoneTasksToWeek } from './home-screen-widgets.js'
 
 const link = { id: 'w1', type: 'link', config: { target: 'git', kind: 'file', path: '/README.md', repo: { provider: 'github', name: 'NexusMD', fullName: 'knownexus/NexusMD' } } }
 
@@ -62,7 +64,8 @@ describe('routeWidgetLink', () => {
 
 describe('widget actions', () => {
   it('routes the + buttons to a new task and a new note', () => {
-    expect(routeWidgetLink('nexusmd://widget/tasks/new')).toEqual({ view: 'planner', action: 'new-task' })
+    // filter 'tasks' makes the Planner switch to the group holding My tasks and scroll to it (its pendingFilter).
+    expect(routeWidgetLink('nexusmd://widget/tasks/new')).toEqual({ view: 'planner', action: 'new-task', filter: 'tasks' })
     expect(routeWidgetLink('nexusmd://widget/notes/new')).toEqual({ view: 'notes', action: 'new-note' })
     expect(routeWidgetLink('nexusmd://widget/tasks')).toEqual({ view: 'planner' })
   })
@@ -94,5 +97,42 @@ describe('widget actions', () => {
     expect(await takeDoneTasks({ takeDoneTasks: async () => { throw new Error('x') } })).toEqual([])
     expect(await takeDoneTasks(null)).toEqual([])
     expect(await takeDoneTasks({ takeDoneTasks: async () => ({ ids: 'nope' }) })).toEqual([])
+  })
+})
+
+describe('ticks reach the stored week', () => {
+  const week = (tasks, themes = { t: 1 }) => ({ data: { tasks, notes: ['n'] }, themes })
+  it('marks the ticked tasks Done in this week\'s stored planner (what the Planner reads when it opens), keeping its themes', () => {
+    const saves = []
+    const changed = saveDoneTasksToWeek(['t1'], { yearWeek: { year: 2026, week: 49 }, load: () => week([{ id: 't1' }, { id: 't2' }]), save: (...a) => saves.push(a) })
+    expect(changed).toBe(true)
+    expect(saves).toEqual([[2026, 49, { tasks: [{ id: 't1', status: 'Done' }, { id: 't2' }], notes: ['n'] }, { t: 1 }]])
+  })
+  it('saves nothing when no stored task matches, there is no stored week, or no ids', () => {
+    const saves = []
+    const save = (...a) => saves.push(a)
+    expect(saveDoneTasksToWeek(['gone'], { yearWeek: { year: 2026, week: 49 }, load: () => week([{ id: 't1' }]), save })).toBe(false)
+    expect(saveDoneTasksToWeek(['t1'], { yearWeek: { year: 2026, week: 49 }, load: () => null, save })).toBe(false)
+    expect(saveDoneTasksToWeek([], { yearWeek: { year: 2026, week: 49 }, load: () => week([{ id: 't1' }]), save })).toBe(false)
+    expect(saves).toEqual([])
+  })
+})
+
+describe('the app takes the ticks', () => {
+  const app = fs.readFileSync(path.resolve(import.meta.dirname, 'app.jsx'), 'utf8')
+  it('treats the widget\'s event as a hint to take (and clear) the ticks, never applying the event\'s ids itself', () => {
+    // Applying the event's ids would leave them pending, so the next take would apply them again (re-closing a task the
+    // user reopened in between).
+    expect(app).toMatch(/addListener\?\.\('widgetTaskDone', \(\) => take\(\)\)/)
+  })
+  it('saves the ticks to this week\'s stored planner as well as the planner in memory', () => {
+    expect(app).toMatch(/saveDoneTasksToWeek\(ids, \{ yearWeek: getYearWeekForOffset\(0\), load: loadWeekPlanner, save: saveWeekPlanner \}\)/)
+  })
+})
+
+describe('the app opens the + where it belongs', () => {
+  const app = fs.readFileSync(path.resolve(import.meta.dirname, 'app.jsx'), 'utf8')
+  it('passes the route\'s filter with the navigation', () => {
+    expect(app).toMatch(/\.\.\.\(r\.filter \? \{ filter: r\.filter \} : \{\}\)/)
   })
 })

@@ -55,7 +55,8 @@ export async function pushWidgetSnapshot(snapshot, plugin = homeWidgetsPlugin) {
 
 const VIEWS = { tasks: 'planner', notes: 'notes', git: 'pr' }
 // The widgets' + buttons: open the app on a new task (the Planner's quick add) or a new note.
-const ACTIONS = { 'tasks/new': { view: 'planner', action: 'new-task' }, 'notes/new': { view: 'notes', action: 'new-note' } }
+// filter 'tasks' makes the Planner switch to the group holding My tasks and scroll to it (its pendingFilter).
+const ACTIONS = { 'tasks/new': { view: 'planner', action: 'new-task', filter: 'tasks' }, 'notes/new': { view: 'notes', action: 'new-note' } }
 
 /**
  * What a nexusmd://widget/... address asks the app to do, or null when it is not a widget address.
@@ -90,6 +91,20 @@ export function applyDoneTasks(plannerData, ids) {
   return changed ? { ...plannerData, tasks: next } : plannerData
 }
 
+/**
+ * Marks the ticked tasks Done in a stored week (`load(year, week)` → { data, themes }, `save(year, week, data, themes)`):
+ * the Planner reads that week from storage when it opens, so a tick only in memory would be undone. True when it saved.
+ */
+export function saveDoneTasksToWeek(ids, { yearWeek, load, save }) {
+  if (!Array.isArray(ids) || !ids.length || !yearWeek) return false
+  const saved = load(yearWeek.year, yearWeek.week)
+  if (!saved || !saved.data) return false
+  const next = applyDoneTasks(saved.data, ids)
+  if (next === saved.data) return false
+  save(yearWeek.year, yearWeek.week, next, saved.themes || {})
+  return true
+}
+
 /** The task ids ticked on a widget since the app last asked (the plugin forgets them once given). Never throws. */
 export async function takeDoneTasks(plugin = homeWidgetsPlugin) {
   if (!plugin?.takeDoneTasks) return []
@@ -102,13 +117,26 @@ export async function takeDoneTasks(plugin = homeWidgetsPlugin) {
   }
 }
 
-/** Focuses the Planner's tasks quick-add field once it is on screen (a widget's +). False when there is none. */
+/**
+ * Focuses the Planner's tasks quick-add field once it is on screen (a widget's +). False when there is none (the drawer or
+ * inline entry style): another section's field is never used, so a new task cannot land in, say, meeting notes.
+ */
 export async function focusQuickAdd(doc = document, tries = 20, wait = 100) {
   for (let i = 0; i < tries; i++) {
-    const input = doc.querySelector('input[aria-label="Add to My tasks"]') || doc.querySelector('.qa-bar input')
+    const input = doc.querySelector('input[aria-label="Add to My tasks"]')
     if (input) { input.focus(); return true }
     await new Promise(r => setTimeout(r, wait))
   }
   return false
 }
 
+/** Fired after the navigation for a widget's +, so a page already on screen hears it (it is not remounted). */
+export const WIDGET_ACTION_EVENT = 'helm:widget-action'
+
+/** True once for a waiting widget action of this name (window.NexusMDNav.action), which it clears so it never fires again. */
+export function takeNavAction(name) {
+  const nav = typeof window !== 'undefined' ? window.NexusMDNav : null
+  if (!nav || nav.action !== name) return false
+  window.NexusMDNav = { ...nav, action: null }
+  return true
+}

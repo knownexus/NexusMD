@@ -35,7 +35,7 @@ import { scriptRunnerAdapter } from './adapters/api-script-runner.js';
 import { apiHttpAdapter } from './adapters/api-http.js';
 import { secureStorageAdapter } from './adapters/secureStorage.js';
 import { watchOpenedFiles } from './opened-file.js';
-import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, applyDoneTasks, takeDoneTasks, focusQuickAdd } from './home-screen-widgets.js';
+import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, applyDoneTasks, takeDoneTasks, saveDoneTasksToWeek, focusQuickAdd, WIDGET_ACTION_EVENT } from './home-screen-widgets.js';
 import { deepLinkAdapter } from './adapters/deepLink.js';
 import { registerCloudDeepLink, hydrateCloudTokens } from './cloud-auth.js';
 import { startAppAutoSync } from './sync.js';
@@ -1175,19 +1175,26 @@ function AppShell() {
   // Tasks ticked on the Tasks widget: taken at start, when the app comes back, and as they happen while it is open.
   useEffect(() => {
     if (!homeWidgetsPlugin) return undefined;
-    const apply = (ids) => { if (ids.length) setPlannerData(prev => applyDoneTasks(prev, ids)); };
+    const apply = (ids) => {
+      if (!ids.length) return;
+      // This week's stored planner first: the Planner reads it when it opens, over what is in memory.
+      saveDoneTasksToWeek(ids, { yearWeek: getYearWeekForOffset(0), load: loadWeekPlanner, save: saveWeekPlanner });
+      setPlannerData(prev => applyDoneTasks(prev, ids));
+    };
     const take = () => takeDoneTasks().then(apply);
     take();
     const onShow = () => { if (document.visibilityState === 'visible') take(); };
     document.addEventListener('visibilitychange', onShow);
-    const sub = homeWidgetsPlugin.addListener?.('widgetTaskDone', e => apply((e?.ids || []).map(String)));
+    // A hint only: taking clears the pending ticks, so none is applied twice.
+    const sub = homeWidgetsPlugin.addListener?.('widgetTaskDone', () => take());
     return () => { document.removeEventListener('visibilitychange', onShow); Promise.resolve(sub).then(s => s?.remove?.()); };
   }, []);
   useEffect(() => deepLinkAdapter.onLink((url) => {
     const r = routeWidgetLink(url, widgetsRef.current);
     if (!r) return;
     if (r.target) openTarget(r.target);
-    else window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: r.view, ...(r.action ? { action: r.action } : {}) } }));
+    else window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: r.view, ...(r.action ? { action: r.action } : {}), ...(r.filter ? { filter: r.filter } : {}) } }));
+    if (r.action) window.dispatchEvent(new CustomEvent(WIDGET_ACTION_EVENT, { detail: { action: r.action } }));
     if (r.action === 'new-task') focusQuickAdd();
   }), []);
 

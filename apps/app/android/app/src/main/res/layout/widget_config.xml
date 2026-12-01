@@ -16,7 +16,8 @@
 
     <FrameLayout android:id="@+id/config_preview" android:layout_width="match_parent" android:layout_height="248dp"
         android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:background="@drawable/config_preview">
-        <FrameLayout android:id="@+id/config_preview_host" android:layout_width="250dp" android:layout_height="200dp" android:layout_gravity="center" />
+        <com.knownexus.nexus.PreviewFrame android:id="@+id/config_preview_host" android:layout_width="250dp" android:layout_height="200dp" android:layout_gravity="center"
+            android:importantForAccessibility="noHideDescendants" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal"
             android:layout_marginBottom="8dp" android:text="PREVIEW · RESIZE ON HOME SCREEN FOR MORE ROWS" android:textSize="10sp"
             android:fontFamily="monospace" android:textColor="@color/config_muted" />

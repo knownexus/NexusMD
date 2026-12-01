@@ -7,9 +7,14 @@ final class WidgetLayoutMath {
     /** A row's height in dp for the row text size: 36 / 40 / 48 for 11 / 13 / 16 sp. */
     static int rowDp(float sp) { return sp <= 11f ? 36 : sp >= 16f ? 48 : 40; }
 
-    /** How many rows show: what fits under the header and over the footer, capped by the setting (0 = as many) and the items. */
-    static int rowsThatFit(int h, boolean header, boolean large, float sp, int maxRows, int items) {
-        int fit = h <= 0 ? 5 : Math.max(1, (h - 24 - (header ? 40 : 0) - (large ? 28 : 0)) / rowDp(sp));
+    /**
+     * How many rows of `rowDp` show (with the 1dp divider between two rows): what fits under the header and over the footer,
+     * capped by the setting (0 = as many) and the items.
+     */
+    static int rowsThatFit(int h, boolean header, boolean large, int rowDp, int maxRows, int items) {
+        int room = h - 24 - (header ? 40 : 0) - (large ? 28 : 0);
+        // n rows take n * rowDp + (n - 1) dividers.
+        int fit = h <= 0 ? 5 : Math.max(1, (room + 1) / (rowDp + 1));
         int cap = maxRows > 0 ? maxRows : 8;
         return Math.max(0, Math.min(Math.min(fit, cap), Math.min(items, 8)));
     }
