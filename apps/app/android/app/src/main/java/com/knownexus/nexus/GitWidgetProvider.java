@@ -13,12 +13,15 @@ public class GitWidgetProvider extends NexusWidgetProvider {
     @Override
     Content content(JSONObject snapshot) throws Exception {
         Content c = new Content();
+        c.label = "open PRs";
+        c.labelOne = "open PR";
         JSONObject git = snapshot.optJSONObject("git");
         if (git == null) return c;
         int prs = git.optInt("openPrs", 0);
-        int failed = git.optInt("failedBuilds", 0);
+        c.failed = git.optInt("failedBuilds", 0); // shown as its own chip, not in the count
         c.big = String.valueOf(prs);
-        c.count = prs + (prs == 1 ? " open PR" : " open PRs") + (failed > 0 ? " · " + failed + " failed" : "");
+        c.count = prs + " PRs";
+        c.total = prs;
         c.empty = "No open pull requests.";
         JSONArray items = array(git, "items");
         for (int i = 0; i < items.length(); i++) c.add(items.getJSONObject(i).optString("title"), "", null);

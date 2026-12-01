@@ -13,16 +13,21 @@ public class TasksWidgetProvider extends NexusWidgetProvider {
     @Override
     Content content(JSONObject snapshot) throws Exception {
         Content c = new Content();
+        c.addButton = true; // + adds a task, even before the app has pushed anything
+        c.label = "open tasks";
+        c.labelOne = "open task";
         JSONObject tasks = snapshot.optJSONObject("tasks");
         if (tasks == null) return c;
         int open = tasks.optInt("open", 0);
         c.big = String.valueOf(open);
-        c.count = open == 1 ? "1 open" : open + " open";
+        c.count = open + " open";
+        c.total = open;
         c.empty = "Nothing to do.";
         JSONArray items = array(tasks, "items");
         for (int i = 0; i < items.length(); i++) {
             JSONObject t = items.getJSONObject(i);
-            c.add("\u2022 " + t.optString("title"), t.optString("priority"), null);
+            String priority = t.optString("priority");
+            c.add(t.optString("title"), priority, null, t.optString("id"), WidgetLayoutMath.priorityLevel(priority));
         }
         return c;
     }

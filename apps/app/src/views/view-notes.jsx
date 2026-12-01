@@ -3,6 +3,7 @@
 // confidential: they use the planner's confidential password, show their title but hide the body
 // while locked, and lock again after a stretch of inactivity.
 import React from 'react';
+import { takeNavAction, WIDGET_ACTION_EVENT } from '../home-screen-widgets.js';
 import {
   loadGlobalNotes, saveGlobalNotes, plMdToHtml,
   loadConfidentialConfig, ConfidentialUnlockModal, ConfidentialSetPasswordModal, saveConfidentialConfig,
@@ -108,6 +109,14 @@ export function NotesView({ onAddTask, onFlash }) {
     setNotes(ns => [n, ...ns]);
     setOpenId(n.id);
   };
+  // A widget's "New note": start one when Notes opens for it, or at once when Notes is already open (the navigation does
+  // not remount it). takeNavAction uses the request once, so it never comes back later.
+  useEffect(() => {
+    if (takeNavAction('new-note')) create();
+    const onAction = () => { if (takeNavAction('new-note')) create(); };
+    window.addEventListener(WIDGET_ACTION_EVENT, onAction);
+    return () => window.removeEventListener(WIDGET_ACTION_EVENT, onAction);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const remove = (id) => {
     const at = notes.findIndex(n => n.id === id);
     const gone = notes[at];

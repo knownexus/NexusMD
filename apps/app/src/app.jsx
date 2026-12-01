@@ -35,7 +35,7 @@ import { scriptRunnerAdapter } from './adapters/api-script-runner.js';
 import { apiHttpAdapter } from './adapters/api-http.js';
 import { secureStorageAdapter } from './adapters/secureStorage.js';
 import { watchOpenedFiles } from './opened-file.js';
-import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin } from './home-screen-widgets.js';
+import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, applyDoneTasks, takeDoneTasks, saveDoneTasksToWeek, focusQuickAdd, WIDGET_ACTION_EVENT } from './home-screen-widgets.js';
 import { deepLinkAdapter } from './adapters/deepLink.js';
 import { registerCloudDeepLink, hydrateCloudTokens } from './cloud-auth.js';
 import { startAppAutoSync } from './sync.js';
@@ -1172,11 +1172,30 @@ function AppShell() {
     document.addEventListener('visibilitychange', onHide);
     return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onHide); };
   }, [pushWidgets, tweaks.homeWidgets, dataVersion]);
+  // Tasks ticked on the Tasks widget: taken at start, when the app comes back, and as they happen while it is open.
+  useEffect(() => {
+    if (!homeWidgetsPlugin) return undefined;
+    const apply = (ids) => {
+      if (!ids.length) return;
+      // This week's stored planner first: the Planner reads it when it opens, over what is in memory.
+      saveDoneTasksToWeek(ids, { yearWeek: getYearWeekForOffset(0), load: loadWeekPlanner, save: saveWeekPlanner });
+      setPlannerData(prev => applyDoneTasks(prev, ids));
+    };
+    const take = () => takeDoneTasks().then(apply);
+    take();
+    const onShow = () => { if (document.visibilityState === 'visible') take(); };
+    document.addEventListener('visibilitychange', onShow);
+    // A hint only: taking clears the pending ticks, so none is applied twice.
+    const sub = homeWidgetsPlugin.addListener?.('widgetTaskDone', () => take());
+    return () => { document.removeEventListener('visibilitychange', onShow); Promise.resolve(sub).then(s => s?.remove?.()); };
+  }, []);
   useEffect(() => deepLinkAdapter.onLink((url) => {
     const r = routeWidgetLink(url, widgetsRef.current);
     if (!r) return;
     if (r.target) openTarget(r.target);
-    else window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: r.view } }));
+    else window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: r.view, ...(r.action ? { action: r.action } : {}), ...(r.filter ? { filter: r.filter } : {}) } }));
+    if (r.action) window.dispatchEvent(new CustomEvent(WIDGET_ACTION_EVENT, { detail: { action: r.action } }));
+    if (r.action === 'new-task') focusQuickAdd();
   }), []);
 
   useEffect(() => {
@@ -1184,7 +1203,7 @@ function AppShell() {
       const target = e.detail?.view;
       if (!target) return;
       const link = e.detail.target || null; // a Home shortcut to one file, folder or document (core shortcuts)
-      window.NexusMDNav = { pendingFilter: e.detail.filter || null, view: target, repoId: e.detail.repoId || null, target: link };
+      window.NexusMDNav = { pendingFilter: e.detail.filter || null, view: target, repoId: e.detail.repoId || null, target: link, action: e.detail.action || null };
       if (link?.target === 'doc') {
         // Shown by the Documents page, which is remounted on it (as for a file the app was opened with).
         window.NexusMDNav = { ...window.NexusMDNav, target: null };

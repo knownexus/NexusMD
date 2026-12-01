@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A neutral backdrop: reading the wallpaper would need a storage permission the app does not ask for. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/config_preview" />
+    <corners android:radius="20dp" />
+</shape>

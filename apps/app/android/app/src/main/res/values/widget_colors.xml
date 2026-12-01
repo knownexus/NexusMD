@@ -3,4 +3,12 @@
     <color name="widget_bg">#FFFFFFFF</color>
     <color name="widget_text">#FF1B1F24</color>
     <color name="widget_muted">#FF5F6B7A</color>
+    <color name="widget_accent">#FF9A7E22</color>
+    <color name="widget_accent_soft">#1F9A7E22</color>
+    <color name="widget_danger">#FFA02617</color>
+    <color name="widget_danger_soft">#1AA02617</color>
+    <color name="widget_warning">#FFA85E10</color>
+    <color name="widget_warning_soft">#1AA85E10</color>
+    <color name="widget_low_soft">#1F5F6B7A</color>
+    <color name="widget_divider">#141B1F24</color>
 </resources>

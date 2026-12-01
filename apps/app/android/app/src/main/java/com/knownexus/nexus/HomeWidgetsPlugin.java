@@ -1,11 +1,18 @@
 package com.knownexus.nexus;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
 
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.util.Collections;
+import java.util.List;
 
 /**
  * The page's side of the home-screen widgets: it hands over the snapshot (tasks, notes, git status, links) the widgets
@@ -17,6 +24,32 @@ public class HomeWidgetsPlugin extends Plugin {
 
     // A snapshot is a few KB; anything bigger is not one of ours.
     private static final int MAX_CHARS = 64 * 1024;
+
+    // The plugin while the app is running, so a tick on the widget reaches the page at once.
+    private static volatile HomeWidgetsPlugin running;
+
+    @Override
+    public void load() { running = this; }
+
+    /** A task was ticked on the widget: the page, when open, hears it at once (it also takes the ticks on start/resume). */
+    static void taskDone(String id, boolean checked) {
+        HomeWidgetsPlugin p = running;
+        if (p == null || !checked || id == null) return;
+        JSObject e = new JSObject();
+        e.put("ids", new JSArray(Collections.singletonList(id)));
+        p.notifyListeners("widgetTaskDone", e);
+    }
+
+    /** The task ids ticked on the widget since the last call; they are forgotten once given. */
+    @PluginMethod
+    public void takeDoneTasks(PluginCall call) {
+        SharedPreferences prefs = getContext().getSharedPreferences(NexusWidgetProvider.PREFS, Context.MODE_PRIVATE);
+        List<String> ids = DoneTasks.ids(prefs.getString(NexusWidgetProvider.KEY_DONE, null));
+        prefs.edit().remove(NexusWidgetProvider.KEY_DONE).apply();
+        JSObject r = new JSObject();
+        r.put("ids", new JSArray(ids));
+        call.resolve(r);
+    }
 
     @PluginMethod
     public void setSnapshot(PluginCall call) {

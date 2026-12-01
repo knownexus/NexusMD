@@ -254,15 +254,97 @@ describe('Home-screen widgets can be read', () => {
   const java = fs.readFileSync(path.join(javaDir, 'NexusWidgetProvider.java'), 'utf8')
 
   it('draws its text opaque: Android reads a colour with no alpha byte as fully transparent', () => {
-    for (const name of ['text', 'muted']) {
+    // Text colours are named constants; each pair (night : day) is opaque.
+    const names = ['text', 'muted', 'accent', 'danger', 'warning']
+    for (const name of names) {
       const colours = java.match(new RegExp(`int ${name} = night \\? (0x[0-9A-Fa-f]+) : (0x[0-9A-Fa-f]+);`))?.slice(1)
       expect(colours, name).toHaveLength(2)
       for (const colour of colours) expect(colour, name).toMatch(/^0xFF[0-9A-F]{6}$/i)
     }
-    // Every text colour is one of those two, so none slips in unchecked.
-    const used = [...java.matchAll(/setTextColor\([^,]+,\s*([^)]+)\)/g)].map(m => m[1])
+    const used = [...java.matchAll(/setTextColor\([^,]+,\s*([^)]+)\)/g)].map(m => m[1].trim())
     expect(used.length).toBeGreaterThan(0)
-    expect(used.filter(c => c !== 'text' && c !== 'muted')).toEqual([])
+    expect(used.filter(c => !names.includes(c) && !/^(levelText|titleColor)$/.test(c))).toEqual([])
+  })
+
+  it('declares every view id the provider sets, in the layouts', () => {
+    const list = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_list.xml')
+    const compact = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_compact.xml')
+    const v31 = read('android', 'app', 'src', 'main', 'res', 'layout-v31', 'widget_list.xml')
+    const ids = new Set([...java.matchAll(/R\.id\.(widget_[a-z0-9_]+)/g)].map(m => m[1]))
+    for (let i = 0; i < 8; i++) for (const s of ['', '_div', '_check', '_t', '_dot', '_pill', '_m']) ids.add(`widget_row${i}${s}`)
+    for (const id of ids) expect(list.includes(`@+id/${id}"`) || compact.includes(`@+id/${id}"`) || v31.includes(`@+id/${id}"`), id).toBe(true)
+    // The Android 12+ list has every id the base list has.
+    for (const id of [...list.matchAll(/@\+id\/([a-z0-9_]+)"/g)].map(m => m[1])) expect(v31, id).toContain(`@+id/${id}"`)
+    expect(read('android', 'app', 'src', 'main', 'res', 'drawable', 'widget_bg.xml')).toMatch(/android:radius="22dp"/)
+  })
+
+  it('wires the task checkbox only where RemoteViews support it, and lets the app take the ticks', () => {
+    const tick = fs.readFileSync(path.join(javaDir, 'TaskTickReceiver.java'), 'utf8')
+    const plugin = fs.readFileSync(path.join(javaDir, 'HomeWidgetsPlugin.java'), 'utf8')
+    expect(java).toMatch(/Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.S[\s\S]{0,2000}setCompoundButtonChecked/)
+    expect(java).toMatch(/RemoteViews\.RemoteResponse\.fromPendingIntent/)
+    expect(java).toMatch(/FLAG_MUTABLE/)
+    expect(tick).toMatch(/ACTION_TASK_DONE\.equals\(intent\.getAction\(\)\)/)
+    expect(tick).toMatch(/EXTRA_CHECKED/)
+    // Ticks go to a receiver no other app can reach (the widget provider itself has to be exported).
+    expect(java).toMatch(/new Intent\(context, TaskTickReceiver\.class\)/)
+    expect(manifest).toMatch(/android:name="\.TaskTickReceiver" android:exported="false"/)
+    expect(plugin).toMatch(/@PluginMethod\s+public void takeDoneTasks/)
+    expect(plugin).toMatch(/notifyListeners\("widgetTaskDone"/)
+    expect(manifest).not.toMatch(/com\.knownexus\.nexus\.TASK_DONE/)
+  })
+
+  it('settings are a full-screen screen with a live preview built by the widget code', () => {
+    const activity = fs.readFileSync(path.join(javaDir, 'WidgetConfigActivity.java'), 'utf8')
+    const layout = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_config.xml')
+    expect(manifest).not.toMatch(/WidgetConfigActivity"[^>]*Theme\.Material\.Light\.Dialog/)
+    expect(manifest).toMatch(/WidgetConfigActivity"[^>]*@style\/WidgetConfigTheme/)
+    expect(activity).toMatch(/setContentView\(R\.layout\.widget_config\)/)
+    expect(activity).toMatch(/NexusWidgetProvider\.buildViews\(/)
+    expect(activity).toMatch(/\.apply\(this, preview\)/)
+    for (const id of ['config_cancel', 'config_title', 'config_preview', 'config_preview_host', 'config_theme', 'config_opacity', 'config_opacity_value', 'config_text', 'config_rows', 'config_header', 'config_save']) {
+      expect(layout, id).toContain(`@+id/${id}"`)
+    }
+    for (const copy of ['Cancel', 'APPEARANCE', 'CONTENT', 'Title and count', 'Hide to fit one more row', 'PREVIEW · RESIZE ON HOME SCREEN FOR MORE ROWS', 'Add widget']) {
+      expect(layout + activity, copy).toContain(copy)
+    }
+  })
+
+  it('uses only views a home-screen widget may contain (anything else shows "Can\'t load widget")', () => {
+    // RemoteViews inflate through a filter that admits only classes marked @RemoteView; plain <View> never is, and the
+    // compound buttons only from Android 12 (API 31), so those live in layout-v31 alone.
+    const ALWAYS = ['FrameLayout', 'LinearLayout', 'RelativeLayout', 'GridLayout', 'TextView', 'ImageView', 'Button', 'ImageButton', 'ProgressBar', 'Chronometer', 'ViewFlipper', 'ListView', 'GridView', 'StackView', 'AdapterViewFlipper']
+    const FROM_31 = ['CheckBox', 'Switch', 'RadioButton', 'RadioGroup']
+    const tags = (xml) => [...xml.matchAll(/<([A-Za-z][A-Za-z.]*)[\s>/]/g)].map(m => m[1]).filter(t => t !== 'xml')
+    for (const name of ['widget_list.xml', 'widget_compact.xml']) {
+      const base = read('android', 'app', 'src', 'main', 'res', 'layout', name)
+      expect(tags(base).filter(t => !ALWAYS.includes(t)), name).toEqual([])
+    }
+    const v31 = read('android', 'app', 'src', 'main', 'res', 'layout-v31', 'widget_list.xml')
+    expect(tags(v31).filter(t => !ALWAYS.includes(t) && !FROM_31.includes(t))).toEqual([])
+    expect(tags(v31)).toContain('CheckBox')
+  })
+
+  it('draws the task checkbox as the handoff\'s circle, in the widget\'s own theme', () => {
+    expect(java).toMatch(/setInt\(ROW_CHECK\[i\], "setButtonDrawable", night \? R\.drawable\.widget_check_dark : R\.drawable\.widget_check_light\)/)
+    for (const theme of ['light', 'dark']) {
+      const d = read('android', 'app', 'src', 'main', 'res', 'drawable', `widget_check_${theme}.xml`)
+      expect(d).toMatch(/android:state_checked="true"/)
+      expect(d).toMatch(/android:shape="oval"/)
+    }
+  })
+
+  it('fits rows at the height they really get: sized from code on Android 12+, 40dp from the layout before', () => {
+    expect(java).toMatch(/int rowDp = Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.S \? WidgetLayoutMath\.rowDp\(sp\) : 40;/)
+    expect(java).toMatch(/WidgetLayoutMath\.rowsThatFit\(h, cfg\.showHeader, large, rowDp, cfg\.maxRows, c\.used\)/)
+  })
+
+  it('the settings preview only shows the widget: a tap on it opens nothing and ticks nothing', () => {
+    const frame = fs.readFileSync(path.join(javaDir, 'PreviewFrame.java'), 'utf8')
+    const layout = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_config.xml')
+    expect(frame).toMatch(/public boolean onInterceptTouchEvent\(MotionEvent e\) \{\s*return true;/)
+    expect(frame).toMatch(/public boolean onTouchEvent\(MotionEvent e\) \{\s*return true;/)
+    expect(layout).toMatch(/<com\.knownexus\.nexus\.PreviewFrame android:id="@\+id\/config_preview_host"/)
   })
 
   it('makes the background see-through with the image alpha, not with the colour filter', () => {

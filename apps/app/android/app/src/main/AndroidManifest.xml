@@ -135,11 +135,14 @@
 
         <!-- Per-widget settings: shown when a widget is added, and from the launcher's widget settings. -->
         <activity android:name=".WidgetConfigActivity" android:exported="true"
-            android:theme="@android:style/Theme.Material.Light.Dialog">
+            android:theme="@style/WidgetConfigTheme">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+
+        <!-- Ticks from the Tasks widget's checkboxes. Not exported: only the widget's own PendingIntents reach it. -->
+        <receiver android:name=".TaskTickReceiver" android:exported="false" />
 
         <receiver android:name=".TasksWidgetProvider" android:exported="true" android:label="@string/widget_tasks_label">
             <intent-filter>
