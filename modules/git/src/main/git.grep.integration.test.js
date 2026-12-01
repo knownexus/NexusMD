@@ -121,3 +121,12 @@ describe('git:grep against a real repository', () => {
     expect(m.text.slice(m.start, m.end)).toBe('foo')
   })
 })
+
+describe('grepWorktree', () => {
+  it('searches a folder that is not a registered worktree, with the same results', async () => {
+    const { grepWorktree } = await import('./git-files.cjs')
+    const { git } = register({ handle: () => {} }, { logger: { scope: () => ({ error: () => {}, info: () => {}, warn: () => {} }) } })
+    const r = await grepWorktree(git, repo.path, 'foo', { folders: ['src'], extensions: ['cs'] })
+    expect(r.results.map(x => x.path).sort()).toEqual(['src/a.cs', 'src/many.cs', 'src/new.cs'])
+  })
+})

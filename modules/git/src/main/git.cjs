@@ -1100,6 +1100,8 @@ function register(ipcMain, deps = {}) {
   return {
     cacheSize: () => commonDirs.size,
     actions,
+    // The git runner itself, for the main-process pieces built on it (and their tests).
+    git,
     async disposeAll() {
       disposed = true;
       commonDirs.clear();
