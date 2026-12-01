@@ -1,6 +1,7 @@
 // Dashboard shortcuts to one file, folder or document. Pure: no React, no storage. A shortcut is the `config`
 // of a `link` Home widget (see widgets/index.js) and is one of three targets:
-//   { target: 'git', kind: 'file'|'folder', path, branch?, repo: { provider, name, fullName?, project?, remote? } }
+//   { target: 'git', kind: 'file'|'folder', path, branch?, from?: 'github'|'local', repo: { provider, name, fullName?, project?, remote? } }
+//   (`from` is where it was pinned: the GitHub tab or a local repo; see linkOpensOn.)
 //   { target: 'doc', tool: 'markdown'|'json', docId, name }
 //   { target: 'editor', kind: 'file'|'folder', path, name, platform }
 // The widget list syncs between devices, so a git target names the repo by identity (remote, owner/name) rather
@@ -92,6 +93,16 @@ export function repoKeys(repo) {
 }
 
 // The GitHub "owner/name" a repo is, from its provider identity or its remote; '' when it is not on GitHub.
+/**
+ * Where a git shortcut opens on desktop: 'github' (the GitHub tab, at its branch) or 'local' (a registered clone). One
+ * pinned from a local repo opens locally and one pinned from the GitHub tab on GitHub. One from before `from` was kept
+ * opens remotely when its repo is on GitHub, else locally (there is nothing remote to show).
+ */
+export function linkOpensOn(target) {
+  if (target?.from === 'local') return 'local'
+  return githubRepoOf(target?.repo) ? 'github' : 'local'
+}
+
 export function githubRepoOf(repo) {
   if (!repo || typeof repo !== 'object') return ''
   const own = str(repo.fullName)
@@ -142,6 +153,7 @@ export function readTarget(config) {
     if (remote) repo.remote = remote
     const out = { target: 'git', kind: c.kind === 'file' ? 'file' : 'folder', path: normalizeRepoPath(c.path), repo }
     if (str(c.branch)) out.branch = str(c.branch)
+    if (c.from === 'github' || c.from === 'local') out.from = c.from
     if (str(c.label)) out.label = str(c.label)
     return out
   }

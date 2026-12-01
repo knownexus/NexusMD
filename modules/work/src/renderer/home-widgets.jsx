@@ -1,7 +1,7 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
 import {
-  isTerminalState, newWidgetsAfterSave, readLists, getYearWeekForOffset, widgetPage, linkPage, resolveLink, githubRepoOf, savedDocIds,
+  isTerminalState, newWidgetsAfterSave, readLists, getYearWeekForOffset, widgetPage, linkPage, resolveLink, githubRepoOf, linkOpensOn, savedDocIds,
   ignore, rendererLog,
 } from '@nexusmd/core'
 import {
@@ -138,11 +138,13 @@ export function HomeWidgets({
   const picker = host?.adapters?.picker
   const targetSources = React.useMemo(() => createTargetSources({ caps, picker }), [caps, picker])
 
-  // Whether this desktop can open a shortcut, and how: a repository that is not registered here can still be shown
-  // on the GitHub tab when it is on GitHub.
+  // Whether this desktop can open a shortcut, and how. A git shortcut opens where it was pinned (linkOpensOn): one from
+  // the GitHub tab (or from before that was kept, for a GitHub repo) on the GitHub tab; one from a local repo in its
+  // clone here, or on the GitHub tab when there is none and the repo is on GitHub.
   const resolveTarget = t => {
     if (t.target === 'git') {
       if (!caps?.has?.('git.openPath')) return { ok: false, reason: 'Git Workspace is not installed.' }
+      if (linkOpensOn(t) === 'github') return { ok: true }
       if (repos === null) return { ok: true }
       const hit = resolveLink(t, { repos })
       return hit.ok || githubRepoOf(t.repo) ? { ok: true } : hit
@@ -157,7 +159,8 @@ export function HomeWidgets({
   const openTarget = async t => {
     try {
       if (t.target === 'git') {
-        const hit = resolveLink(t, { repos: repos || [] })
+        const remote = linkOpensOn(t) === 'github'
+        const hit = remote ? { ok: false, reason: null } : resolveLink(t, { repos: repos || [] })
         const spec = { path: t.path, kind: t.kind, ...(t.branch ? { branch: t.branch } : {}) }
         if (hit.ok) spec.repoPath = hit.repo.path
         const github = githubRepoOf(t.repo)

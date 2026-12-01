@@ -74,7 +74,7 @@ export async function listLocalRepos(adapter, repos, now = Date.now()) {
 export async function localPinTarget({ adapter, repo, worktreePath, registered, kind, path }) {
   const remote = await readRemote(adapter, repo, worktreePath, registered)
   return {
-    target: 'git', kind, path: '/' + String(path || '').replace(/^\/+/, ''),
+    target: 'git', kind, path: '/' + String(path || '').replace(/^\/+/, ''), from: 'local',
     repo: cloneRepoIdentity({ name: repo.name, remote }),
   }
 }

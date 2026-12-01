@@ -177,7 +177,7 @@ describe('localPinTarget', () => {
 
   it('names a clone of a GitHub repository by its owner and name, whatever the folder is called', async () => {
     expect(await pin(listing('git@github.com:KnownExus/Nexus.git'))).toEqual({
-      target: 'git', kind: 'file', path: '/src/app.js',
+      target: 'git', kind: 'file', path: '/src/app.js', from: 'local',
       repo: { provider: 'github', name: 'knownexus/nexus'.split('/')[1], fullName: 'knownexus/nexus', remote: 'github.com/knownexus/nexus' },
     })
   })

@@ -158,7 +158,7 @@ const EXPECTED = [
   'WIDGET_PAGES', 'pageLabel', 'WIDGET_CONFIG_TYPES', 'newWidgetsAfterSave', 'widgetPage', 'moveWidget', 'moveWidgetBy', 'widgetShown',
   // Dashboard shortcuts to a file, folder or document
   'LINK_TARGETS', 'DOC_TOOLS', 'LINK_UNAVAILABLE', 'normalizeRepoPath', 'normalizeRemote', 'remoteFromRemotes', 'repoKeys', 'githubRepoOf', 'cloneRepoIdentity', 'resolveRepo',
-  'readTarget', 'targetPlace', 'savedDocList', 'savedDocIds', 'childrenAt', 'linkPage', 'shortcutTitle', 'shortcutSub', 'shortcutIcon', 'linkId', 'makeLinkWidget', 'resolveLink',
+  'readTarget', 'targetPlace', 'savedDocList', 'savedDocIds', 'childrenAt', 'linkPage', 'shortcutTitle', 'shortcutSub', 'shortcutIcon', 'linkId', 'makeLinkWidget', 'resolveLink', 'linkOpensOn',
 ].sort()
 
 describe('public API surface', () => {
