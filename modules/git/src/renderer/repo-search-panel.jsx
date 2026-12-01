@@ -4,11 +4,11 @@ import { Icon } from '@nexusmd/ui'
 import { ipcMessage } from './use-git-actions.js'
 
 const log = rendererLog('git', 'repo-search')
-const scopeKey = repo => `git_search_scope:${repo?.path}`
-const readScope = repo => {
-  try { return { folders: '', extensions: '', ...JSON.parse(localStorage.getItem(scopeKey(repo)) || '{}') } } catch (e) { ignore(log, 'the saved search scope could not be read, so the default is used', e, 'debug'); return { folders: '', extensions: '' } }
+const scopeKey = scopeId => `git_search_scope:${scopeId}`
+const readScope = scopeId => {
+  try { return { folders: '', extensions: '', ...JSON.parse(localStorage.getItem(scopeKey(scopeId)) || '{}') } } catch (e) { ignore(log, 'the saved search scope could not be read, so the default is used', e, 'debug'); return { folders: '', extensions: '' } }
 }
-const writeScope = (repo, scope) => { try { localStorage.setItem(scopeKey(repo), JSON.stringify(scope)) } catch (e) { ignore(log, 'the search scope could not be saved', e, 'debug') } }
+const writeScope = (scopeId, scope) => { try { localStorage.setItem(scopeKey(scopeId), JSON.stringify(scope)) } catch (e) { ignore(log, 'the search scope could not be saved', e, 'debug') } }
 const parseFolders = text => [...new Set(String(text).split(/[\n,]+/).map(f => f.trim().split(String.fromCharCode(92)).join('/')).filter(Boolean))]
 
 // The text of a result row with the match marked.
@@ -18,28 +18,31 @@ function Snippet({ match }) {
 }
 
 /**
- * Searches the lines of the worktree's files (plain text), for a scope of folders and file types, and lists what it
- * finds grouped by file. `onOpen(path, line, query)` is called when a result is clicked. The scope is remembered per repo.
+ * Searches the lines of a repo's files (plain text) with `search(query, { matchCase, folders, extensions })`, which
+ * answers { results, capped } (a worktree's git grep, or a GitHub repo's search clone), and lists what it finds grouped
+ * by file. `onOpen(path, line, query)` is called when a result is clicked. The scope is remembered per `scopeId`.
+ * `firstNote` is shown instead of "Searching…" until the first search ends (a GitHub repo is downloaded first).
  */
-export function RepoSearchPanel({ adapter, repo, worktreePath, registered, onOpen }) {
+export function RepoSearchPanel({ search, scopeId, onOpen, firstNote = null }) {
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState('')
   const [matchCase, setMatchCase] = React.useState(false)
-  const [scope, setScope] = React.useState(() => readScope(repo))
+  const [scope, setScope] = React.useState(() => readScope(scopeId))
   const [state, setState] = React.useState({ status: 'idle' })
+  const [searched, setSearched] = React.useState(false)
   const run = React.useRef(0)
   // A late answer to an earlier search, or to a panel that is gone, is dropped.
   React.useEffect(() => () => { run.current++ }, [])
 
-  const changeScope = (key, value) => setScope(s => { const next = { ...s, [key]: value }; writeScope(repo, next); return next })
+  const changeScope = (key, value) => setScope(s => { const next = { ...s, [key]: value }; writeScope(scopeId, next); return next })
   const go = () => {
     const q = query.trim() ? query : ''
     if (!q) return
     const mine = ++run.current
     setState({ status: 'searching' })
-    adapter.grep(repo, worktreePath, registered, q, { matchCase, folders: parseFolders(scope.folders), extensions: normaliseExtensions(scope.extensions) }).then(
-      r => { if (mine === run.current) setState({ status: 'done', query: q, ...r }) },
-      e => { if (mine === run.current) setState({ status: 'error', error: ipcMessage(e) || 'The search failed.' }) },
+    Promise.resolve(search(q, { matchCase, folders: parseFolders(scope.folders), extensions: normaliseExtensions(scope.extensions) })).then(
+      r => { if (mine === run.current) { setSearched(true); setState({ status: 'done', query: q, ...r }) } },
+      e => { if (mine === run.current) { setSearched(true); setState({ status: 'error', error: ipcMessage(e) || 'The search failed.' }) } },
     )
   }
 
@@ -66,7 +69,7 @@ export function RepoSearchPanel({ adapter, repo, worktreePath, registered, onOpe
                 onChange={e => changeScope('extensions', e.target.value)} />
             </label>
           </div>
-          {state.status === 'searching' && <div className="nx-gw-fx-note" role="status">Searching…</div>}
+          {state.status === 'searching' && <div className="nx-gw-fx-note" role="status">{!searched && firstNote ? firstNote : 'Searching…'}</div>}
           {state.status === 'error' && <div role="alert" className="nx-alert bad">{state.error}</div>}
           {state.status === 'done' && !state.results.length && <div className="nx-gw-fx-note">No matches</div>}
           {state.status === 'done' && state.results.length > 0 && (
