@@ -123,10 +123,15 @@ const STRICT = {
   FORBID_ATTR: ['action', 'formaction', 'style', 'usemap', 'xlink:href'],
 };
 
+// A task list's marker under strict rendering, which removes the checkbox it would otherwise be.
+const TICKS = {
+  checkbox: checked => (checked ? '<span role="img" aria-label="Checked">☑</span>' : '<span role="img" aria-label="Not checked">☐</span>'),
+};
+
 // Renders markdown into a preview element: sanitized HTML, heading anchors, and highlighted code
 // when highlight.js is loaded. `strict` is for Markdown someone else wrote (a repository's README).
 export function renderPreview(el, markdown, hljs, { strict = false } = {}) {
-  el.innerHTML = DOMPurify.sanitize(new Marked({ gfm: true }).parse(markdown || ''), strict ? STRICT : undefined);
+  el.innerHTML = DOMPurify.sanitize(new Marked({ gfm: true, ...(strict && { renderer: TICKS }) }).parse(markdown || ''), strict ? STRICT : undefined);
   addHeadingAnchors(el);
   if (!hljs) return;
   el.querySelectorAll('pre code[class*="language-"]').forEach(block => {
