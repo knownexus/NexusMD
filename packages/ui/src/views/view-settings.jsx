@@ -22,10 +22,10 @@ const log = rendererLog('core', 'settings')
 
 const { useState: useStateVS, useEffect: useEffectVS, useRef: useRefVS, useCallback: useCallbackVS } = React;
 
-function PlToggle({ checked, onChange }) {
+function PlToggle({ checked, onChange, disabled = false }) {
   return (
     <label className="tgl">
-      <input type="checkbox" checked={!!checked} onChange={e => onChange(e.target.checked)} />
+      <input type="checkbox" checked={!!checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
       <span className="tr"></span>
       <span className="th"></span>
     </label>

@@ -8,6 +8,9 @@ let updater = null;
 // The shell's logger under the updater's scope; plain console when run outside the app (tests).
 const logger = () => (globalThis.log?.scope ? globalThis.log.scope('updater') : console);
 const getAutoUpdater = () => (updater ??= require('electron-updater').autoUpdater);
+const { startPeriodicChecks, createOfferGate } = require('./update-schedule.cjs');
+// Versions put off with "Later": the silent checks skip them, a check the user asks for offers them again.
+const offerGate = createOfferGate();
 
 const REPO = 'knownexus/NexusMD';
 
@@ -55,15 +58,18 @@ function initUpdater(win) {
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = true;
 
-  // Silent check on startup
-  useNewestDesktopRelease(autoUpdater)
+  // Silent check on startup, and again every few hours while the app stays open
+  const silentCheck = (when) => useNewestDesktopRelease(autoUpdater)
     .then(() => autoUpdater.checkForUpdatesAndNotify())
     // Offline or no update is routine, so there is no dialog; but the reason is logged, because a
     // release with no latest.yml (a 404) looks exactly like it.
-    .catch(err => logger().warn('startup update check failed', err));
+    .catch(err => logger().warn(`${when} update check failed`, err));
+  silentCheck('startup');
+  startPeriodicChecks({ check: () => silentCheck('periodic') });
 
   autoUpdater.on('update-available', info => {
     if (!win || win.isDestroyed()) return;
+    if (!offerGate.shouldOffer(info?.version)) return;
     dialog
       .showMessageBox(win, {
         type: 'info',
@@ -74,9 +80,8 @@ function initUpdater(win) {
         cancelId: 1,
       })
       .then(({ response }) => {
-        if (response === 0) {
-          autoUpdater.downloadUpdate();
-        }
+        if (response === 0) autoUpdater.downloadUpdate();
+        else offerGate.decline(info?.version);
       });
   });
 
@@ -152,6 +157,7 @@ async function checkWithRetry(autoUpdater, wait = sleep) {
 async function checkForUpdatesManually({
   app: a = app, dialog: d = dialog, autoUpdater, getWin = () => null, wait = sleep,
 } = {}) {
+  offerGate.forget(); // asked for: a version put off earlier is offered again
   const win = getWin();
   const show = opts => (win && !win.isDestroyed() ? d.showMessageBox(win, opts) : d.showMessageBox(opts));
   const title = 'Check for Updates';

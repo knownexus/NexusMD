@@ -8,6 +8,7 @@ import {
 } from '@nexusmd/ui'
 import { graphJSON, rendererLog, ignore, ignored } from '@nexusmd/core'
 import { appPrefsAdapter } from './adapters/appPrefs.js'
+import { updateAdapter } from './adapters/update.js'
 import { useProfile } from './profile-context.jsx'
 import { getProfileKey } from './profile-keys.js'
 import { NavOrderEditor } from './nav-order-editor.jsx'
@@ -74,6 +75,8 @@ export function DesktopProfileCard() {
 export function DesktopAppCard() {
   const [loginItem, setLoginItem] = React.useState(false)
   const [closeToTray, setCloseToTray] = React.useState(true)
+  // False on a desktop with no tray icons (plain GNOME): closing the window quits there, whatever the setting.
+  const [trayAvailable, setTrayAvailable] = React.useState(true)
   const [outputPath, setOutputPath] = React.useState(() => {
     try { return localStorage.getItem(getProfileKey('nexusmd.outputPath')) || '' } catch { return '' }
   })
@@ -82,6 +85,7 @@ export function DesktopAppCard() {
     if (!appPrefsAdapter.isAvailable()) return
     Promise.resolve(appPrefsAdapter.getLoginItemEnabled()).then(v => { if (typeof v === 'boolean') setLoginItem(v) }).catch(ignored(log, 'could not read the launch-at-login setting, so the toggle shows its default', 'warn'))
     Promise.resolve(appPrefsAdapter.getCloseToTray()).then(v => { if (typeof v === 'boolean') setCloseToTray(v) }).catch(ignored(log, 'could not read the close-to-tray setting, so the toggle shows its default', 'warn'))
+    Promise.resolve(appPrefsAdapter.getTrayAvailable()).then(v => { if (typeof v === 'boolean') setTrayAvailable(v) }).catch(ignored(log, 'could not tell whether this desktop has a tray, so close-to-tray stays available', 'warn'))
   }, [])
 
   if (!appPrefsAdapter.isAvailable()) return null
@@ -100,17 +104,22 @@ export function DesktopAppCard() {
 
   return (
     <VsCard title="Desktop app" icon="dashboard">
-      <VsRow title="Start NexusMD when I sign in to Windows" desc="Launch NexusMD automatically when you sign in">
+      <VsRow title="Start NexusMD when I sign in" desc="Launch NexusMD automatically when you sign in">
         <PlToggle checked={loginItem} onChange={v => {
           setLoginItem(v)
           Promise.resolve(appPrefsAdapter.setLoginItemEnabled(v)).catch(ignored(log, 'the launch-at-login setting could not be applied', 'warn', { enabled: v }))
         }} />
       </VsRow>
-      <VsRow title="Close to tray" desc="Minimise to the system tray instead of quitting when the window is closed">
-        <PlToggle checked={closeToTray} onChange={v => {
+      <VsRow title="Close to tray" desc={trayAvailable
+        ? 'Minimise to the system tray instead of quitting when the window is closed'
+        : 'Your desktop has no system tray, so closing the window quits NexusMD.'}>
+        <PlToggle checked={closeToTray && trayAvailable} disabled={!trayAvailable} onChange={v => {
           setCloseToTray(v)
           Promise.resolve(appPrefsAdapter.setCloseToTray(v)).catch(ignored(log, 'the close-to-tray setting could not be applied', 'warn', { enabled: v }))
         }} />
+      </VsRow>
+      <VsRow title="Updates" desc="NexusMD checks when it starts and every 6 hours while it is open">
+        <button className="btn sm ghost" onClick={() => updateAdapter.checkNow()}>Check now</button>
       </VsRow>
       <VsRow title="Output folder" desc={outputPath || 'Default download location'}>
         <div style={{ display: 'flex', gap: 8 }}>

@@ -64,9 +64,9 @@ describe('DesktopAppCard', () => {
     expect(mockElectronAPI.getCloseToTray).toHaveBeenCalled()
   })
 
-  it('labels the start-on-login toggle for Windows sign-in', () => {
+  it('labels the start-on-login toggle without naming an operating system', () => {
     render(<DesktopAppCard />)
-    expect(screen.getByText('Start NexusMD when I sign in to Windows')).toBeTruthy()
+    expect(screen.getByText('Start NexusMD when I sign in')).toBeTruthy()
   })
 
   it('calls setLoginItemEnabled(true) when start-on-login toggle is clicked', async () => {

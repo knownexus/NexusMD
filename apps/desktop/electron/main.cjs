@@ -90,6 +90,10 @@ require('./renderer-console.cjs').spyRendererConsole({ app, log, getAllWebConten
 const { createProcessWatch } = require('./process-watch.cjs');
 createProcessWatch({ app, hub: logHub, dialog, ownerOf: wc => appModules?.ownerOf?.(wc) ?? null });
 const { createTray, updateTrayIcon } = require('./tray.cjs');
+const { hasTrayHost, hidesOnClose } = require('./tray-host.cjs');
+// Asked once: whether this desktop shows tray icons. Without one, closing the window quits (see the 'close' handler).
+let trayAvailable = null;
+const isTrayAvailable = () => (trayAvailable ??= hasTrayHost());
 const { initNotifications } = require('./notifications.cjs');
 const { initUpdater, registerUpdaterIpc } = require('./updater.cjs');
 const { startAppUpdater } = require('./app-updater.cjs');
@@ -435,7 +439,7 @@ function createMainWindow() {
 
   // Honour user's close preference (unless forceQuit is set by before-quit)
   win.on('close', e => {
-    if (!forceQuit && prefs.closeToTray) {
+    if (hidesOnClose({ forceQuit, closeToTray: prefs.closeToTray, trayAvailable: isTrayAvailable() })) {
       e.preventDefault();
       win.hide();
     }
@@ -618,6 +622,7 @@ ipcMain.handle('link-window:open', (_e, url) => {
 // Close-to-tray IPC
 // ---------------------------------------------------------------------------
 ipcMain.handle('get-close-to-tray', () => prefs.closeToTray);
+ipcMain.handle('get-tray-available', () => isTrayAvailable());
 ipcMain.handle('set-close-to-tray', (_e, enabled) => {
   prefs.closeToTray = !!enabled;
   savePrefs(prefs);
