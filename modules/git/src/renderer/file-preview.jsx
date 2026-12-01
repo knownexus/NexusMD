@@ -1,7 +1,7 @@
 import React from 'react'
 import { CodeEditor, languageForPath } from '@nexusmd/editor-kit/code-editor.jsx'
 import { findMatches } from '@nexusmd/core'
-import { useFind, FindBar, useFindShortcut, useDomFind, useMarkdownTextSize, useCtrlWheelTextSize, TextSizeControls } from '@nexusmd/ui'
+import { useFind, FindBar, useFindShortcut, useDomFind, useMarkdownTextSize, useCtrlWheelTextSize, TextSizeControls, MarkdownPreview } from '@nexusmd/ui'
 import { ipcMessage } from './use-git-actions.js'
 import { fileStats, formatSize } from './file-stats.js'
 
@@ -13,6 +13,11 @@ export function PreviewTextSize() {
   const [size, setSize] = useMarkdownTextSize()
   return <TextSizeControls size={size} onChange={setSize} />
 }
+
+export const isMarkdownPath = path => /\.(md|markdown)$/i.test(path)
+
+/** A repository's Markdown, formatted (a TextPreview's `renderText`). Strict: the file may be someone else's. */
+export const renderMarkdown = text => <div className="nx-gw-fx-md"><MarkdownPreview markdown={text} strict ctrlWheel={false} /></div>
 
 // Ctrl+scroll over what is inside changes the text size. A component of its own so that it is mounted with the
 // content: the wheel listener is bound once, and the preview is drawn before its file has loaded.

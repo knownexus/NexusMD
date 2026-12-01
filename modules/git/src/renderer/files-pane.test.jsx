@@ -585,3 +585,100 @@ describe('FilesPane: Pin to Dashboard', () => {
     expect(pinned[0]).toMatchObject({ kind: 'file', path: '/docs/guide.md' })
   })
 })
+
+describe('FilesPane Markdown preview', () => {
+  const change = (area, path, xy) => ({ id: `${area}\0${path}`, path, originalPath: null, area, xy, sub: 'N...' })
+  const changed = [change('unstaged', 'README.md', '.M'), change('unstaged', 'src/app.jsx', '.M')]
+  const tabs = () => screen.queryAllByRole('tab').map(t => t.textContent)
+  const selected = () => screen.queryAllByRole('tab').filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.textContent)
+  const tab = name => fireEvent.click(screen.getByRole('tab', { name }))
+  const open = async (text, options) => {
+    const s = setup(options)
+    s.adapter.readFile.mockImplementation(async () => ({ text }))
+    fireEvent.click(await row('README.md'))
+    await screen.findByLabelText('Preview of README.md')
+    return s
+  }
+
+  it('opens a Markdown file as Source, and shows it formatted in Preview', async () => {
+    await open('# Title\n\nhello')
+    expect(screen.getByRole('tablist', { name: 'Source or preview' })).toBeTruthy()
+    expect(tabs()).toEqual(['Source', 'Preview'])
+    expect(selected()).toEqual(['Source'])
+    tab('Preview')
+    expect((await screen.findByRole('heading', { name: 'Title' })).closest('.nx-gw-fx-md')).toBeTruthy()
+    expect(screen.queryByLabelText('Preview of README.md')).toBeNull()
+    expect(screen.getByRole('group', { name: 'Text size' })).toBeTruthy()
+    tab('Source')
+    expect(await screen.findByLabelText('Preview of README.md')).toBeTruthy()
+  })
+
+  it('adds Diff for a changed Markdown file', async () => {
+    await open('# Title', { changes: changed })
+    expect(tabs()).toEqual(['Source', 'Preview', 'Diff'])
+    tab('Diff')
+    expect(await screen.findByRole('region', { name: 'Diff' })).toBeTruthy()
+    tab('Preview')
+    expect(await screen.findByRole('heading', { name: 'Title' })).toBeTruthy()
+  })
+
+  it('shows a file that has no preview as its text, with File selected', async () => {
+    await open('# Title', { changes: changed })
+    tab('Preview')
+    fireEvent.click(await row('src'))
+    fireEvent.click(await row('app.jsx'))
+    expect(await screen.findByLabelText('Preview of src/app.jsx')).toBeTruthy()
+    expect(tabs()).toEqual(['File', 'Diff'])
+    expect(selected()).toEqual(['File'])
+  })
+
+  it('shows an unchanged Markdown file as Source after Diff was picked on another file', async () => {
+    const s = setup({ changes: [change('unstaged', 'src/app.jsx', '.M')] })
+    fireEvent.click(await row('src'))
+    fireEvent.click(await row('app.jsx'))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Diff' }))
+    fireEvent.click(await row('README.md'))
+    expect(await screen.findByLabelText('Preview of README.md')).toBeTruthy()
+    expect(selected()).toEqual(['Source'])
+    expect(s.adapter.readFile).toHaveBeenCalledWith(repo, repo.path, registered, 'README.md')
+  })
+
+  it('updates the preview when the file changes on disk', async () => {
+    let text = '# Before'
+    const adapter = { files: vi.fn(async () => ({ files, truncated: false })), readFile: vi.fn(async () => ({ text })) }
+    const pane = version => <FilesPane adapter={adapter} repo={repo} worktreePath={repo.path} registered={registered} version={version} />
+    const { rerender } = render(pane(1))
+    fireEvent.click(await row('README.md'))
+    await screen.findByLabelText('Preview of README.md')
+    tab('Preview')
+    await screen.findByRole('heading', { name: 'Before' })
+    text = '# After'
+    rerender(pane(2))
+    expect(await screen.findByRole('heading', { name: 'After' })).toBeTruthy()
+  })
+
+  it('keeps forms and scripts from the file off the page', async () => {
+    await open('# Title\n\n<form action="https://evil.example"><button>Go</button></form>\n\n<script>window.hacked = 1</script>')
+    tab('Preview')
+    await screen.findByRole('heading', { name: 'Title' })
+    expect(document.querySelector('.nx-gw-fx-md form, .nx-gw-fx-md button, .nx-gw-fx-md script, .nx-gw-fx-md [action]')).toBeNull()
+  })
+
+  it('does not navigate when a link to another file is clicked', async () => {
+    await open('[guide](docs/guide.md)')
+    tab('Preview')
+    expect(fireEvent.click(await screen.findByRole('link', { name: 'guide' }))).toBe(false)
+  })
+
+  it('switches to Source, with the term in the find bar, when a search result is opened', async () => {
+    const s = await open('one\ntwo\n')
+    s.adapter.grep = vi.fn(async () => ({ results: [{ path: 'README.md', matches: [{ line: 2, text: 'two', start: 0, end: 3 }] }], capped: false }))
+    tab('Preview')
+    fireEvent.click(screen.getByRole('button', { name: /search in files/i }))
+    fireEvent.change(screen.getByLabelText('Search text'), { target: { value: 'two' } })
+    fireEvent.keyDown(screen.getByLabelText('Search text'), { key: 'Enter' })
+    fireEvent.click((await screen.findByText('README.md', { selector: '.nx-gw-search-file' })).closest('[role="group"]').querySelector('button'))
+    await waitFor(() => expect(screen.getByLabelText('Find in file').value).toBe('two'))
+    expect(selected()).toEqual(['Source'])
+  })
+})
