@@ -254,15 +254,25 @@ describe('Home-screen widgets can be read', () => {
   const java = fs.readFileSync(path.join(javaDir, 'NexusWidgetProvider.java'), 'utf8')
 
   it('draws its text opaque: Android reads a colour with no alpha byte as fully transparent', () => {
-    for (const name of ['text', 'muted']) {
+    // Text colours are named constants; each pair (night : day) is opaque.
+    const names = ['text', 'muted', 'accent', 'danger', 'warning']
+    for (const name of names) {
       const colours = java.match(new RegExp(`int ${name} = night \\? (0x[0-9A-Fa-f]+) : (0x[0-9A-Fa-f]+);`))?.slice(1)
       expect(colours, name).toHaveLength(2)
       for (const colour of colours) expect(colour, name).toMatch(/^0xFF[0-9A-F]{6}$/i)
     }
-    // Every text colour is one of those two, so none slips in unchecked.
-    const used = [...java.matchAll(/setTextColor\([^,]+,\s*([^)]+)\)/g)].map(m => m[1])
+    const used = [...java.matchAll(/setTextColor\([^,]+,\s*([^)]+)\)/g)].map(m => m[1].trim())
     expect(used.length).toBeGreaterThan(0)
-    expect(used.filter(c => c !== 'text' && c !== 'muted')).toEqual([])
+    expect(used.filter(c => !names.includes(c) && !/^(levelText|titleColor)$/.test(c))).toEqual([])
+  })
+
+  it('declares every view id the provider sets, in the layouts', () => {
+    const list = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_list.xml')
+    const compact = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_compact.xml')
+    const ids = new Set([...java.matchAll(/R\.id\.(widget_[a-z0-9_]+)/g)].map(m => m[1]))
+    for (let i = 0; i < 8; i++) for (const s of ['', '_div', '_check', '_t', '_dot', '_pill', '_m']) ids.add(`widget_row${i}${s}`)
+    for (const id of ids) expect(list.includes(`@+id/${id}"`) || compact.includes(`@+id/${id}"`), id).toBe(true)
+    expect(read('android', 'app', 'src', 'main', 'res', 'drawable', 'widget_bg.xml')).toMatch(/android:radius="22dp"/)
   })
 
   it('makes the background see-through with the image alpha, not with the colour filter', () => {

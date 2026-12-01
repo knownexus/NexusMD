@@ -1,0 +1,31 @@
+package com.knownexus.nexus;
+
+/** The widgets' layout arithmetic and labels, kept free of Android classes so it can be compiled and tested off the device. */
+final class WidgetLayoutMath {
+    private WidgetLayoutMath() { }
+
+    /** A row's height in dp for the row text size: 36 / 40 / 48 for 11 / 13 / 16 sp. */
+    static int rowDp(float sp) { return sp <= 11f ? 36 : sp >= 16f ? 48 : 40; }
+
+    /** How many rows show: what fits under the header and over the footer, capped by the setting (0 = as many) and the items. */
+    static int rowsThatFit(int h, boolean header, boolean large, float sp, int maxRows, int items) {
+        int fit = h <= 0 ? 5 : Math.max(1, (h - 24 - (header ? 40 : 0) - (large ? 28 : 0)) / rowDp(sp));
+        int cap = maxRows > 0 ? maxRows : 8;
+        return Math.max(0, Math.min(Math.min(fit, cap), Math.min(items, 8)));
+    }
+
+    /** 3 high (Critical, High), 2 medium, 1 low, 0 none, from the planner's "1 - Critical" … "4 - Low". */
+    static int priorityLevel(String p) {
+        if (p == null) return 0;
+        String s = p.toLowerCase();
+        if (s.contains("critical") || s.contains("high")) return 3;
+        if (s.contains("medium")) return 2;
+        if (s.contains("low")) return 1;
+        return 0;
+    }
+
+    static String priorityLabel(int level) { return level == 3 ? "High" : level == 2 ? "Medium" : level == 1 ? "Low" : ""; }
+
+    /** The large tier's footer link: how many are not shown, or a way to open the view. */
+    static String moreLabel(int total, int shown) { return total > shown ? "+" + (total - shown) + " more" : "Open ›"; }
+}

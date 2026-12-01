@@ -6,9 +6,12 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.View;
@@ -19,27 +22,45 @@ import org.json.JSONObject;
 
 import java.text.DateFormat;
 import java.util.Date;
+import java.util.List;
 
 /**
  * Base of the home-screen widgets. What one shows depends on its size (read from the launcher, redrawn when it is resized):
- *   compact (short or narrow): a big number and the title;
- *   list: title, count and as many rows as fit;
- *   large (tall and wide): the list plus a right-hand detail on each row and an "Updated" line.
+ *   compact (short or narrow): a big number, what it counts and, for Tasks and Notes, a + button;
+ *   list: a header (title, count, Git's failed builds, +) and as many divided rows as fit;
+ *   large (tall and wide): the list with each task's priority as a labelled pill, and a footer ("Updated", "+n more").
  * Look (theme, opacity, text size, rows, header) comes from the widget's WidgetConfig.
  * Data is the snapshot the page last pushed (HomeWidgetsPlugin). A tap opens nexusmd://widget/<kind>; a row of the Links
- * widget opens nexusmd://widget/link?id=<Home widget id>, which routeWidgetLink() turns back into navigation.
+ * widget opens nexusmd://widget/link?id=<Home widget id>, + opens nexusmd://widget/<kind>/new; routeWidgetLink() turns
+ * them back into navigation. On Android 12+ a Tasks row has a checkbox: ticking it records the task as done (DoneTasks)
+ * until the app takes it.
  */
 public abstract class NexusWidgetProvider extends AppWidgetProvider {
 
     static final String PREFS = "nexus_widgets";
     static final String KEY_SNAPSHOT = "snapshot";
+    /** Tasks ticked on a widget and not yet taken by the app (DoneTasks). */
+    static final String KEY_DONE = "doneTasks";
+    static final String ACTION_TASK_DONE = "com.knownexus.nexus.TASK_DONE";
     static final int ROWS = 8;
     private static final int[] ROW = {
         R.id.widget_row0, R.id.widget_row1, R.id.widget_row2, R.id.widget_row3,
         R.id.widget_row4, R.id.widget_row5, R.id.widget_row6, R.id.widget_row7 };
+    private static final int[] ROW_DIV = {
+        R.id.widget_row0_div, R.id.widget_row1_div, R.id.widget_row2_div, R.id.widget_row3_div,
+        R.id.widget_row4_div, R.id.widget_row5_div, R.id.widget_row6_div, R.id.widget_row7_div };
+    private static final int[] ROW_CHECK = {
+        R.id.widget_row0_check, R.id.widget_row1_check, R.id.widget_row2_check, R.id.widget_row3_check,
+        R.id.widget_row4_check, R.id.widget_row5_check, R.id.widget_row6_check, R.id.widget_row7_check };
     private static final int[] ROW_T = {
         R.id.widget_row0_t, R.id.widget_row1_t, R.id.widget_row2_t, R.id.widget_row3_t,
         R.id.widget_row4_t, R.id.widget_row5_t, R.id.widget_row6_t, R.id.widget_row7_t };
+    private static final int[] ROW_DOT = {
+        R.id.widget_row0_dot, R.id.widget_row1_dot, R.id.widget_row2_dot, R.id.widget_row3_dot,
+        R.id.widget_row4_dot, R.id.widget_row5_dot, R.id.widget_row6_dot, R.id.widget_row7_dot };
+    private static final int[] ROW_PILL = {
+        R.id.widget_row0_pill, R.id.widget_row1_pill, R.id.widget_row2_pill, R.id.widget_row3_pill,
+        R.id.widget_row4_pill, R.id.widget_row5_pill, R.id.widget_row6_pill, R.id.widget_row7_pill };
     private static final int[] ROW_M = {
         R.id.widget_row0_m, R.id.widget_row1_m, R.id.widget_row2_m, R.id.widget_row3_m,
         R.id.widget_row4_m, R.id.widget_row5_m, R.id.widget_row6_m, R.id.widget_row7_m };
@@ -52,18 +73,29 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
 
     static final class Content {
         String big = "";        // the compact tile's number
-        String count = "";      // the list header's right-hand text
+        String count = "";      // the header's count ("3 open")
         String empty = "";
+        String label = "", labelOne = ""; // the compact tile's label: "open tasks" / "open task"
+        int total = 0;          // everything there is (open tasks, open PRs, notes, links), for "+n more"
+        int failed = 0;         // Git: failed builds
+        boolean addButton = false; // Tasks, Notes: the + button
         final String[] rows = new String[ROWS];
-        final String[] meta = new String[ROWS];      // right-hand detail, shown when large
+        final String[] meta = new String[ROWS];      // right-hand text (Links: folder / file / document)
         final String[] rowLinks = new String[ROWS];  // per-row address, or null to use the widget's own
+        final String[] ids = new String[ROWS];       // Tasks: the task's id, for its checkbox
+        final int[] level = new int[ROWS];           // Tasks: priority level (WidgetLayoutMath.priorityLevel)
+        final boolean[] done = new boolean[ROWS];    // Tasks: ticked on the widget, not yet taken by the app
         int used = 0;
 
-        void add(String text, String meta, String link) {
+        void add(String text, String meta, String link) { add(text, meta, link, null, 0); }
+
+        void add(String text, String meta, String link, String id, int level) {
             if (used < ROWS && text != null && !text.isEmpty()) {
                 rows[used] = text;
                 this.meta[used] = meta == null ? "" : meta;
                 rowLinks[used] = link;
+                ids[used] = id == null || id.isEmpty() ? null : id;
+                this.level[used] = level;
                 used++;
             }
         }
@@ -91,7 +123,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         // The smaller of the two reported sizes is what is certainly available in either orientation.
         int w = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         int h = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
-        manager.updateAppWidget(id, build(context, WidgetConfig.load(context, id), w, h));
+        manager.updateAppWidget(id, buildViews(context, this, WidgetConfig.load(context, id), w, h));
     }
 
     private static Tier tierFor(int w, int h) {
@@ -106,84 +138,177 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         return (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
-    private RemoteViews build(Context context, WidgetConfig cfg, int w, int h) {
+    /** One widget drawn for `cfg` at w×h dp (the settings screen previews with it too). */
+    static RemoteViews buildViews(Context context, NexusWidgetProvider p, WidgetConfig cfg, int w, int h) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Content c = new Content();
         try {
-            String raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SNAPSHOT, null);
-            if (raw != null) c = content(new JSONObject(raw));
+            String raw = prefs.getString(KEY_SNAPSHOT, null);
+            if (raw != null) c = p.content(new JSONObject(raw));
         } catch (Exception e) {
             c = new Content(); // a snapshot that does not parse draws as empty rather than crashing the launcher
         }
+        boolean isTasks = "tasks".equals(p.kind());
+        if (isTasks) markDone(c, DoneTasks.ids(prefs.getString(KEY_DONE, null)));
+
         boolean night = dark(context, cfg);
         int bg = night ? 0x1E2228 : 0xFFFFFF;
         // Text colours carry their alpha byte: without FF Android draws them fully transparent.
         int text = night ? 0xFFE8ECF1 : 0xFF1B1F24;
         int muted = night ? 0xFF9AA5B4 : 0xFF5F6B7A;
+        int accent = night ? 0xFFD9B85A : 0xFF9A7E22;
+        int danger = night ? 0xFFF8A090 : 0xFFA02617;
+        int warning = night ? 0xFFEEB056 : 0xFFA85E10;
+        int divider = night ? 0x17E8ECF1 : 0x141B1F24;
         int alpha = Math.round(255 * cfg.opacity / 100f);
+        // Fixed-colour drawables: the widget's theme need not be the phone's, so values-night cannot choose them.
+        int addBg = night ? R.drawable.widget_add_dark : R.drawable.widget_add_light;
+        int highBg = night ? R.drawable.widget_pill_high_dark : R.drawable.widget_pill_high_light;
+        int mediumBg = night ? R.drawable.widget_pill_medium_dark : R.drawable.widget_pill_medium_light;
+        int lowBg = night ? R.drawable.widget_pill_low_dark : R.drawable.widget_pill_low_light;
 
         Tier tier = tierFor(w, h);
         RemoteViews v = new RemoteViews(context.getPackageName(), tier == Tier.COMPACT ? R.layout.widget_compact : R.layout.widget_list);
         v.setInt(R.id.widget_bg, "setColorFilter", Color.rgb(Color.red(bg), Color.green(bg), Color.blue(bg)));
         v.setInt(R.id.widget_bg, "setImageAlpha", alpha);
-        v.setTextViewText(R.id.widget_title, title(context));
+        v.setTextViewText(R.id.widget_title, p.title(context));
         v.setTextColor(R.id.widget_title, text);
         float sp = cfg.rowSp();
-        v.setOnClickPendingIntent(R.id.widget_root, tap(context, kind(), 0));
+        v.setOnClickPendingIntent(R.id.widget_root, p.tap(context, p.kind(), 0));
+
+        // The + button (Tasks, Notes), in the header or beside the compact tile's number.
+        v.setViewVisibility(R.id.widget_add, c.addButton ? View.VISIBLE : View.GONE);
+        if (c.addButton) {
+            v.setTextColor(R.id.widget_add, accent);
+            v.setInt(R.id.widget_add, "setBackgroundResource", addBg);
+            v.setContentDescription(R.id.widget_add, isTasks ? "Add task" : "New note");
+            v.setOnClickPendingIntent(R.id.widget_add, p.tap(context, p.kind() + "/new", 9));
+        }
 
         if (tier == Tier.COMPACT) {
             v.setTextViewText(R.id.widget_big, c.big.isEmpty() ? "–" : c.big);
             v.setTextColor(R.id.widget_big, text);
-            v.setTextViewTextSize(R.id.widget_big, TypedValue.COMPLEX_UNIT_SP, sp * 2.4f);
-            v.setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, sp);
-            v.setTextColor(R.id.widget_title, muted);
+            v.setTextViewTextSize(R.id.widget_big, TypedValue.COMPLEX_UNIT_SP, Math.round(sp * 2.3f));
+            v.setTextViewText(R.id.widget_label, "1".equals(c.big) ? c.labelOne : c.label);
+            v.setTextColor(R.id.widget_label, text);
+            v.setTextViewTextSize(R.id.widget_label, TypedValue.COMPLEX_UNIT_SP, sp - 1);
+            boolean failed = c.failed > 0;
+            v.setViewVisibility(R.id.widget_sub, failed ? View.VISIBLE : View.GONE);
+            if (failed) {
+                v.setTextViewText(R.id.widget_sub, c.failed + " build failed");
+                v.setTextColor(R.id.widget_sub, danger);
+                v.setTextViewTextSize(R.id.widget_sub, TypedValue.COMPLEX_UNIT_SP, sp - 2);
+            }
             return v;
         }
 
-        v.setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, sp + 2);
+        // Header: title, count, Git's failed builds, +.
+        v.setViewVisibility(R.id.widget_header, cfg.showHeader ? View.VISIBLE : View.GONE);
+        v.setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, sp + 3);
         v.setTextViewText(R.id.widget_count, c.count);
         v.setTextColor(R.id.widget_count, muted);
-        v.setTextViewTextSize(R.id.widget_count, TypedValue.COMPLEX_UNIT_SP, sp - 1);
-        v.setViewVisibility(R.id.widget_header, cfg.showHeader ? View.VISIBLE : View.GONE);
+        v.setTextViewTextSize(R.id.widget_count, TypedValue.COMPLEX_UNIT_SP, sp);
+        v.setViewVisibility(R.id.widget_failed, c.failed > 0 ? View.VISIBLE : View.GONE);
+        if (c.failed > 0) {
+            v.setTextViewText(R.id.widget_failed, c.failed + " failed");
+            v.setTextColor(R.id.widget_failed, danger);
+            v.setTextViewTextSize(R.id.widget_failed, TypedValue.COMPLEX_UNIT_SP, sp - 1);
+            v.setInt(R.id.widget_failed, "setBackgroundResource", highBg);
+        }
 
-        // How many rows fit: the height less the padding and header, over a row's height (its text plus its gap).
-        float rowDp = sp * 1.25f + 5;
-        float headerDp = cfg.showHeader ? sp + 2 + 6 : 0;
-        float footerDp = tier == Tier.LARGE ? sp + 8 : 0;
-        int fit = h <= 0 ? 5 : Math.max(1, (int) ((h - 24 - headerDp - footerDp) / rowDp));
-        int show = Math.min(Math.min(fit, ROWS), cfg.maxRows > 0 ? cfg.maxRows : ROWS);
-        show = Math.min(show, c.used);
+        boolean large = tier == Tier.LARGE;
+        int show = WidgetLayoutMath.rowsThatFit(h, cfg.showHeader, large, sp, cfg.maxRows, c.used);
 
         v.setTextViewText(R.id.widget_empty, c.empty.isEmpty() ? "Open NexusMD to load this." : c.empty);
         v.setTextColor(R.id.widget_empty, muted);
         v.setTextViewTextSize(R.id.widget_empty, TypedValue.COMPLEX_UNIT_SP, sp);
         v.setViewVisibility(R.id.widget_empty, c.used == 0 ? View.VISIBLE : View.GONE);
 
+        boolean checkable = isTasks && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+
         for (int i = 0; i < ROWS; i++) {
-            if (i < show) {
-                v.setTextViewText(ROW_T[i], c.rows[i]);
-                v.setTextColor(ROW_T[i], text);
-                v.setTextViewTextSize(ROW_T[i], TypedValue.COMPLEX_UNIT_SP, sp);
-                boolean detail = tier == Tier.LARGE && !c.meta[i].isEmpty();
+            if (i >= show) {
+                v.setViewVisibility(ROW[i], View.GONE);
+                v.setViewVisibility(ROW_DIV[i], View.GONE);
+                continue;
+            }
+            v.setViewVisibility(ROW[i], View.VISIBLE);
+            v.setViewVisibility(ROW_DIV[i], i > 0 ? View.VISIBLE : View.GONE);
+            v.setInt(ROW_DIV[i], "setBackgroundColor", divider);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                v.setViewLayoutHeight(ROW[i], WidgetLayoutMath.rowDp(sp), TypedValue.COMPLEX_UNIT_DIP);
+            }
+
+            boolean done = c.done[i];
+            int titleColor = done ? muted : text;
+            v.setTextViewText(ROW_T[i], c.rows[i]);
+            v.setTextColor(ROW_T[i], titleColor);
+            v.setTextViewTextSize(ROW_T[i], TypedValue.COMPLEX_UNIT_SP, sp + 1);
+            v.setInt(ROW_T[i], "setPaintFlags", done ? Paint.STRIKE_THRU_TEXT_FLAG | Paint.ANTI_ALIAS_FLAG : Paint.ANTI_ALIAS_FLAG);
+
+            if (checkable && c.ids[i] != null) {
+                v.setViewVisibility(ROW_CHECK[i], View.VISIBLE);
+                v.setCompoundButtonChecked(ROW_CHECK[i], done);
+                // These rows are not a collection, so each checkbox has its own broadcast with its task id. It is mutable
+                // because Android adds the new checked state (EXTRA_CHECKED) to it.
+                Intent tick = new Intent(context, TasksWidgetProvider.class).setAction(ACTION_TASK_DONE).putExtra("id", c.ids[i]);
+                PendingIntent onTick = PendingIntent.getBroadcast(context, 100 + i, tick, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                v.setOnCheckedChangeResponse(ROW_CHECK[i], RemoteViews.RemoteResponse.fromPendingIntent(onTick));
+            } else {
+                v.setViewVisibility(ROW_CHECK[i], View.GONE);
+            }
+
+            // Tasks: priority as a dot (list) or a labelled pill (large). Links: what the row opens. Others: nothing.
+            int level = isTasks ? c.level[i] : 0;
+            int levelText = level == 3 ? danger : level == 2 ? warning : muted;
+            boolean dot = level > 0 && !large;
+            boolean pill = level > 0 && large;
+            v.setViewVisibility(ROW_DOT[i], dot ? View.VISIBLE : View.GONE);
+            if (dot) v.setInt(ROW_DOT[i], "setColorFilter", levelText);
+            v.setViewVisibility(ROW_PILL[i], pill ? View.VISIBLE : View.GONE);
+            if (pill) {
+                v.setTextViewText(ROW_PILL[i], WidgetLayoutMath.priorityLabel(level));
+                v.setTextColor(ROW_PILL[i], levelText);
+                v.setTextViewTextSize(ROW_PILL[i], TypedValue.COMPLEX_UNIT_SP, sp - 1);
+                v.setInt(ROW_PILL[i], "setBackgroundResource", level == 3 ? highBg : level == 2 ? mediumBg : lowBg);
+            }
+            boolean meta = !isTasks && !c.meta[i].isEmpty() && "link".equals(p.kind());
+            v.setViewVisibility(ROW_M[i], meta ? View.VISIBLE : View.GONE);
+            if (meta) {
                 v.setTextViewText(ROW_M[i], c.meta[i]);
                 v.setTextColor(ROW_M[i], muted);
-                v.setTextViewTextSize(ROW_M[i], TypedValue.COMPLEX_UNIT_SP, sp - 2);
-                v.setViewVisibility(ROW_M[i], detail ? View.VISIBLE : View.GONE);
-                v.setViewVisibility(ROW[i], View.VISIBLE);
-                v.setOnClickPendingIntent(ROW[i], tap(context, c.rowLinks[i] != null ? c.rowLinks[i] : kind(), 10 + i));
-            } else {
-                v.setViewVisibility(ROW[i], View.GONE);
+                v.setTextViewTextSize(ROW_M[i], TypedValue.COMPLEX_UNIT_SP, sp - 1);
             }
+            v.setOnClickPendingIntent(ROW[i], p.tap(context, c.rowLinks[i] != null ? c.rowLinks[i] : p.kind(), 10 + i));
         }
 
-        boolean footer = tier == Tier.LARGE;
-        v.setViewVisibility(R.id.widget_footer, footer ? View.VISIBLE : View.GONE);
-        if (footer) {
+        // Footer (large): when the data was pushed, and how many rows are not shown or a way in.
+        v.setViewVisibility(R.id.widget_footer, large ? View.VISIBLE : View.GONE);
+        if (large) {
             long at = updatedAt(context);
-            v.setTextViewText(R.id.widget_footer, at > 0 ? "Updated " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(at)) : "");
-            v.setTextColor(R.id.widget_footer, muted);
-            v.setTextViewTextSize(R.id.widget_footer, TypedValue.COMPLEX_UNIT_SP, sp - 3);
+            v.setTextViewText(R.id.widget_updated, at > 0 ? "Updated " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(at)) : "");
+            v.setTextColor(R.id.widget_updated, muted);
+            v.setTextViewTextSize(R.id.widget_updated, TypedValue.COMPLEX_UNIT_SP, sp - 1);
+            v.setTextViewText(R.id.widget_more, WidgetLayoutMath.moreLabel(c.total, show));
+            v.setTextColor(R.id.widget_more, accent);
+            v.setTextViewTextSize(R.id.widget_more, TypedValue.COMPLEX_UNIT_SP, sp - 1);
+            v.setOnClickPendingIntent(R.id.widget_more, p.tap(context, p.kind(), 8));
         }
         return v;
+    }
+
+    /** Tasks ticked on a widget show as done at once, and leave the open count, until the app takes them. */
+    private static void markDone(Content c, List<String> pending) {
+        if (pending.isEmpty()) return;
+        int ticked = 0;
+        for (int i = 0; i < c.used; i++) {
+            if (c.ids[i] != null && pending.contains(c.ids[i])) { c.done[i] = true; ticked++; }
+        }
+        if (ticked == 0) return;
+        int open = Math.max(0, c.total - ticked);
+        c.total = open;
+        c.big = String.valueOf(open);
+        c.count = open + " open";
     }
 
     private static long updatedAt(Context context) {
@@ -195,7 +320,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private PendingIntent tap(Context context, String path, int slot) {
+    PendingIntent tap(Context context, String path, int slot) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("nexusmd://widget/" + path));
         intent.setClass(context, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);

@@ -605,7 +605,7 @@ In `native-contract.test.js` widget section add:
     const tasks = fs.readFileSync(path.join(javaDir, 'TasksWidgetProvider.java'), 'utf8')
     const plugin = fs.readFileSync(path.join(javaDir, 'HomeWidgetsPlugin.java'), 'utf8')
     expect(java).toMatch(/Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.S[\s\S]{0,400}setCompoundButtonChecked/)
-    expect(java).toMatch(/RemoteViews\.RemoteResponse\.fromFillInIntent/)
+    expect(java).toMatch(/RemoteViews\.RemoteResponse\.fromPendingIntent/)
     expect(tasks).toMatch(/TASK_DONE/)
     expect(plugin).toMatch(/@PluginMethod[\s\S]{0,80}public void takeDoneTasks/)
     expect(plugin).toMatch(/notifyListeners\("widgetTaskDone"/)
