@@ -1,14 +1,14 @@
 // github-files.jsx — a GitHub repository's files at a branch, in the same explorer as a local worktree's.
 import React from 'react'
 import { getGithubFile, rendererLog } from '@nexusmd/core'
-import { Segmented, MarkdownPreview, pinToHome } from '@nexusmd/ui'
+import { Segmented, pinToHome } from '@nexusmd/ui'
 import { FileExplorer } from '../file-explorer.jsx'
 import { PathBar } from '../path-bar.jsx'
 import { PopoverMenu } from '../popover-menu.jsx'
 import { useRail } from '../use-rail.js'
 import { GithubFileRail } from './github-file-rail.jsx'
 import { useFilePrs, useFileCommits } from './use-file-prs.js'
-import { TextPreview, PreviewTextSize } from '../file-preview.jsx'
+import { TextPreview, PreviewTextSize, isMarkdownPath, renderMarkdown } from '../file-preview.jsx'
 import { isImagePath } from '../image-types.js'
 import { githubBlobUrl } from './github-open.js'
 import { RepoSearchPanel } from '../repo-search-panel.jsx'
@@ -28,8 +28,6 @@ const REASONS = { binary: 'This is a binary file, so it isn’t shown here.', 't
  * The GitHub tab's Files: the tree at `branch` (its commit `sha`) and the picked file's text.
  * `fileActions(path)` gives the preview's buttons and the right-click menu (see github-open.js).
  */
-const isMarkdown = path => /\.(md|markdown)$/i.test(path)
-
 // The picked file's panel: its open pull request, its history on the branch and the ways to open or link it.
 function FilesRail({ repo, client, branch, sha, path, openPRs, refreshKey, actions, onViewPrs, fail }) {
   const { prs } = useFilePrs({ client, repo, openPRs, path, refreshKey })
@@ -85,7 +83,7 @@ export function GithubFiles({
     <TextPreview path={path} loadKey={key}
       line={jump?.path === path ? { line: jump.line } : null} findQuery={jump?.path === path ? jump.query : null} findToken={jump?.path === path ? jump.token : null}
       load={() => getGithubFile(client, repo, { path, ref: branch }).then(f => (f.text == null ? { text: null, note: REASONS[f.reason] ?? REASONS.binary } : { text: f.text }))}
-      renderText={isMarkdown(path) && mdView(path) === 'preview' ? text => <div className="nx-gw-fx-md"><MarkdownPreview markdown={text} strict ctrlWheel={false} /></div> : null}
+      renderText={isMarkdownPath(path) && mdView(path) === 'preview' ? renderMarkdown : null}
       extra={<a href={githubBlobUrl(repo, branch, path)} target="_blank" rel="noopener noreferrer">Open on GitHub</a>} />
   )
   // The branch picker comes first in the path bar, which shows even before a file is picked.
@@ -95,7 +93,7 @@ export function GithubFiles({
         <PopoverMenu label={`⑂ ${branch} ▾`} menuLabel="Branches" align="left" buttonClassName="btn sm" buttonProps={{ title: 'Branch' }}
           items={branches.map(b => ({ label: b.name, checked: b.name === branch, onSelect: () => onBranch(b.name) }))} />
       ) : null}>
-      {picked && isMarkdown(picked) && (
+      {picked && isMarkdownPath(picked) && (
         <Segmented size="sm" ariaLabel="Source or preview" value={mdView(picked)} onChange={view => setMd({ path: picked, view })}
           options={[{ id: 'source', label: 'Source' }, { id: 'preview', label: 'Preview' }]} />
       )}

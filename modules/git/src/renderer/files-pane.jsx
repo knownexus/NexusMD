@@ -16,7 +16,7 @@ import { useRecentFiles } from './use-recent-files.js'
 import { relativeTime } from './history-pane.jsx'
 import { Icon, Segmented, pinToHome } from '@nexusmd/ui'
 import { localPinTarget } from './shortcut-open.js'
-import { TextPreview, PreviewTextSize } from './file-preview.jsx'
+import { TextPreview, PreviewTextSize, isMarkdownPath, renderMarkdown } from './file-preview.jsx'
 import { RepoSearchPanel } from './repo-search-panel.jsx'
 import { ImageView } from './image-view.jsx'
 import { isImagePath } from './image-types.js'
@@ -118,10 +118,10 @@ function Legend({ marks }) {
   )
 }
 
-// File or Diff for each worktree's picked file, for the session.
+// The view (file, preview or diff) last picked in each worktree, for the session.
 const fileViews = new Map()
 
-/** Forgets every remembered Files tab (open folders, picked file, filter, scroll, File or Diff). */
+/** Forgets every remembered Files tab (open folders, picked file, filter, scroll, view). */
 export function forgetFilesView() { forgetExplorerViews(); fileViews.clear() }
 
 // The change a file's Diff shows: the unstaged one first, else the staged one (the same choice the editor makes).
@@ -155,25 +155,31 @@ function LocalRail({ path, change, d, worktreePath, version, onView, onWrite, on
   )
 }
 
-// The picked file: a path bar with File | Diff (Diff only for a changed file) and the file with its changed
-// lines tinted and a status footer, or the same diff as Changes.
+// The picked file: a path bar with its views (File, or Source and Preview for Markdown; Diff for a changed file)
+// and the file with its changed lines tinted and a status footer, the formatted Markdown, or the same diff as
+// Changes. `view` is the worktree's last pick; a file without that view shows its text.
 function LocalPreview({ path, change, d, worktreePath, version, repoName, view, onView, image, jump = null }) {
   const diff = useDiff({ adapter: d.adapter, repo: d.repo, worktreePath, registered: d.registered, change: image ? null : change, version })
   const marked = React.useMemo(() => addedLines(diff.files), [diff.files])
-  const showDiff = !!change && !image && view === 'diff'
+  const markdown = isMarkdownPath(path)
+  const hasDiff = !!change && !image
+  const shown = markdown && view === 'preview' ? 'preview' : hasDiff && view === 'diff' ? 'diff' : 'file'
+  const views = [
+    { id: 'file', label: markdown ? 'Source' : 'File' },
+    ...(markdown ? [{ id: 'preview', label: 'Preview' }] : []),
+    ...(hasDiff ? [{ id: 'diff', label: 'Diff' }] : []),
+  ]
   return (
     <>
       <PathBar segments={[repoName, ...path.split('/')]}>
-        {change && !image && (
-          <Segmented size="sm" ariaLabel="File or diff" value={view} onChange={onView} options={[{ id: 'file', label: 'File' }, { id: 'diff', label: 'Diff' }]} />
-        )}
-        {!image && !showDiff && <PreviewTextSize />}
+        {views.length > 1 && <Segmented size="sm" ariaLabel={markdown ? 'Source or preview' : 'File or diff'} value={shown} onChange={onView} options={views} />}
+        {!image && shown !== 'diff' && <PreviewTextSize />}
       </PathBar>
       {image
         ? <div className="nx-gw-fx-pad"><ImageView name={path} loadKey={`${path}\0${version}`} load={() => d.adapter.readImage(d.repo, worktreePath, d.registered, path, 'working')} emptyText="This file isn’t there any more." /></div>
-        : showDiff
+        : shown === 'diff'
           ? <div className="nx-gw-fx-diff"><DiffPane change={change} diff={diff} readOnly onHunk={() => {}} /></div>
-          : <TextPreview path={path} loadKey={version} markedLines={marked} showStatus line={jump?.line ?? null} findQuery={jump?.query ?? null} findToken={jump?.token ?? null} load={() => d.adapter.readFile(d.repo, worktreePath, d.registered, path)} />}
+          : <TextPreview path={path} loadKey={version} markedLines={marked} showStatus renderText={shown === 'preview' ? renderMarkdown : null} line={jump?.line ?? null} findQuery={jump?.query ?? null} findToken={jump?.token ?? null} load={() => d.adapter.readFile(d.repo, worktreePath, d.registered, path)} />}
     </>
   )
 }

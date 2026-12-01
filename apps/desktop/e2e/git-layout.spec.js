@@ -122,3 +122,16 @@ test('the Files tab marks added and modified files, and folders holding them', a
     } finally { await close() }
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('a local Markdown file can be read formatted', async () => {
+  const dir = makeRepo()
+  try {
+    const { win, close } = await launchApp({ seed: seed(dir, 'files') })
+    try {
+      await openGit(win)
+      await win.getByRole('treeitem').filter({ hasText: 'README.md' }).click({ timeout: 30_000 })
+      await win.getByRole('tab', { name: 'Preview' }).click()
+      await expect(win.locator('.nx-gw-fx-md h1')).toHaveText('Hello again')
+    } finally { await close() }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

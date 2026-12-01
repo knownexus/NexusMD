@@ -214,3 +214,19 @@ describe('followPreviewLink', () => {
     expect(open).toHaveBeenCalledWith('https://evil.example/outer')
   })
 })
+
+describe('task lists', () => {
+  const MD = '- [x] done\n- [ ] todo\n'
+  const el = strict => render(<MarkdownPreview markdown={MD} strict={strict} />).container.querySelector('.md-content')
+
+  it('shows which items are ticked under strict rendering, with no inputs', () => {
+    const box = el(true)
+    expect(box.querySelector('input')).toBeNull()
+    expect([...box.querySelectorAll('li')].map(li => li.textContent.trim())).toEqual(['☑ done', '☐ todo'])
+    expect([...box.querySelectorAll('[role="img"]')].map(m => m.getAttribute('aria-label'))).toEqual(['Checked', 'Not checked'])
+  })
+
+  it('keeps real checkboxes otherwise', () => {
+    expect(el(false).querySelectorAll('input[type="checkbox"]')).toHaveLength(2)
+  })
+})
