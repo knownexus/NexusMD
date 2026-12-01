@@ -374,6 +374,13 @@ describe('Home-screen widgets can be read', () => {
     expect(providers.Notes).toMatch(/WidgetLayoutMath\.ageLabel\(/)
   })
 
+  it('hands the launch link over once: cleared once taken, and never for a relaunch from Recents', () => {
+    const plugin = fs.readFileSync(path.join(javaDir, 'HomeWidgetsPlugin.java'), 'utf8')
+    expect(plugin).toMatch(/@PluginMethod\s+public void takeLaunchLink/)
+    expect(plugin).toMatch(/FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY/)
+    expect(plugin).toMatch(/setIntent\(new Intent\(intent\)\.setData\(null\)\)/)
+  })
+
   it('shows each widget in the widget picker as it looks (a sample layout on Android 12+, a picture before)', () => {
     const ALWAYS = ['FrameLayout', 'LinearLayout', 'TextView', 'ImageView']
     const tags = (xml) => [...xml.matchAll(/<([A-Za-z][A-Za-z.]*)[\s>/]/g)].map(m => m[1]).filter(t => t !== 'xml')

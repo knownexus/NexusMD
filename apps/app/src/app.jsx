@@ -1187,6 +1187,8 @@ function AppShell() {
       const weekLabel = `W${getYearWeekForOffset(0).week}`;
       if (saveDoneNotes(ids, { load: loadGlobalNotes, save: saveGlobalNotes, weekLabel })) {
         window.dispatchEvent(new CustomEvent(NOTES_CHANGED_EVENT));
+        // The Planner keeps its own copy of the notes, read again on a notes sync; without this its next save undoes the tick.
+        document.dispatchEvent(new CustomEvent('nexusmd:sync-applied', { detail: { collId: 'notes' } }));
         pushWidgetsRef.current();
       }
     };

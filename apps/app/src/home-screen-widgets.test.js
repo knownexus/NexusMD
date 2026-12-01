@@ -151,12 +151,15 @@ describe('the snapshot for all four widgets', () => {
   })
 
   it('gives each open PR its review state for me: needs me, changes asked, approved, or none', () => {
+    // As the app holds them (ADO and GitHub mappers): ids in `reviewers`, votes in `reviewerDetails`.
+    const pr = (id, title, votes) => ({ id, title, status: 'active', reviewers: votes.map((_, i) => `r${i}`),
+      reviewerDetails: votes.map((vote, i) => ({ id: `r${i}`, name: `R ${i}`, vote })) })
     const prs = [
-      { id: 1, title: 'Mine to review', status: 'active', reviewers: [{ vote: 0 }] },
-      { id: 2, title: 'Changes asked', status: 'active', reviewers: [{ vote: -10 }, { vote: 10 }] },
-      { id: 3, title: 'Waiting for author', status: 'active', reviewers: [{ vote: -5 }] },
-      { id: 4, title: 'Approved', status: 'active', reviewers: [{ vote: 10 }, { vote: 5 }] },
-      { id: 5, title: 'Nothing yet', status: 'active', reviewers: [] },
+      pr(1, 'Mine to review', [0]),
+      pr(2, 'Changes asked', [-10, 10]),
+      pr(3, 'Waiting for author', [-5]),
+      pr(4, 'Approved', [10, 5]),
+      pr(5, 'Nothing yet', []),
     ]
     const s = buildWidgetSnapshot({ prs, needsMe: p => p.id === 1 })
     expect(s.git.items.map(i => i.state)).toEqual(['needs', 'changes', 'changes', 'approved', ''])
@@ -192,6 +195,8 @@ describe('notes ticked on the widget', () => {
     expect(app).toMatch(/takeDoneNotes\(\)/)
     expect(app).toMatch(/saveDoneNotes\(/)
     expect(app).toMatch(/dispatchEvent\(new CustomEvent\(NOTES_CHANGED_EVENT/)
+    // the Planner keeps its own copy of the notes and reloads it on a notes sync: tell it too, or its next save undoes the tick
+    expect(app).toMatch(/document\.dispatchEvent\(new CustomEvent\('nexusmd:sync-applied', \{ detail: \{ collId: 'notes' \} \}\)\)/)
     expect(notesView).toMatch(/addEventListener\(NOTES_CHANGED_EVENT/)
     expect(notesView).toMatch(/setNotesRaw\(loadGlobalNotes\(\)\)/)
   })

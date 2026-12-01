@@ -56,7 +56,8 @@ function prState(pr, needsMe) {
   let mine = false
   try { mine = !!needsMe(pr) } catch (err) { ignore(log, 'whether a PR needs me could not be worked out for the widget', err, 'debug') }
   if (mine) return 'needs'
-  const votes = (Array.isArray(pr.reviewers) ? pr.reviewers : []).map(r => Number(r?.vote) || 0)
+  // The app's PRs (ADO and GitHub mappers) keep ids in `reviewers` and the votes in `reviewerDetails`.
+  const votes = (Array.isArray(pr.reviewerDetails) ? pr.reviewerDetails : []).map(r => Number(r?.vote) || 0)
   if (votes.some(v => v < 0)) return 'changes'
   if (votes.some(v => v > 0)) return 'approved'
   return ''
