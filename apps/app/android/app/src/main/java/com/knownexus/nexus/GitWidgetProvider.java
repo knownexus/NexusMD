@@ -13,6 +13,7 @@ public class GitWidgetProvider extends NexusWidgetProvider {
     @Override
     Content content(JSONObject snapshot) throws Exception {
         Content c = new Content();
+        c.addButton = true; // + opens the pull requests (a PR is not made on the phone)
         c.label = "open PRs";
         c.labelOne = "open PR";
         JSONObject git = snapshot.optJSONObject("git");
@@ -24,7 +25,11 @@ public class GitWidgetProvider extends NexusWidgetProvider {
         c.total = prs;
         c.empty = "No open pull requests.";
         JSONArray items = array(git, "items");
-        for (int i = 0; i < items.length(); i++) c.add(items.getJSONObject(i).optString("title"), "", null);
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject pr = items.getJSONObject(i);
+            String state = pr.optString("state");
+            c.add(pr.optString("title"), "", null, pr.optString("id"), WidgetLayoutMath.prLevel(state), WidgetLayoutMath.prLabel(state));
+        }
         return c;
     }
 }

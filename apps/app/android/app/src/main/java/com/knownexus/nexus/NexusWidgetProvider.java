@@ -41,6 +41,8 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
     static final String KEY_SNAPSHOT = "snapshot";
     /** Tasks ticked on a widget and not yet taken by the app (DoneTasks). */
     static final String KEY_DONE = "doneTasks";
+    /** Notes ticked on a widget and not yet taken by the app (DoneTasks, same form). */
+    static final String KEY_DONE_NOTES = "doneNotes";
     static final String ACTION_TASK_DONE = "com.knownexus.nexus.TASK_DONE";
     static final int ROWS = 8;
     private static final int[] ROW = {
@@ -83,19 +85,21 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         final String[] meta = new String[ROWS];      // right-hand text (Links: folder / file / document)
         final String[] rowLinks = new String[ROWS];  // per-row address, or null to use the widget's own
         final String[] ids = new String[ROWS];       // Tasks: the task's id, for its checkbox
-        final int[] level = new int[ROWS];           // Tasks: priority level (WidgetLayoutMath.priorityLevel)
-        final boolean[] done = new boolean[ROWS];    // Tasks: ticked on the widget, not yet taken by the app
+        final int[] level = new int[ROWS];           // status level: Tasks priority, Git review state (WidgetLayoutMath)
+        final String[] pill = new String[ROWS];      // the status pill's text ("High", "Needs you")
+        final boolean[] done = new boolean[ROWS];    // Tasks, Notes: ticked on the widget, not yet taken by the app
         int used = 0;
 
-        void add(String text, String meta, String link) { add(text, meta, link, null, 0); }
+        void add(String text, String meta, String link) { add(text, meta, link, null, 0, ""); }
 
-        void add(String text, String meta, String link, String id, int level) {
+        void add(String text, String meta, String link, String id, int level, String pill) {
             if (used < ROWS && text != null && !text.isEmpty()) {
                 rows[used] = text;
                 this.meta[used] = meta == null ? "" : meta;
                 rowLinks[used] = link;
                 ids[used] = id == null || id.isEmpty() ? null : id;
                 this.level[used] = level;
+                this.pill[used] = pill == null ? "" : pill;
                 used++;
             }
         }
@@ -149,7 +153,9 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
             c = new Content(); // a snapshot that does not parse draws as empty rather than crashing the launcher
         }
         boolean isTasks = "tasks".equals(p.kind());
-        if (isTasks) markDone(c, DoneTasks.ids(prefs.getString(KEY_DONE, null)));
+        boolean isNotes = "notes".equals(p.kind());
+        if (isTasks) markDone(c, DoneTasks.ids(prefs.getString(KEY_DONE, null)), " open");
+        if (isNotes) markDone(c, DoneTasks.ids(prefs.getString(KEY_DONE_NOTES, null)), " recent");
 
         boolean night = dark(context, cfg);
         int bg = night ? 0x1E2228 : 0xFFFFFF;
@@ -181,7 +187,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         if (c.addButton) {
             v.setTextColor(R.id.widget_add, accent);
             v.setInt(R.id.widget_add, "setBackgroundResource", addBg);
-            v.setContentDescription(R.id.widget_add, isTasks ? "Add task" : "New note");
+            v.setContentDescription(R.id.widget_add, isTasks ? "Add task" : isNotes ? "New note" : "git".equals(p.kind()) ? "Open pull requests" : "Pin a link");
             v.setOnClickPendingIntent(R.id.widget_add, p.tap(context, p.kind() + "/new", 9));
         }
 
@@ -228,7 +234,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         v.setTextViewTextSize(R.id.widget_empty, TypedValue.COMPLEX_UNIT_SP, sp);
         v.setViewVisibility(R.id.widget_empty, c.used == 0 ? View.VISIBLE : View.GONE);
 
-        boolean checkable = isTasks && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+        boolean checkable = (isTasks || isNotes) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
 
         for (int i = 0; i < ROWS; i++) {
             if (i >= show) {
@@ -256,28 +262,30 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
                 v.setCompoundButtonChecked(ROW_CHECK[i], done);
                 // These rows are not a collection, so each checkbox has its own broadcast with its task id. It is mutable
                 // because Android adds the new checked state (EXTRA_CHECKED) to it.
-                Intent tick = new Intent(context, TaskTickReceiver.class).setAction(ACTION_TASK_DONE).putExtra("id", c.ids[i]);
-                PendingIntent onTick = PendingIntent.getBroadcast(context, 100 + i, tick, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                Intent tick = new Intent(context, TaskTickReceiver.class).setAction(ACTION_TASK_DONE)
+                    .putExtra("id", c.ids[i]).putExtra("kind", p.kind());
+                PendingIntent onTick = PendingIntent.getBroadcast(context, (isTasks ? 100 : 120) + i, tick, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
                 v.setOnCheckedChangeResponse(ROW_CHECK[i], RemoteViews.RemoteResponse.fromPendingIntent(onTick));
             } else {
                 v.setViewVisibility(ROW_CHECK[i], View.GONE);
             }
 
-            // Tasks: priority as a dot (list) or a labelled pill (large). Links: what the row opens. Others: nothing.
-            int level = isTasks ? c.level[i] : 0;
+            // Status: Tasks' priority as a dot (list) or a labelled pill (large); Git's review state as a pill at both sizes.
+            // Trailing text: Links' kind (folder / file / document), Notes' age.
+            int level = c.level[i];
             int levelText = level == 3 ? danger : level == 2 ? warning : muted;
-            boolean dot = level > 0 && !large;
-            boolean pill = level > 0 && large;
+            boolean dot = level > 0 && isTasks && !large;
+            boolean pill = level > 0 && !c.pill[i].isEmpty() && (large || !isTasks);
             v.setViewVisibility(ROW_DOT[i], dot ? View.VISIBLE : View.GONE);
             if (dot) v.setInt(ROW_DOT[i], "setColorFilter", levelText);
             v.setViewVisibility(ROW_PILL[i], pill ? View.VISIBLE : View.GONE);
             if (pill) {
-                v.setTextViewText(ROW_PILL[i], WidgetLayoutMath.priorityLabel(level));
+                v.setTextViewText(ROW_PILL[i], c.pill[i]);
                 v.setTextColor(ROW_PILL[i], levelText);
                 v.setTextViewTextSize(ROW_PILL[i], TypedValue.COMPLEX_UNIT_SP, sp - 1);
                 v.setInt(ROW_PILL[i], "setBackgroundResource", level == 3 ? highBg : level == 2 ? mediumBg : lowBg);
             }
-            boolean meta = !isTasks && !c.meta[i].isEmpty() && "link".equals(p.kind());
+            boolean meta = !isTasks && !c.meta[i].isEmpty();
             v.setViewVisibility(ROW_M[i], meta ? View.VISIBLE : View.GONE);
             if (meta) {
                 v.setTextViewText(ROW_M[i], c.meta[i]);
@@ -302,8 +310,8 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         return v;
     }
 
-    /** Tasks ticked on a widget show as done at once, and leave the open count, until the app takes them. */
-    private static void markDone(Content c, List<String> pending) {
+    /** Tasks and notes ticked on a widget show as done at once, and leave the count, until the app takes them. */
+    private static void markDone(Content c, List<String> pending, String countSuffix) {
         if (pending.isEmpty()) return;
         int ticked = 0;
         for (int i = 0; i < c.used; i++) {
@@ -313,7 +321,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         int open = Math.max(0, c.total - ticked);
         c.total = open;
         c.big = String.valueOf(open);
-        c.count = open + " open";
+        c.count = open + countSuffix;
     }
 
     private static long updatedAt(Context context) {

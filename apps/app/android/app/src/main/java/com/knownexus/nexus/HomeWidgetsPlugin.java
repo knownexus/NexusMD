@@ -40,6 +40,17 @@ public class HomeWidgetsPlugin extends Plugin {
         p.notifyListeners("widgetTaskDone", e);
     }
 
+    /** The note ids ticked on the Notes widget since the last call; they are forgotten once given. */
+    @PluginMethod
+    public void takeDoneNotes(PluginCall call) {
+        SharedPreferences prefs = getContext().getSharedPreferences(NexusWidgetProvider.PREFS, Context.MODE_PRIVATE);
+        List<String> ids = DoneTasks.ids(prefs.getString(NexusWidgetProvider.KEY_DONE_NOTES, null));
+        prefs.edit().remove(NexusWidgetProvider.KEY_DONE_NOTES).apply();
+        JSObject r = new JSObject();
+        r.put("ids", new JSArray(ids));
+        call.resolve(r);
+    }
+
     /** The task ids ticked on the widget since the last call; they are forgotten once given. */
     @PluginMethod
     public void takeDoneTasks(PluginCall call) {

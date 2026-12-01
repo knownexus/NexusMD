@@ -31,6 +31,32 @@ final class WidgetLayoutMath {
 
     static String priorityLabel(int level) { return level == 3 ? "High" : level == 2 ? "Medium" : level == 1 ? "Low" : ""; }
 
+    /** How long ago a note changed: "now", "5m", "3h", "2d", "3w"; "" without a date. A future date reads as "now". */
+    static String ageLabel(long nowMs, long thenMs) {
+        if (thenMs <= 0) return "";
+        long s = Math.max(0, (nowMs - thenMs) / 1000);
+        if (s < 60) return "now";
+        if (s < 3600) return (s / 60) + "m";
+        if (s < 86400) return (s / 3600) + "h";
+        if (s < 7 * 86400) return (s / 86400) + "d";
+        return (s / (7 * 86400)) + "w";
+    }
+
+    /** A PR's review state as a pill level (as priorityLevel): 2 needs you (warning), 3 changes (danger), 1 approved (muted). */
+    static int prLevel(String state) {
+        if ("needs".equals(state)) return 2;
+        if ("changes".equals(state)) return 3;
+        if ("approved".equals(state)) return 1;
+        return 0;
+    }
+
+    static String prLabel(String state) {
+        if ("needs".equals(state)) return "Needs you";
+        if ("changes".equals(state)) return "Changes";
+        if ("approved".equals(state)) return "Approved";
+        return "";
+    }
+
     /** The large tier's footer link: how many are not shown, or a way to open the view. */
     static String moreLabel(int total, int shown) { return total > shown ? "+" + (total - shown) + " more" : "Open ›"; }
 }

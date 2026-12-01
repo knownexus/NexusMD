@@ -359,6 +359,21 @@ describe('Home-screen widgets can be read', () => {
     expect(compact).toMatch(/android:id="@\+id\/widget_tile"[^>]*android:background="@drawable\/widget_ripple"/)
   })
 
+  it('gives all four widgets their features: + everywhere, ticks on Tasks and Notes, status on Git, age on Notes', () => {
+    const tick = fs.readFileSync(path.join(javaDir, 'TaskTickReceiver.java'), 'utf8')
+    const plugin = fs.readFileSync(path.join(javaDir, 'HomeWidgetsPlugin.java'), 'utf8')
+    const providers = Object.fromEntries(['Tasks', 'Notes', 'Git', 'Links'].map(k => [k, fs.readFileSync(path.join(javaDir, `${k}WidgetProvider.java`), 'utf8')]))
+    for (const [k, src] of Object.entries(providers)) expect(src, k).toMatch(/c\.addButton = true;/)
+    // Notes rows tick done as Tasks rows do, with their own pending list; the tick says which kind it is.
+    expect(java).toMatch(/boolean checkable = \(isTasks \|\| isNotes\) && Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.S;/)
+    expect(java).toMatch(/putExtra\("kind", p\.kind\(\)\)/)
+    expect(tick).toMatch(/"notes"\.equals\(kind\) \? NexusWidgetProvider\.KEY_DONE_NOTES : NexusWidgetProvider\.KEY_DONE/)
+    expect(plugin).toMatch(/@PluginMethod\s+public void takeDoneNotes/)
+    // Git rows carry their review state as a pill; Notes rows their age.
+    expect(providers.Git).toMatch(/WidgetLayoutMath\.prLevel\(state\)/)
+    expect(providers.Notes).toMatch(/WidgetLayoutMath\.ageLabel\(/)
+  })
+
   it('makes the background see-through with the image alpha, not with the colour filter', () => {
     // The filter is blended over the opaque shape: an alpha there mixes the two colours and leaves the widget solid.
     expect(java).toMatch(/setInt\(R\.id\.widget_bg, "setColorFilter", Color\.rgb\(/)
