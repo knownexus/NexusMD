@@ -1189,14 +1189,20 @@ function AppShell() {
     const sub = homeWidgetsPlugin.addListener?.('widgetTaskDone', () => take());
     return () => { document.removeEventListener('visibilitychange', onShow); Promise.resolve(sub).then(s => s?.remove?.()); };
   }, []);
-  useEffect(() => deepLinkAdapter.onLink((url) => {
+  const openWidgetLink = useRef(null);
+  useEffect(() => {
+    // Opened by a widget tap while the app was closed: route that link as if it had arrived while open.
+    deepLinkAdapter.takeLaunchUrl?.().then(url => { if (url) openWidgetLink.current?.(url); });
+  }, []);
+  useEffect(() => deepLinkAdapter.onLink((url) => openWidgetLink.current?.(url)), []);
+  openWidgetLink.current = (url) => {
     const r = routeWidgetLink(url, widgetsRef.current);
     if (!r) return;
     if (r.target) openTarget(r.target);
     else window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: r.view, ...(r.action ? { action: r.action } : {}), ...(r.filter ? { filter: r.filter } : {}) } }));
     if (r.action) window.dispatchEvent(new CustomEvent(WIDGET_ACTION_EVENT, { detail: { action: r.action } }));
     if (r.action === 'new-task') focusQuickAdd();
-  }), []);
+  };
 
   useEffect(() => {
     const h = (e) => {

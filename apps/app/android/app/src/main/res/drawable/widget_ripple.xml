@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The press on a widget row, tile or link: a neutral grey that reads on both light and dark widgets. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33808080">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+            <corners android:radius="8dp" />
+        </shape>
+    </item>
+</ripple>

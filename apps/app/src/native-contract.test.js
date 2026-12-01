@@ -347,6 +347,18 @@ describe('Home-screen widgets can be read', () => {
     expect(layout).toMatch(/<com\.knownexus\.nexus\.PreviewFrame android:id="@\+id\/config_preview_host"/)
   })
 
+  it('shows a press on every row, the compact tile and the footer link (a ripple), so a tap visibly lands', () => {
+    const ripple = read('android', 'app', 'src', 'main', 'res', 'drawable', 'widget_ripple.xml')
+    expect(ripple).toMatch(/<ripple/)
+    for (const dir of ['layout', 'layout-v31']) {
+      const list = read('android', 'app', 'src', 'main', 'res', dir, 'widget_list.xml')
+      for (let i = 0; i < 8; i++) expect(list, `${dir} row ${i}`).toMatch(new RegExp(`android:id="@\\+id/widget_row${i}"[^>]*android:background="@drawable/widget_ripple"`))
+      expect(list).toMatch(/android:id="@\+id\/widget_more"[^>]*android:background="@drawable\/widget_ripple"/)
+    }
+    const compact = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_compact.xml')
+    expect(compact).toMatch(/android:id="@\+id\/widget_tile"[^>]*android:background="@drawable\/widget_ripple"/)
+  })
+
   it('makes the background see-through with the image alpha, not with the colour filter', () => {
     // The filter is blended over the opaque shape: an alpha there mixes the two colours and leaves the widget solid.
     expect(java).toMatch(/setInt\(R\.id\.widget_bg, "setColorFilter", Color\.rgb\(/)

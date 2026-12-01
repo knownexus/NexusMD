@@ -12,8 +12,10 @@
         android:src="@drawable/widget_bg" />
 
     <LinearLayout
+        android:id="@+id/widget_tile"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="@drawable/widget_ripple"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingStart="16dp"

@@ -186,6 +186,8 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         }
 
         if (tier == Tier.COMPACT) {
+            // The tile carries the tap, so its press shows (the ripple is its background).
+            v.setOnClickPendingIntent(R.id.widget_tile, p.tap(context, p.kind(), 0));
             v.setTextViewText(R.id.widget_big, c.big.isEmpty() ? "–" : c.big);
             v.setTextColor(R.id.widget_big, text);
             v.setTextViewTextSize(R.id.widget_big, TypedValue.COMPLEX_UNIT_SP, Math.round(sp * 2.3f));
