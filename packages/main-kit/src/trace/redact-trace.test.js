@@ -286,3 +286,18 @@ describe('review note: the other code that makes keys from passwords', () => {
     expect(r.redact(enter('apps/desktop/src/settings-file.js:60:2:exportSettings', ['pw-for-the-file'], 'r1-3')).a).toEqual({ $redacted: 'function' })
   })
 })
+
+describe('GitHub tokens in recordings', () => {
+  const PAT = 'github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ0123456789abcdefghi'
+  it('a fine-grained PAT (github_pat_...) passed as a plain argument is hidden, like a ghp_ token', () => {
+    const out = once(enter('someCall', ['o/r', PAT]))
+    expect(out.a[0]).toBe('o/r')
+    expect(JSON.stringify(out)).not.toContain(PAT)
+  })
+  it('the GitHub search IPC call carries the token, so its arguments are never recorded', () => {
+    const out = createRedactor().redact(enter('ipc:git:githubGrep', ['o/r', 'abc1234', 'a-token-of-any-shape', 'foo', {}], 'm1-1'))
+    expect(out.a).toEqual({ $redacted: 'function' })
+    // the local search's channel is still recorded as it was
+    expect(createRedactor().redact(enter('ipc:git:grep', ['C:/repo'], 'm1-1')).a).toEqual(['C:/repo'])
+  })
+})
