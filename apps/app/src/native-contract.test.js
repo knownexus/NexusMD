@@ -291,6 +291,22 @@ describe('Home-screen widgets can be read', () => {
     expect(manifest).not.toMatch(/com\.knownexus\.nexus\.TASK_DONE/)
   })
 
+  it('settings are a full-screen screen with a live preview built by the widget code', () => {
+    const activity = fs.readFileSync(path.join(javaDir, 'WidgetConfigActivity.java'), 'utf8')
+    const layout = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_config.xml')
+    expect(manifest).not.toMatch(/WidgetConfigActivity"[^>]*Theme\.Material\.Light\.Dialog/)
+    expect(manifest).toMatch(/WidgetConfigActivity"[^>]*@style\/WidgetConfigTheme/)
+    expect(activity).toMatch(/setContentView\(R\.layout\.widget_config\)/)
+    expect(activity).toMatch(/NexusWidgetProvider\.buildViews\(/)
+    expect(activity).toMatch(/\.apply\(this, preview\)/)
+    for (const id of ['config_cancel', 'config_title', 'config_preview', 'config_preview_host', 'config_theme', 'config_opacity', 'config_opacity_value', 'config_text', 'config_rows', 'config_header', 'config_save']) {
+      expect(layout, id).toContain(`@+id/${id}"`)
+    }
+    for (const copy of ['Cancel', 'APPEARANCE', 'CONTENT', 'Title and count', 'Hide to fit one more row', 'PREVIEW · RESIZE ON HOME SCREEN FOR MORE ROWS', 'Add widget']) {
+      expect(layout + activity, copy).toContain(copy)
+    }
+  })
+
   it('makes the background see-through with the image alpha, not with the colour filter', () => {
     // The filter is blended over the opaque shape: an alpha there mixes the two colours and leaves the widget solid.
     expect(java).toMatch(/setInt\(R\.id\.widget_bg, "setColorFilter", Color\.rgb\(/)

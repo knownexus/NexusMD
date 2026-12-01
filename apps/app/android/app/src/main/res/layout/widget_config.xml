@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/config_bg"
+    android:fitsSystemWindows="true">
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="56dp" android:paddingStart="4dp" android:paddingEnd="4dp">
+        <Button android:id="@+id/config_cancel" style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="40dp"
+            android:layout_gravity="start|center_vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:minWidth="0dp"
+            android:text="Cancel" android:textAllCaps="false" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:textColor="@color/config_muted" />
+        <TextView android:id="@+id/config_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
+            android:textSize="15sp" android:textStyle="bold" android:letterSpacing="-0.01" android:textColor="@color/config_text" />
+    </FrameLayout>
+
+    <FrameLayout android:id="@+id/config_preview" android:layout_width="match_parent" android:layout_height="248dp"
+        android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:background="@drawable/config_preview">
+        <FrameLayout android:id="@+id/config_preview_host" android:layout_width="250dp" android:layout_height="200dp" android:layout_gravity="center" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="8dp" android:text="PREVIEW · RESIZE ON HOME SCREEN FOR MORE ROWS" android:textSize="10sp"
+            android:fontFamily="monospace" android:textColor="@color/config_muted" />
+    </FrameLayout>
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:paddingTop="20dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="16dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="APPEARANCE" android:textSize="10.5sp"
+            android:textStyle="bold" android:letterSpacing="0.06" android:textColor="@color/config_muted"
+            android:layout_marginStart="4dp" android:layout_marginBottom="8dp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:padding="14dp" android:background="@drawable/config_card">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:layout_width="84dp" android:layout_height="wrap_content" android:text="Theme" android:textSize="13.5sp"
+                    android:fontFamily="sans-serif-medium" android:textColor="@color/config_text" />
+                <LinearLayout android:id="@+id/config_theme" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:orientation="horizontal" android:padding="3dp" android:background="@drawable/config_segment_track">
+                    <TextView android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center"
+                        android:text="System" android:textSize="13sp" android:textColor="@color/config_muted" />
+                    <TextView android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center"
+                        android:text="Light" android:textSize="13sp" android:textColor="@color/config_muted" />
+                    <TextView android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center"
+                        android:text="Dark" android:textSize="13sp" android:textColor="@color/config_muted" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="14dp">
+                <TextView android:layout_width="84dp" android:layout_height="wrap_content" android:text="Background" android:textSize="13.5sp"
+                    android:fontFamily="sans-serif-medium" android:textColor="@color/config_text" />
+                <SeekBar android:id="@+id/config_opacity" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+                <TextView android:id="@+id/config_opacity_value" android:layout_width="40dp" android:layout_height="wrap_content" android:gravity="end"
+                    android:textSize="12sp" android:fontFamily="monospace" android:textColor="@color/config_muted" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="14dp">
+                <TextView android:layout_width="84dp" android:layout_height="wrap_content" android:text="Text size" android:textSize="13.5sp"
+                    android:fontFamily="sans-serif-medium" android:textColor="@color/config_text" />
+                <LinearLayout android:id="@+id/config_text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:orientation="horizontal" android:padding="3dp" android:background="@drawable/config_segment_track">
+                    <TextView android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center"
+                        android:text="Aa" android:textSize="12sp" android:textColor="@color/config_muted" android:contentDescription="Small" />
+                    <TextView android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center"
+                        android:text="Aa" android:textSize="14sp" android:textColor="@color/config_muted" android:contentDescription="Medium" />
+                    <TextView android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center"
+                        android:text="Aa" android:textSize="17sp" android:textColor="@color/config_muted" android:contentDescription="Large" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CONTENT" android:textSize="10.5sp"
+            android:textStyle="bold" android:letterSpacing="0.06" android:textColor="@color/config_muted"
+            android:layout_marginStart="4dp" android:layout_marginBottom="8dp" android:layout_marginTop="20dp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:padding="14dp" android:background="@drawable/config_card">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:layout_width="84dp" android:layout_height="wrap_content" android:text="Rows" android:textSize="13.5sp"
+                    android:fontFamily="sans-serif-medium" android:textColor="@color/config_text" />
+                <LinearLayout android:id="@+id/config_rows" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                    android:orientation="horizontal" android:padding="3dp" android:background="@drawable/config_segment_track">
+                    <TextView android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center"
+                        android:text="Fit" android:textSize="13sp" android:textColor="@color/config_muted" />
+                    <TextView android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center"
+                        android:text="3" android:textSize="13sp" android:textColor="@color/config_muted" />
+                    <TextView android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center"
+                        android:text="5" android:textSize="13sp" android:textColor="@color/config_muted" />
+                    <TextView android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:gravity="center"
+                        android:text="8" android:textSize="13sp" android:textColor="@color/config_muted" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp"
+                android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="14dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Title and count" android:textSize="13.5sp"
+                        android:fontFamily="sans-serif-medium" android:textColor="@color/config_text" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Hide to fit one more row" android:textSize="12sp"
+                        android:textColor="@color/config_muted" />
+                </LinearLayout>
+                <Switch android:id="@+id/config_header" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
+        </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/config_bar_border"
+        android:paddingTop="12dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="24dp">
+        <Button android:id="@+id/config_save" android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/config_button"
+            android:text="Add widget" android:textAllCaps="false" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/config_accent_fg"
+            android:stateListAnimator="@null" />
+    </FrameLayout>
+</LinearLayout>

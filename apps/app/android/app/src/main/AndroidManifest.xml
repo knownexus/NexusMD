@@ -135,7 +135,7 @@
 
         <!-- Per-widget settings: shown when a widget is added, and from the launcher's widget settings. -->
         <activity android:name=".WidgetConfigActivity" android:exported="true"
-            android:theme="@android:style/Theme.Material.Light.Dialog">
+            android:theme="@style/WidgetConfigTheme">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
