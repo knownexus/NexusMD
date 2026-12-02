@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f1e8;--surface:#fbf8ee;--s2:#ebe5d4;--s3:#e3dcc6;--border:#c9bd9c;--bs:#b0a480;--text:#2c2618;--muted:#76705e;--subtle:#a8a08a;--accent:#9a7e22;--afg:#fbf8ee;--asoft:rgba(154,126,34,.10);--aborder:rgba(154,126,34,.40);--ok:#1f7a48;--oksoft:rgba(31,122,72,.08);--warn:#a85e10;--warnsoft:rgba(168,94,16,.08);--bad:#a02617;--badsoft:rgba(160,38,23,.08);--info:#1f5d8c;--infosoft:rgba(31,93,140,.08);--violet:oklch(.58 .18 295);--mono:'Geist Mono',ui-monospace,monospace;--sans:'Geist',system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e4d6;font:13px/1.4 var(--sans);color:var(--text);padding:28px 32px 60px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 24px;max-width:900px}
+.opt{background:transparent;border:2px solid transparent;border-radius:14px;padding:14px;margin-bottom:28px;cursor:pointer;transition:.15s}
+.opt:hover{border-color:var(--aborder)}
+.opt.selected{border-color:var(--accent);background:rgba(154,126,34,.05)}
+.opt-head{display:flex;align-items:baseline;gap:12px;margin:0 0 10px}
+.opt-head .L{font:600 12px var(--mono);background:var(--accent);color:var(--afg);border-radius:6px;padding:2px 8px}
+.opt-head h2{font-size:15px;margin:0;font-weight:600}
+.opt-head p{margin:0;color:var(--muted)}
+.frame{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;box-shadow:0 6px 24px rgba(44,38,24,.08);height:470px;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--border)}
+.brand{font-variant:small-caps;letter-spacing:.06em;font-size:18px;font-weight:500}
+.seg{display:flex;background:var(--s2);border-radius:8px;padding:3px}
+.seg span{padding:4px 10px;border-radius:6px;color:var(--muted)}
+.seg span b{font-weight:400;color:var(--subtle);font-size:11px;margin-left:4px}
+.seg span.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.sp{flex:1}
+.btn{border:1px solid var(--border);background:var(--surface);border-radius:7px;padding:5px 11px;font-weight:500}
+.btn.p{background:var(--accent);color:var(--afg);border-color:var(--accent)}
+.input{border:1px solid var(--border);border-radius:7px;padding:5px 10px;color:var(--subtle);background:var(--surface);min-width:200px}
+.pills{display:flex;gap:8px;padding:9px 18px;border-bottom:1px solid var(--border);align-items:center}
+.pill{border:1px solid var(--border);border-radius:999px;padding:3px 10px;display:flex;gap:6px;align-items:center;background:var(--surface)}
+.pill.on{border-color:var(--accent);background:var(--asoft)}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.body{display:flex;flex:1;min-height:0}
+.rail{width:230px;border-right:1px solid var(--border);background:var(--bg);padding:10px 8px;overflow:hidden}
+.cap{font-size:11px;letter-spacing:.08em;font-weight:600;color:var(--accent);padding:8px 10px 4px;display:flex;justify-content:space-between}
+.cap i{font-style:normal;color:var(--subtle);font-weight:400;letter-spacing:0}
+.ri{display:flex;justify-content:space-between;padding:6px 10px;border-radius:7px}
+.ri.on{background:var(--s3);font-weight:500}
+.ri small{color:var(--muted)}
+.ri .sub{display:block;font-size:11px;color:var(--warn)}
+.cnt{font:500 11px var(--mono);color:var(--muted)}
+.cnt.bad{color:var(--bad)}
+.main{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.mh{padding:14px 20px 8px}
+.crumb{color:var(--accent);font-size:12px}
+.mh h3{margin:2px 0 0;font-size:17px;font-weight:600}
+.mh .meta{color:var(--muted);font-size:12px}
+.qa{margin:6px 20px 8px;border:1px dashed var(--bs);border-radius:8px;padding:7px 12px;color:var(--subtle);display:flex;gap:10px}
+.qa code{font:11px var(--mono);color:var(--muted);background:var(--s2);border-radius:4px;padding:0 5px}
+.grp{font-size:11px;letter-spacing:.08em;font-weight:600;color:var(--muted);padding:10px 20px 4px}
+.row{display:flex;align-items:center;gap:10px;padding:7px 20px;border-top:1px solid transparent}
+.row.sel{background:var(--asoft)}
+.cb{width:15px;height:15px;border:1.5px solid var(--bs);border-radius:4px;flex:none}
+.cb.done{background:var(--ok);border-color:var(--ok)}
+.t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t .s{display:block;font-size:11px;color:var(--muted)}
+.t.dn{color:var(--subtle);text-decoration:line-through}
+.chip{font-size:11px;border-radius:5px;padding:1px 6px;white-space:nowrap}
+.p1{background:var(--badsoft);color:var(--bad)}.p2{background:var(--warnsoft);color:var(--warn)}.p3{background:var(--infosoft);color:var(--info)}.p4{background:var(--s2);color:var(--muted)}
+.st{font-size:11px;display:flex;align-items:center;gap:5px;color:var(--muted);width:86px}
+.due{font:11px var(--mono);color:var(--muted);width:52px;text-align:right}
+.due.od{color:var(--bad)}
+.wk{font:11px var(--mono);color:var(--accent);background:var(--asoft);border-radius:4px;padding:0 5px}
+.prog{font:11px var(--mono);color:var(--muted)}
+.det{width:290px;border-left:1px solid var(--border);padding:14px 16px;overflow:hidden}
+.det .id{font:11px var(--mono);color:var(--accent)}
+.det h4{margin:2px 0 10px;font-size:15px}
+.kv{display:grid;grid-template-columns:78px 1fr;gap:6px 8px;font-size:12px;margin-bottom:12px}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+.box{border:1px solid var(--border);border-radius:8px;margin-bottom:10px}
+.box .bh{font-size:11px;letter-spacing:.08em;font-weight:600;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--border);background:var(--bg);border-radius:8px 8px 0 0}
+.ck{display:flex;gap:8px;padding:5px 10px;font-size:12px;align-items:center}
+.ck .cb{width:13px;height:13px}
+.stbtns{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.stbtns span{border:1px solid var(--border);border-radius:6px;padding:2px 7px;font-size:11px}
+.stbtns span.on{border-color:var(--accent);background:var(--asoft);font-weight:500}
+/* board */
+.board{display:flex;gap:12px;padding:14px 16px;flex:1;overflow:hidden;background:var(--bg)}
+.col{width:250px;flex:none;background:var(--surface);border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column}
+.col.now{border-color:var(--accent);box-shadow:0 0 0 3px var(--asoft)}
+.colh{padding:10px 12px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:baseline}
+.colh b{font-variant:small-caps;letter-spacing:.05em;font-size:14px;font-weight:600}
+.colh small{color:var(--muted);font-size:11px}
+.card{margin:8px 8px 0;border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--surface);box-shadow:0 1px 2px rgba(44,38,24,.05)}
+.card .ct{display:flex;gap:8px;align-items:flex-start}
+.card .cm{display:flex;gap:6px;margin-top:6px;align-items:center;padding-left:23px}
+.addc{margin:8px;color:var(--subtle);font-size:12px;padding:6px 10px;border:1px dashed var(--border);border-radius:8px}
+/* agenda */
+.agenda{flex:1;overflow:hidden;padding:4px 0}
+.sec{margin:10px 22px 0}
+.sech{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--border)}
+.sech b{font-size:13px;font-weight:600}
+.sech small{color:var(--muted)}
+.sech .cnt{margin-left:auto}
+.ar{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--s2)}
+.foot{color:var(--muted);font-size:12px;margin-top:8px}
+.foot b{color:var(--text);font-weight:500}
+</style></head><body>
+<h1>Tasks page: three directions</h1>
+<p class="lead">Same tasks in each. Click the one closest to what you want; it doesn't need to be right yet, I'll refine it. A note in the terminal ("A, but with B's cards") is just as useful.</p>
+
+<!-- ================= A ================= -->
+<div class="opt" data-choice="a" onclick="toggleSelect(this)">
+ <div class="opt-head"><span class="L">A</span><h2>Workspace</h2><p>Laid out like Git Workspace: a rail of lists and weeks, the list in the middle, the task open on the right.</p></div>
+ <div class="frame">
+  <div class="top"><span class="brand">Tasks</span>
+   <div class="seg"><span class="on">Open<b>15</b></span><span>Done<b>42</b></span><span>All</span></div>
+   <span class="sp"></span><span class="input">Search tasks…</span><span class="btn p">+ New task</span></div>
+  <div class="body">
+   <div class="rail">
+    <div class="cap">VIEWS</div>
+    <div class="ri"><span>Today</span><span class="cnt">3</span></div>
+    <div class="ri"><span>Overdue</span><span class="cnt bad">2</span></div>
+    <div class="ri"><span>Upcoming · 7 days</span><span class="cnt">5</span></div>
+    <div class="ri"><span>Inbox <small>· no week</small></span><span class="cnt">4</span></div>
+    <div class="cap" style="margin-top:6px">PLANNER WEEKS <i>open</i></div>
+    <div class="ri on"><span>W49 <small>· this week</small></span><span class="cnt">6</span></div>
+    <div class="ri"><span>W48 <small>· 24 Nov</small><span class="sub">1 overdue</span></span><span class="cnt">2</span></div>
+    <div class="ri"><span>W47 <small>· 17 Nov</small></span><span class="cnt">1</span></div>
+    <div class="ri"><span>W45 <small>· 3 Nov</small></span><span class="cnt">2</span></div>
+   </div>
+   <div class="main">
+    <div class="mh"><div class="crumb">Planner weeks › W49</div><h3>This week · 1–7 Dec</h3><div class="meta">6 open · 3 done · <span style="color:var(--accent)">Open in Planner</span></div></div>
+    <div class="qa">Add a task to W49… <span class="sp"></span><code>p1</code><code>due:fri</code><code>#admin</code></div>
+    <div class="row sel"><span class="cb"></span><span class="t">Fix login redirect on expired session<span class="s">2/5 steps · Technical</span></span><span class="chip p2">P2</span><span class="st"><span class="dot" style="background:var(--info)"></span>In Progress</span><span class="due">Thu</span></div>
+    <div class="row"><span class="cb"></span><span class="t">Call vendor about licence renewal</span><span class="chip p1">P1</span><span class="st"><span class="dot" style="background:var(--bad)"></span>Blocked</span><span class="due od">Mon</span></div>
+    <div class="row"><span class="cb"></span><span class="t">Write Q1 roadmap draft<span class="s">↻ every Monday</span></span><span class="chip p3">P3</span><span class="st"><span class="dot" style="background:var(--subtle)"></span>To Do</span><span class="due">Fri</span></div>
+    <div class="row"><span class="cb"></span><span class="t">Review onboarding doc</span><span class="chip p4">P4</span><span class="st"><span class="dot" style="background:var(--subtle)"></span>To Do</span><span class="due"></span></div>
+    <div class="grp">DONE THIS WEEK · 3</div>
+    <div class="row"><span class="cb done"></span><span class="t dn">Send status update to leads</span><span class="chip p3">P3</span><span class="st">Done</span><span class="due">Tue</span></div>
+   </div>
+   <div class="det">
+    <div class="id">W49 · Technical</div><h4>Fix login redirect on expired session</h4>
+    <div class="stbtns"><span>To Do</span><span class="on">In Progress</span><span>Blocked</span><span>Done</span><span>Deferred</span></div>
+    <dl class="kv"><dt>Due</dt><dd>Thu 4 Dec · ⏰ 09:00</dd><dt>Priority</dt><dd><span class="chip p2">P2 High</span></dd><dt>Week</dt><dd><span class="wk">W49</span> <span style="color:var(--muted)">· Remove</span></dd><dt>Repeats</dt><dd style="color:var(--muted)">Never</dd></dl>
+    <div class="box"><div class="bh">STEPS · 2 OF 5</div>
+     <div class="ck"><span class="cb done"></span><s style="color:var(--subtle)">Reproduce on staging</s></div>
+     <div class="ck"><span class="cb done"></span><s style="color:var(--subtle)">Find token refresh path</s></div>
+     <div class="ck"><span class="cb"></span>Patch redirect handler</div>
+     <div class="ck"><span class="cb"></span>Add regression test</div></div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<!-- ================= B ================= -->
+<div class="opt" data-choice="b" onclick="toggleSelect(this)">
+ <div class="opt-head"><span class="L">B</span><h2>Week board</h2><p>Each week is a column of cards, with Inbox first. Drag a card to another column to change its week. Views filter the cards.</p></div>
+ <div class="frame">
+  <div class="top"><span class="brand">Tasks</span>
+   <div class="seg"><span class="on">By week</span><span>By status</span></div>
+   <span class="sp"></span><span class="input">Search tasks…</span><span class="btn p">+ New task</span></div>
+  <div class="pills"><span style="color:var(--muted)">Show</span>
+   <span class="pill on"><span class="dot" style="background:var(--subtle)"></span>All open 15</span>
+   <span class="pill"><span class="dot" style="background:var(--accent)"></span>Today 3</span>
+   <span class="pill"><span class="dot" style="background:var(--bad)"></span>Overdue 2</span>
+   <span class="pill"><span class="dot" style="background:var(--info)"></span>Upcoming 5</span>
+   <span class="pill"><span class="dot" style="background:var(--ok)"></span>Done</span></div>
+  <div class="board">
+   <div class="col"><div class="colh"><b>Inbox</b><small>no week · 4</small></div>
+    <div class="card"><div class="ct"><span class="cb"></span><span>Book dentist</span></div></div>
+    <div class="card"><div class="ct"><span class="cb"></span><span>Look into new standing desk</span></div><div class="cm"><span class="chip p4">P4</span></div></div>
+    <div class="addc">+ Add to Inbox</div></div>
+   <div class="col now"><div class="colh"><b>W49 · this week</b><small>6 open</small></div>
+    <div class="card"><div class="ct"><span class="cb"></span><span>Fix login redirect on expired session</span></div><div class="cm"><span class="chip p2">P2</span><span class="st" style="width:auto"><span class="dot" style="background:var(--info)"></span>In Progress</span><span class="prog">2/5</span><span class="sp"></span><span class="due">Thu</span></div></div>
+    <div class="card"><div class="ct"><span class="cb"></span><span>Call vendor about licence renewal</span></div><div class="cm"><span class="chip p1">P1</span><span class="st" style="width:auto"><span class="dot" style="background:var(--bad)"></span>Blocked</span><span class="sp"></span><span class="due od">Mon</span></div></div>
+    <div class="card"><div class="ct"><span class="cb"></span><span>Write Q1 roadmap draft</span></div><div class="cm"><span class="chip p3">P3</span><span class="prog">↻ weekly</span><span class="sp"></span><span class="due">Fri</span></div></div>
+    <div class="addc">+ Add to W49</div></div>
+   <div class="col"><div class="colh"><b>W48</b><small>24 Nov · 2 open</small></div>
+    <div class="card"><div class="ct"><span class="cb"></span><span>Chase design sign-off</span></div><div class="cm"><span class="chip p2">P2</span><span class="sp"></span><span class="due od">28 Nov</span></div></div>
+    <div class="card"><div class="ct"><span class="cb"></span><span>Tidy team wiki</span></div><div class="cm"><span class="chip p4">P4</span></div></div></div>
+   <div class="col"><div class="colh"><b>W47</b><small>17 Nov · 1 open</small></div>
+    <div class="card"><div class="ct"><span class="cb"></span><span>Expense report Oct</span></div><div class="cm"><span class="chip p3">P3</span></div></div></div>
+  </div>
+ </div>
+</div>
+
+<!-- ================= C ================= -->
+<div class="opt" data-choice="c" onclick="toggleSelect(this)">
+ <div class="opt-head"><span class="L">C</span><h2>Agenda</h2><p>One calm page ordered by urgency: Overdue, Today, the rest of this week, then older weeks, then Inbox. The week tabs at the top narrow it to one week.</p></div>
+ <div class="frame">
+  <div class="top"><span class="brand">Tasks</span>
+   <div class="seg"><span class="on">Agenda</span><span>Inbox<b>4</b></span><span>W49<b>6</b></span><span>W48<b>2</b></span><span>W47<b>1</b></span><span>Earlier ▾</span></div>
+   <span class="sp"></span><span class="input">Search tasks…</span><span class="btn p">+ New task</span></div>
+  <div class="agenda">
+   <div class="qa" style="margin:14px 22px 0">Add a task… <span class="sp"></span><code>p1</code><code>due:fri</code><code>w49</code><code>every mon</code></div>
+   <div class="sec"><div class="sech"><b style="color:var(--bad)">Overdue</b><span class="cnt bad">2</span></div>
+    <div class="ar"><span class="cb"></span><span class="t">Call vendor about licence renewal</span><span class="wk">W49</span><span class="chip p1">P1</span><span class="st"><span class="dot" style="background:var(--bad)"></span>Blocked</span><span class="due od">Mon</span></div>
+    <div class="ar"><span class="cb"></span><span class="t">Chase design sign-off</span><span class="wk">W48</span><span class="chip p2">P2</span><span class="st"><span class="dot" style="background:var(--subtle)"></span>To Do</span><span class="due od">28 Nov</span></div></div>
+   <div class="sec"><div class="sech"><b>Today</b><small>Wed 3 Dec</small><span class="cnt">1</span></div>
+    <div class="ar"><span class="cb"></span><span class="t">Prep 1:1 notes for Sam<span class="s">⏰ 14:00</span></span><span class="wk">W49</span><span class="chip p3">P3</span><span class="st"><span class="dot" style="background:var(--subtle)"></span>To Do</span><span class="due">Today</span></div></div>
+   <div class="sec"><div class="sech"><b>Rest of this week</b><small>W49</small><span class="cnt">3</span></div>
+    <div class="ar"><span class="cb"></span><span class="t">Fix login redirect on expired session<span class="s">2/5 steps</span></span><span class="chip p2">P2</span><span class="st"><span class="dot" style="background:var(--info)"></span>In Progress</span><span class="due">Thu</span></div>
+    <div class="ar"><span class="cb"></span><span class="t">Write Q1 roadmap draft<span class="s">↻ every Monday</span></span><span class="chip p3">P3</span><span class="st"><span class="dot" style="background:var(--subtle)"></span>To Do</span><span class="due">Fri</span></div></div>
+   <div class="sec"><div class="sech"><b>Still open from earlier weeks</b><span class="cnt">2</span></div>
+    <div class="ar"><span class="cb"></span><span class="t">Tidy team wiki</span><span class="wk">W48</span><span class="chip p4">P4</span><span class="st"><span class="dot" style="background:var(--subtle)"></span>To Do</span><span class="due"></span></div></div>
+   <div class="foot" style="margin:10px 22px">Tap a task to open it in a side sheet: status, steps, repeat, reminder, week.</div>
+  </div>
+ </div>
+</div>
+</body></html>
