@@ -1,0 +1,14 @@
+/* tasks.css — the Tasks page and the tasks pieces shown in the Planner (the Git Workspace look: small-caps heads,
+   pills, the gold accent). Uses the shared tokens only, so every theme and density applies. */
+
+/* Still open from earlier weeks (Planner and Tasks page) */
+.tk-earlier { border-top: 1px solid var(--border); }
+.tk-earlier-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 14px; background: none; border: 0;
+  font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); cursor: pointer; text-align: left; }
+.tk-earlier-head:hover { color: var(--text); }
+.tk-caret { width: 10px; color: var(--text-subtle); }
+.tk-earlier-row { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 32px; border-top: 1px solid var(--surface-2); }
+.tk-earlier-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
+  background: none; border: 0; padding: 0; font: inherit; color: var(--text); cursor: pointer; }
+.tk-locked { color: var(--text-subtle); cursor: default; }
+.tk-wk { font: 500 10.5px var(--mono); color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 0 5px; }
