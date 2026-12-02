@@ -106,4 +106,12 @@ describe('My tasks reads the tasks store', () => {
     fireEvent.click(screen.getByText('Export Word (.docx)'))
     expect(onExportDocx.mock.calls[0][0].tasks.map(r => r.task)).toEqual(['For the doc'])
   })
+
+  it('opens on the week (and task) a Tasks page link points to', () => {
+    setup({ 'nexusmd.tasks.migrated': '1', 'nexusmd.tasks': JSON.stringify([T({ id: 'x', title: 'Last week task', week: PREV })]) })
+    window.NexusMDNav = { view: 'planner', pendingFilter: { week: PREV, taskId: 'x' } }
+    render(<Harness/>)
+    expect(within(mySection()).getByText('Last week task')).toBeTruthy()
+    expect(window.NexusMDNav).toBeNull()
+  })
 })

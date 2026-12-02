@@ -7,7 +7,7 @@ import { createGoogleEvent } from './google-calendar.js';
 import { refreshNow } from './refresh.js';
 import { helmPushPref, effectiveNeedsMe, Flash, Sheet } from './components.jsx';
 import { getIsoYearWeek, getMondayOfDate, getYearWeekForOffset, orderTabs, moveTab, placeTabs, newWidgetsAfterSave, weekKey, openTaskCount, inWeek, earlierOpen } from '@nexusmd/core';
-import { OPEN_SETTINGS_EVENT, loadGlobalNotes, saveGlobalNotes, tasksStore, useTasks } from '@nexusmd/ui';
+import { OPEN_SETTINGS_EVENT, loadGlobalNotes, saveGlobalNotes, tasksStore, useTasks, TasksView } from '@nexusmd/ui';
 import { HelmData, HelmApi } from './data.jsx';
 import { useProfile, ProfileProvider } from './profile-context.jsx';
 import { useTweaks } from './tweaks-panel.jsx';
@@ -123,6 +123,7 @@ const NAV_SECONDARY = [
   { id: 'team',     label: 'Team',     icon: 'team'    },
   { id: 'time',     label: 'Time',     icon: 'clock'   },
   { id: 'planner',  label: 'Planner',  icon: 'planner' },
+  { id: 'tasks',    label: 'Tasks',    icon: 'check-circle' },
   { id: 'markdown', label: 'Documents', icon: 'doc'    },
   { id: 'api',      label: 'API Client', icon: 'link'   },
   { id: 'editor',   label: 'Editor',     icon: 'edit'   },
@@ -148,6 +149,7 @@ const ALL_SECONDARY_TABS = [
   { id: 'calendar', label: 'Calendar', icon: 'planner'      },
   { id: 'time',     label: 'Time',     icon: 'clock'        },
   { id: 'notes',    label: 'Notes',    icon: 'pin'          },
+  { id: 'tasks',    label: 'Tasks',    icon: 'check-circle' },
   { id: 'triage',   label: 'Triage',   icon: 'inbox'        },
   { id: 'team',     label: 'Team',     icon: 'team'         },
   { id: 'markdown', label: 'Documents', icon: 'doc'         },
@@ -1322,6 +1324,7 @@ function AppShell() {
         showGlobalNotesTab={device !== 'phone'}/>;
       case 'time': return withBar('Time', <TimeView storageKey={getProfileKey('nexusmd.timelog.v1')} getProfileKey={getProfileKey} namespace="nexusmd" getTickets={getTimeTickets}/>);
       case 'notes': return <NotesView onAddTask={addTaskFromNote} onFlash={showFlash}/>;
+      case 'tasks': return <TasksView/>;
       case 'lists': return <ListsView device={device}/>;
       case 'markdown': return device === 'phone' ? <DocumentsPhone key={openedFiles} opened={openedFiles} openedTool={openedTool} openDocId={openDocId} onFlash={showFlash}/> : <DocumentsView key={openedFiles} opened={openedFiles} openedTool={openedTool} openDocId={openDocId}/>;
       case 'editor': return <EditorScreen onFlash={showFlash}/>;

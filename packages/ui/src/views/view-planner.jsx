@@ -2,7 +2,7 @@ import React from 'react'
 import { Icon } from '../icons.jsx'
 import { NotificationBanner, Sheet } from '../app-components.jsx'
 import { getPlannerRuntime } from '../planner/runtime.js'
-import { PLANNER_SECTIONS, PL_GROUPS, plSectionGroup, getIsoWeek, getYearWeekForOffset, fmtDateShort, buildEmptyPlannerData, hasMeaningfulPlannerData, PL_OPEN, plIsOverdueYmd, rendererLog, ignore, inWeek, earlierOpen, importLateRows } from '@nexusmd/core'
+import { PLANNER_SECTIONS, PL_GROUPS, plSectionGroup, getIsoWeek, getYearWeekForOffset, fmtDateShort, buildEmptyPlannerData, hasMeaningfulPlannerData, PL_OPEN, plIsOverdueYmd, rendererLog, ignore, inWeek, earlierOpen, importLateRows, weekKeyToOffset } from '@nexusmd/core'
 import { plNewRow, plScrollToEl } from '../planner/primitives.jsx'
 import { WorkItemCtxLayer, GlobalNotesView, loadGlobalNotes, saveGlobalNotes } from '../planner/planner-notes.jsx'
 import { SectionCard } from '../planner/planner-editors.jsx'
@@ -119,11 +119,6 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   const shownWeekRef = useRef(shownWeek)
   shownWeekRef.current = shownWeek
 
-  // A week with tasks (or, this week, tasks still open from earlier ones) is not an empty week: its sections show.
-  useEffect(() => {
-    if (isNewWeek && (weekRows.length > 0 || earlierCount > 0)) setIsNewWeek(false)
-  }, [isNewWeek, weekRows.length, earlierCount])
-
   // Task rows in the week data the move has not seen (a week imported or restored since) become tasks, once.
   useEffect(() => {
     const rows = Array.isArray(data.tasks) ? data.tasks : []
@@ -151,7 +146,15 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   useEffect(() => {
     const nav = window.NexusMDNav
     if (nav?.view === 'planner') {
-      if (nav.pendingFilter) {
+      const pf = nav.pendingFilter
+      if (pf && typeof pf === 'object' && pf.week) {
+        // From the Tasks page: a week, and maybe one of its tasks to point at.
+        setWeekOffset(weekKeyToOffset(pf.week))
+        const g = plSectionGroup('tasks')
+        if (g) setActiveGroup(g.id)
+        setTimeout(() => plScrollToEl('sec-tasks'), 80)
+        if (pf.taskId) { setHighlightedRowId(pf.taskId); setTimeout(() => setHighlightedRowId(null), 2500) }
+      } else if (nav.pendingFilter) {
         const g = plSectionGroup(nav.pendingFilter)
         if (g) setActiveGroup(g.id)
         setTimeout(() => plScrollToEl('sec-' + nav.pendingFilter), 80)
@@ -225,6 +228,12 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     setCarryDismissed(false)
     setTimeout(() => { readyToSave.current = true }, 60)
   }, [weekOffset, plannerSyncRev])
+
+  // A week with tasks (or, this week, tasks still open from earlier ones) is not an empty week: its sections show.
+  // After the week load above, so a week just opened is checked once it has been read.
+  useEffect(() => {
+    if (isNewWeek && (weekRows.length > 0 || earlierCount > 0)) setIsNewWeek(false)
+  }, [isNewWeek, weekRows.length, earlierCount, weekOffset, plannerSyncRev])
 
   useEffect(() => {
     if (!readyToSave.current) return

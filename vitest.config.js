@@ -35,6 +35,7 @@ export default defineConfig({
         test: { name: 'git-integration', root: './modules/git', include: [GIT_INTEGRATION] },
       },
       'modules/planner',
+      'modules/tasks',
       'modules/work',
       'packages/ui',
       'apps/desktop',

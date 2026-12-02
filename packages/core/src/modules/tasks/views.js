@@ -67,3 +67,15 @@ export function searchTasks(tasks, query) {
     || (t.notes || []).some(n => has(n.title) || has(n.body))
     || (t.steps || []).some(s => has(s.text)))
 }
+
+/**
+ * The tasks of one list on the Tasks page: 'week:YYYY-Www' or 'inbox' (narrowed by `filter`: 'open' | 'done' |
+ * 'all'), or a smart view ('today', 'overdue', 'upcoming', 'done'), which the filter does not change.
+ */
+export function listTasks(tasks, list, filter, today) {
+  const by = (xs) => (filter === 'done' ? xs.filter(t => t.status === 'Done') : filter === 'all' ? xs : xs.filter(isOpen))
+  if (typeof list === 'string' && list.startsWith('week:')) return by(inWeek(tasks, list.slice(5)))
+  if (list === 'inbox') return by(tasks.filter(t => !t.week))
+  if (SMART_VIEWS.includes(list)) return smartView(tasks, list, today)
+  return []
+}

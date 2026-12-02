@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { openTaskCount, smartView, inWeek, earlierOpen, sortTasks, weekList, searchTasks, parseQuickAdd, SMART_VIEWS } from '../src/modules/tasks/index.js'
+import { listTasks, openTaskCount, smartView, inWeek, earlierOpen, sortTasks, weekList, searchTasks, parseQuickAdd, SMART_VIEWS } from '../src/modules/tasks/index.js'
 
 const today = new Date(2026, 11, 2) // Wed, 2026-W49
 const T = (o) => ({ status: 'To Do', due: '', week: null, priority: '', order: 0, steps: [], notes: [], title: '', ...o })
@@ -56,4 +56,23 @@ describe('parseQuickAdd', () => {
 it('openTaskCount: open tasks of the week plus those still open from earlier weeks', () => {
   const ts = [T({ week: '2026-W49' }), T({ week: '2026-W49', status: 'Done' }), T({ week: '2026-W48' }), T({ week: '2026-W50' }), T({})]
   expect(openTaskCount(ts, '2026-W49')).toBe(2)
+})
+
+describe('listTasks', () => {
+  const ts = [T({ id: 'w', week: '2026-W49' }), T({ id: 'wd', week: '2026-W49', status: 'Done' }), T({ id: 'i' }), T({ id: 'id', status: 'Done' }), T({ id: 'od', due: '2026-11-01', week: '2026-W45' })]
+  const ids = (l, f) => listTasks(ts, l, f, today).map(t => t.id).sort()
+  it('a week, filtered open / done / all', () => {
+    expect(ids('week:2026-W49', 'open')).toEqual(['w'])
+    expect(ids('week:2026-W49', 'done')).toEqual(['wd'])
+    expect(ids('week:2026-W49', 'all')).toEqual(['w', 'wd'])
+  })
+  it('the Inbox, filtered', () => {
+    expect(ids('inbox', 'open')).toEqual(['i'])
+    expect(ids('inbox', 'done')).toEqual(['id'])
+  })
+  it('smart views ignore the filter', () => {
+    expect(ids('overdue', 'done')).toEqual(['od'])
+    expect(ids('done', 'open')).toEqual(['id', 'wd'])
+  })
+  it('an unknown list is empty', () => expect(ids('nope', 'all')).toEqual([]))
 })

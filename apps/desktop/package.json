@@ -44,6 +44,7 @@
     "@nexusmd/app-git": "*",
     "@nexusmd/app-notes": "*",
     "@nexusmd/app-planner": "*",
+    "@nexusmd/app-tasks": "*",
     "@nexusmd/app-work": "*",
     "@nexusmd/core": "*",
     "@nexusmd/trace": "*",

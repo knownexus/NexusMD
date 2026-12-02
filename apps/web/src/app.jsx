@@ -36,7 +36,7 @@ import {
   BuildDetail, PRCommitsTab, PRFilesTab, DEFAULT_PROJECT_AREAS,
   ProjectAreasModal, SettField, SetupScreen, LoadingScreen, ProfileMenu, WidgetOrderEditor, Mini,
   CreateWIModal, WIDetail, PersonDetail, DetailDrawer, settInputStyle,
-  THEME_MODES, paletteFor, nextThemeMode, useTasks,
+  THEME_MODES, paletteFor, nextThemeMode, useTasks, TasksView,
 } from '@nexusmd/ui';
 import { createAdoHttpAdapter } from './ado-client.js';
 import '@nexusmd/ui/styles.css';
@@ -124,6 +124,7 @@ const NAV_SECONDARY = [
   { id: 'triage',    label: 'Triage',    icon: 'inbox'    },
   { id: 'team',      label: 'Team',      icon: 'team'     },
   { id: 'planner',   label: 'Planner',   icon: 'planner'  },
+  { id: 'tasks',     label: 'Tasks',     icon: 'check-circle' },
   { id: 'settings',  label: 'Settings',  icon: 'settings' },
   { id: 'markdown', label: 'Markdown', icon: 'doc'     },
 ];
@@ -1176,6 +1177,7 @@ function App() {
             {view==='planner' && (
               <PlannerView data={plannerData} setData={setPlannerData} themes={themes} setThemes={setThemes} onExportDocx={plannerExportDocx}/>
             )}
+            {view==='tasks' && <TasksView/>}
             {view==='markdown' && <MarkdownViewer/>}
             {view==='settings' && (
               <SettingsView
