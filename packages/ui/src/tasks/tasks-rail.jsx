@@ -19,10 +19,14 @@ export function weekName(week, currentWeek) {
   return { label: w, sub: week === currentWeek ? 'this week' : shortDate(weekKeyMonday(week)) }
 }
 
-export function TasksRail({ tasks, today, currentWeek, list, onPick }) {
+export function TasksRail({ tasks, today, currentWeek, list, onPick, onDropTask }) {
   const weeks = weekList(tasks, currentWeek)
   const item = (id, label, sub, count, bad) => (
-    <button key={id} type="button" className={'tk-ri' + (list === id ? ' on' : '')} aria-current={list === id ? 'true' : undefined} onClick={() => onPick(id)}>
+    <button key={id} type="button" className={'tk-ri' + (list === id ? ' on' : '')} aria-current={list === id ? 'true' : undefined} onClick={() => onPick(id)}
+      {...(onDropTask && (id === 'inbox' || id.startsWith('week:')) ? {
+        onDragOver: e => e.preventDefault(),
+        onDrop: e => { e.preventDefault(); const t = e.dataTransfer.getData('text/x-task-id'); if (t) onDropTask(t, id === 'inbox' ? null : id.slice(5)) },
+      } : {})}>
       <span className="tk-ri-l">{label}{sub && <small> · {sub}</small>}</span>
       {count != null && <span className={'tk-cnt' + (bad && count ? ' bad' : '')}>{count || ''}</span>}
     </button>

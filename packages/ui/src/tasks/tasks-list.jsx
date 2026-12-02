@@ -16,11 +16,11 @@ function subLine(t) {
   return out.join(' · ')
 }
 
-export function TaskRow({ task: t, selected, locked, onSelect, onToggle, weekTag }) {
+export function TaskRow({ task: t, selected, locked, onSelect, onToggle, weekTag, onUnlock, onDropOn }) {
   const done = t.status === 'Done'
   if (locked) {
     return (
-      <li className="tk-row tk-locked-row" aria-selected={false}>
+      <li className="tk-row tk-locked-row" aria-selected={false} onClick={onUnlock}>
         <span className="tk-cb" aria-hidden="true"/>
         <span className="tk-t tk-locked">🔒 Locked task</span>
       </li>
@@ -28,7 +28,10 @@ export function TaskRow({ task: t, selected, locked, onSelect, onToggle, weekTag
   }
   const sub = subLine(t)
   return (
-    <li className={'tk-row' + (selected ? ' sel' : '')} aria-selected={!!selected} onClick={() => onSelect(t.id)}>
+    <li className={'tk-row' + (selected ? ' sel' : '')} aria-selected={!!selected} onClick={() => onSelect(t.id)}
+      draggable onDragStart={e => { e.dataTransfer.setData('text/x-task-id', t.id); e.dataTransfer.effectAllowed = 'move' }}
+      onDragOver={onDropOn ? e => e.preventDefault() : undefined}
+      onDrop={onDropOn ? e => { e.preventDefault(); const id = e.dataTransfer.getData('text/x-task-id'); if (id && id !== t.id) onDropOn(id, t.id) } : undefined}>
       <button type="button" role="checkbox" aria-checked={done} aria-label={`Done: ${t.title || 'Untitled'}`}
         className={'tk-cb' + (done ? ' done' : '')} onClick={e => { e.stopPropagation(); onToggle(t) }}/>
       <span className={'tk-t' + (done ? ' dn' : '')}>
@@ -43,12 +46,12 @@ export function TaskRow({ task: t, selected, locked, onSelect, onToggle, weekTag
   )
 }
 
-export function TasksList({ tasks, selectedId, isLocked = () => false, onSelect, onToggle, weekTag, empty = 'Nothing here.' }) {
+export function TasksList({ tasks, selectedId, isLocked = () => false, onSelect, onToggle, weekTag, empty = 'Nothing here.', onUnlock, onDropOn, label = 'Tasks' }) {
   return (
-    <ul className="tk-list" aria-label="Tasks">
+    <ul className="tk-list" aria-label={label}>
       {tasks.length === 0 && <li className="tk-empty">{empty}</li>}
       {tasks.map(t => (
-        <TaskRow key={t.id} task={t} selected={t.id === selectedId} locked={isLocked(t)} onSelect={onSelect} onToggle={onToggle} weekTag={weekTag}/>
+        <TaskRow key={t.id} task={t} selected={t.id === selectedId} locked={isLocked(t)} onSelect={onSelect} onToggle={onToggle} weekTag={weekTag} onUnlock={onUnlock} onDropOn={onDropOn}/>
       ))}
     </ul>
   )

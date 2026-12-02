@@ -1,7 +1,7 @@
 // tasks-view.jsx — the Tasks page (mockup A, "Workspace"): a rail of lists, the chosen list, and the open task.
 // On a phone the rail is a drawer opened from the header and the task opens as its own screen.
 import React from 'react'
-import { weekKey, weekKeyMonday, listTasks, sortTasks, isOpen, earlierOpen } from '@nexusmd/core'
+import { weekKey, weekKeyMonday, listTasks, sortTasks, isOpen, earlierOpen, searchTasks, parseQuickAdd, PL_PRIOS } from '@nexusmd/core'
 import { Segmented } from '../segmented.jsx'
 import { Icon } from '../icons.jsx'
 import { tasksStore, useTasks } from './tasks-store.js'
@@ -9,8 +9,10 @@ import { TasksRail, weekName } from './tasks-rail.jsx'
 import { TasksList } from './tasks-list.jsx'
 import { EarlierWeeksGroup } from './earlier-weeks-group.jsx'
 import { TaskDetail } from './task-detail.jsx'
+import { TasksQuickAdd } from './tasks-quick-add.jsx'
+import { ConfidentialUnlockModal } from '../planner/planner-modals.jsx'
 
-const { useState, useEffect, useMemo } = React
+const { useState, useEffect, useMemo, useRef } = React
 
 const NARROW = '(max-width: 899px)'
 function useNarrow() {
@@ -48,6 +50,29 @@ function takeNav(tasks) {
   return {}
 }
 
+// Search results across every list, grouped by week (Inbox first, then newest week first).
+function SearchResults({ tasks, query, currentWeek, today, selectedId, isLocked, onSelect, onToggle, onUnlock }) {
+  const found = searchTasks(tasks.filter(t => !isLocked(t)), query)
+  const groups = new Map()
+  for (const t of sortTasks(found, today)) {
+    const k = t.week || ''
+    if (!groups.has(k)) groups.set(k, [])
+    groups.get(k).push(t)
+  }
+  const keys = [...groups.keys()].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : b.localeCompare(a)))
+  if (!keys.length) return <div className="tk-empty">No tasks match “{query.trim()}”.</div>
+  return keys.map(k => {
+    const n = k ? weekName(k, currentWeek) : null
+    return (
+      <div key={k || 'inbox'} className="tk-sr-group">
+        <h3 className="tk-sr-h">{n ? `${n.label} · ${n.sub}` : 'Inbox'}</h3>
+        <TasksList tasks={groups.get(k)} selectedId={selectedId} onSelect={onSelect} onToggle={onToggle} isLocked={isLocked} onUnlock={onUnlock}
+          label={n ? `Results in ${n.label}` : 'Results in the Inbox'}/>
+      </div>
+    )
+  })
+}
+
 export function TasksView({ store = tasksStore }) {
   const tasks = useTasks(store)
   const today = new Date()
@@ -58,6 +83,12 @@ export function TasksView({ store = tasksStore }) {
   const [filter, setFilter] = useState(nav?.filter || 'open')
   const [selectedId, setSelectedId] = useState(nav?.selectedId || null)
   const [drawer, setDrawer] = useState(false)
+  const [query, setQuery] = useState('')
+  const [unlocked, setUnlocked] = useState(false)
+  const [unlockOpen, setUnlockOpen] = useState(false)
+  const searchRef = useRef(null)
+  // Confidential tasks stay hidden behind the Planner's password until it is given on this page.
+  const isLocked = (t) => !!t.confidential && !unlocked
 
   useEffect(() => { if (nav) window.NexusMDNav = null }, [nav])
 
@@ -73,12 +104,42 @@ export function TasksView({ store = tasksStore }) {
   const toggle = (t) => store.setStatus(t.id, t.status === 'Done' ? 'To Do' : 'Done')
   const defaultWeek = isWeek ? list.slice(5) : null
   const addTask = () => { const t = store.add({ title: '', week: defaultWeek }); setSelectedId(t.id) }
+  const quickAdd = (text) => {
+    const parsed = parseQuickAdd(text, { today, currentWeek })
+    store.add({ ...parsed, week: 'week' in parsed ? parsed.week : defaultWeek })
+  }
+  const dropOnRow = (id, beforeId) => store.reorder(id, beforeId)
+  const dropOnList = (id, week) => store.setWeek(id, week)
+
+  // Keys (not while typing in a field): n new, / search, j/k move, x Done, 1–4 priority, Esc close.
+  const keyState = useRef({})
+  keyState.current = { shown, selectedId, addTask }
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const el = e.target
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      const { shown: rows, selectedId: sel, addTask: add } = keyState.current
+      const at = rows.findIndex(t => t.id === sel)
+      const cur = at >= 0 ? rows[at] : null
+      if (e.key === 'n') { e.preventDefault(); add() }
+      else if (e.key === '/') { e.preventDefault(); searchRef.current?.focus() }
+      else if (e.key === 'j' && rows.length) setSelectedId(rows[Math.min(rows.length - 1, at + 1)].id)
+      else if (e.key === 'k' && rows.length) setSelectedId(rows[Math.max(0, at - 1)].id)
+      else if (e.key === 'x' && cur) store.setStatus(cur.id, cur.status === 'Done' ? 'To Do' : 'Done')
+      else if (/^[1-4]$/.test(e.key) && cur) store.update(cur.id, { priority: PL_PRIOS[Number(e.key)] })
+      else if (e.key === 'Escape') setSelectedId(null)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [store])
   const toPlanner = (filter) => {
     window.dispatchEvent(new CustomEvent('nexusmd:navigate', { detail: { view: 'planner', filter } }))
     window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: 'planner', filter } }))
   }
   const openInPlanner = () => toPlanner({ week: list.slice(5) })
-  const selected = selectedId ? tasks.find(t => t.id === selectedId) || null : null
+  const found = selectedId ? tasks.find(t => t.id === selectedId) || null : null
+  const selected = found && !isLocked(found) ? found : null
   const detail = selected && (
     <TaskDetail key={selected.id} task={selected} store={store} onClose={() => setSelectedId(null)}
       onOpenPlanner={t => toPlanner({ week: t.week, taskId: t.id })}/>
@@ -96,6 +157,7 @@ export function TasksView({ store = tasksStore }) {
             options={[{ id: 'open', label: 'Open' }, { id: 'done', label: 'Done' }, { id: 'all', label: 'All' }]}/>
         )}
         <span className="tk-sp"/>
+        <input ref={searchRef} className="tk-search" type="search" aria-label="Search tasks" placeholder="Search tasks…" value={query} onChange={e => setQuery(e.target.value)}/>
         {!narrow && <button type="button" className="btn sm primary" onClick={addTask}><Icon name="plus" size={13}/> New task</button>}
       </div>
       {narrow && selected ? (
@@ -111,10 +173,16 @@ export function TasksView({ store = tasksStore }) {
           <>
             {narrow && <div className="tk-dim" onClick={() => setDrawer(false)}/>}
             <div className={narrow ? 'tk-drawer' : 'tk-rail-col'}>
-              <TasksRail tasks={tasks} today={today} currentWeek={currentWeek} list={list} onPick={pick}/>
+              <TasksRail tasks={tasks} today={today} currentWeek={currentWeek} list={list} onPick={pick} onDropTask={dropOnList}/>
             </div>
           </>
         )}
+        {query.trim() ? (
+          <section className="tk-main" role="region" aria-label="Search results">
+            <SearchResults tasks={tasks} query={query} currentWeek={currentWeek} today={today} selectedId={selectedId}
+              isLocked={isLocked} onSelect={setSelectedId} onToggle={toggle} onUnlock={() => setUnlockOpen(true)}/>
+          </section>
+        ) : (
         <section className="tk-main">
           <div className="tk-mh">
             <div className="tk-crumb">{crumb}</div>
@@ -129,13 +197,16 @@ export function TasksView({ store = tasksStore }) {
                 options={[{ id: 'open', label: 'Open' }, { id: 'done', label: 'Done' }, { id: 'all', label: 'All' }]}/>
             )}
           </div>
-          <TasksList tasks={shown} selectedId={selectedId} onSelect={setSelectedId} onToggle={toggle}
+          {list !== 'done' && <TasksQuickAdd placeholder={isWeek ? `Add a task to ${weekName(list.slice(5), currentWeek).label}…` : 'Add a task…'} onAdd={quickAdd}/>}
+          <TasksList tasks={shown} selectedId={selectedId} onSelect={setSelectedId} onToggle={toggle} isLocked={isLocked}
+            onUnlock={() => setUnlockOpen(true)} onDropOn={isWeek || list === 'inbox' ? dropOnRow : undefined}
             weekTag={!isWeek} empty={list === 'done' ? 'Nothing done yet.' : 'Nothing here.'}/>
           {isCurrent && filter !== 'done' && earlierOpen(tasks, currentWeek).length > 0 && (
-            <EarlierWeeksGroup tasks={tasks} week={currentWeek} today={today}
+            <EarlierWeeksGroup tasks={tasks} week={currentWeek} today={today} isLocked={isLocked}
               onMove={id => store.setWeek(id, currentWeek)} onOpen={setSelectedId}/>
           )}
         </section>
+        )}
         {!narrow && (
           <aside className="tk-det-col" aria-label="Task">
             {detail || <div className="tk-det-empty">Select a task to see it here.</div>}
@@ -144,6 +215,7 @@ export function TasksView({ store = tasksStore }) {
       </div>
       )}
       {narrow && !selected && <button type="button" className="tk-fab" onClick={addTask}><Icon name="plus" size={14}/> Task</button>}
+      <ConfidentialUnlockModal open={unlockOpen} onClose={() => setUnlockOpen(false)} onUnlocked={() => setUnlocked(true)}/>
     </div>
   )
 }
