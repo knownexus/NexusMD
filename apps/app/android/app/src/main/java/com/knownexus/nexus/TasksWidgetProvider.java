@@ -38,6 +38,7 @@ public class TasksWidgetProvider extends NexusWidgetProvider {
             JSONObject t = items.getJSONObject(i);
             if (!TaskFilter.keep(filter, t.optString("due"), t.optString("week"), today, thisWeek, weekStart, weekEnd)) continue;
             shown++;
+            c.counted.add(t.optString("id"));
             String priority = t.optString("priority");
             int level = WidgetLayoutMath.priorityLevel(priority);
             c.add(t.optString("title"), priority, null, t.optString("id"), level, WidgetLayoutMath.priorityLabel(level));

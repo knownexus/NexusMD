@@ -316,6 +316,9 @@ describe('Home-screen widgets can be read', () => {
     expect(layout).toMatch(/@\+id\/config_filter_row/)
     expect(activity).toMatch(/R\.id\.config_filter/)
     expect(provider).toMatch(/TaskFilter\.keep\(/)
+    // The count drops by ticked tasks under the filter, also those past the rows drawn.
+    expect(provider).toMatch(/c\.counted\.add\(/)
+    expect(java).toMatch(/c\.counted\.contains\(/)
   })
 
   it('opens a quick sheet over the home screen from a task row and from +', () => {
@@ -339,6 +342,18 @@ describe('Home-screen widgets can be read', () => {
     for (const p of ['1 - Critical', '2 - High', '3 - Medium', '4 - Low']) expect(sheet).toContain(`"${p}"`)
     for (const text of ['New task', 'Add task', 'This week', 'Inbox', 'Today', 'Tomorrow', 'Pick date…', 'Open in NexusMD ›', 'More options in NexusMD ›', '✓ Done'])
       expect(layout + sheet).toContain(text)
+  })
+
+  it('lists every Capacitor plugin the app uses in the committed Gradle files (a build without cap sync still has them)', () => {
+    const pkg = JSON.parse(read('package.json'))
+    const settings = read('android', 'capacitor.settings.gradle')
+    const build = read('android', 'app', 'capacitor.build.gradle')
+    const plugins = Object.keys(pkg.dependencies || {}).filter(n => n.startsWith('@capacitor/') && !['@capacitor/core', '@capacitor/android', '@capacitor/cli'].includes(n))
+    for (const name of plugins) {
+      const id = ':capacitor-' + name.slice('@capacitor/'.length)
+      expect(settings, name).toContain(`include '${id}'`)
+      expect(build, name).toContain(`implementation project('${id}')`)
+    }
   })
 
   it('settings are a full-screen screen with a live preview built by the widget code', () => {

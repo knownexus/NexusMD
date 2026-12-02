@@ -69,12 +69,11 @@ export function weekStorageKey(year, week) {
 export function weekKeyToOffset(weekKey) {
   const match = String(weekKey || '').match(/(\d{4})-W(\d{2})$/)
   if (!match) return 0
-  const tYear = parseInt(match[1]), tWeek = parseInt(match[2])
-  for (let offset = -52; offset <= 52; offset++) {
-    const { year, week } = getYearWeekForOffset(offset)
-    if (year === tYear && week === tWeek) return offset
-  }
-  return 0
+  // The week's Monday (week 1 holds 4 January) against this week's Monday, in whole weeks (rounded: DST shifts an hour).
+  const y = parseInt(match[1]), w = parseInt(match[2])
+  const jan4 = new Date(y, 0, 4)
+  const target = new Date(y, 0, 4 - ((jan4.getDay() + 6) % 7) + (w - 1) * 7)
+  return Math.round((target - getMondayOfDate(new Date())) / (7 * 86400000))
 }
 
 // ── Section schema ─────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react'
 import { weekKey, plFmtYmd } from '@nexusmd/core'
 import { setPlannerRuntime } from '../planner/runtime.js'
 import { tasksStore } from './tasks-store.js'
@@ -139,6 +139,7 @@ describe('TasksView', () => {
     render(<TasksView/>)
     expect(screen.getByLabelText('Title').value).toBe('')
     expect(tasksStore.getTasks()).toHaveLength(1)
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'First' } }) // an empty one would be dropped
     window.NexusMDNav = { view: 'tasks', action: 'new-task' }
     fireEvent(window, new CustomEvent('helm:widget-action', { detail: { action: 'new-task' } }))
     expect(tasksStore.getTasks()).toHaveLength(2)
@@ -152,5 +153,29 @@ describe('TasksView', () => {
     expect(screen.getByText(/Your saved tasks could not be read/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Start a new list' }))
     expect(screen.queryByText(/Your saved tasks could not be read/)).toBeNull()
+  })
+
+  it('a link to a task while the page is already open selects it', () => {
+    seed([T({ id: 'a', title: 'Here', week: NOW }), T({ id: 'x', title: 'Linked', week: PREV })])
+    render(<TasksView/>)
+    act(() => {
+      window.NexusMDNav = { view: 'tasks', pendingFilter: { taskId: 'x' } }
+      window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: 'tasks', filter: { taskId: 'x' } } }))
+    })
+    expect(screen.getByLabelText('Title').value).toBe('Linked')
+    expect(window.NexusMDNav).toBeNull()
+  })
+
+  it('a new task left empty is gone when you move on, one with a title stays', () => {
+    seed([T({ id: 'a', title: 'Existing', week: NOW })])
+    render(<TasksView/>)
+    fireEvent.click(screen.getByRole('button', { name: /New task/ }))
+    expect(tasksStore.getTasks()).toHaveLength(2)
+    fireEvent.click(within(list()).getByText('Existing'))
+    expect(tasksStore.getTasks().map(t => t.title)).toEqual(['Existing'])
+    fireEvent.click(screen.getByRole('button', { name: /New task/ }))
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Kept' } })
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(tasksStore.getTasks().map(t => t.title).sort()).toEqual(['Existing', 'Kept'])
   })
 })
