@@ -51,6 +51,7 @@ export {
   // Confidential AES-GCM crypto
   hashPassword, encryptConfidentialForServer, decryptConfidentialFromServer,
 } from './modules/planner/index.js'
+export * from './modules/tasks/index.js'
 export {
   encodeBundle, decodeBundle, BUNDLE_FORMAT, BUNDLE_FORMAT_ENC, BUNDLE_VERSION, BUNDLE_EXT,
 } from './modules/profiles/bundle.js'
