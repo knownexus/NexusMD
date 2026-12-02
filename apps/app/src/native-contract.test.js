@@ -294,6 +294,30 @@ describe('Home-screen widgets can be read', () => {
     expect(manifest).not.toMatch(/com\.knownexus\.nexus\.TASK_DONE/)
   })
 
+  it('queues what the Tasks widget changes and lets the app take it, ticks included', () => {
+    const plugin = fs.readFileSync(path.join(javaDir, 'HomeWidgetsPlugin.java'), 'utf8')
+    const queue = fs.readFileSync(path.join(javaDir, 'TaskActions.java'), 'utf8')
+    expect(plugin).toMatch(/@PluginMethod\s+public void takeTaskActions/)
+    expect(plugin).toMatch(/TaskActions\.take\(/)
+    expect(plugin).toMatch(/@PluginMethod\s+public void takeDoneTasks/) // kept one release for an older page
+    expect(queue).toMatch(/KEY_TASK_ACTIONS/)
+    for (const op of ['"status"', '"add"', '"tempId"']) expect(queue).toContain(op)
+  })
+
+  it('filters the Tasks widget per widget, with the same filters and labels as the page side', async () => {
+    const { TASK_FILTERS } = await import('./widget-task-filter.js')
+    const filter = fs.readFileSync(path.join(javaDir, 'TaskFilter.java'), 'utf8')
+    const config = fs.readFileSync(path.join(javaDir, 'WidgetConfig.java'), 'utf8')
+    const activity = fs.readFileSync(path.join(javaDir, 'WidgetConfigActivity.java'), 'utf8')
+    const provider = fs.readFileSync(path.join(javaDir, 'TasksWidgetProvider.java'), 'utf8')
+    const layout = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_config.xml')
+    for (const { id, label } of TASK_FILTERS) { expect(filter).toContain(`"${id}"`); expect(filter).toContain(`"${label}"`) }
+    expect(config).toMatch(/id \+ "\.taskFilter"/)
+    expect(layout).toMatch(/@\+id\/config_filter_row/)
+    expect(activity).toMatch(/R\.id\.config_filter/)
+    expect(provider).toMatch(/TaskFilter\.keep\(/)
+  })
+
   it('settings are a full-screen screen with a live preview built by the widget code', () => {
     const activity = fs.readFileSync(path.join(javaDir, 'WidgetConfigActivity.java'), 'utf8')
     const layout = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_config.xml')

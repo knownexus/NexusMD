@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 
 const DIR = path.resolve(import.meta.dirname, '../android/app/src/main/java/com/knownexus/nexus')
 const SRC = path.join(DIR, 'WidgetLayoutMath.java')
-const PLAIN = ['WidgetLayoutMath.java', 'DoneTasks.java']
+const PLAIN = ['WidgetLayoutMath.java', 'DoneTasks.java', 'TaskFilter.java']
 const haveJava = (() => { try { execFileSync('javac', ['-version'], { stdio: 'ignore' }); return true } catch { return false } })()
 
 function run(expr) {
@@ -85,4 +85,13 @@ describe.runIf(haveJava)('labels for Notes and Git rows (compiled)', () => {
     expect(run('WidgetLayoutMath.prLevel("needs") + "," + WidgetLayoutMath.prLevel("changes") + "," + WidgetLayoutMath.prLevel("approved") + "," + WidgetLayoutMath.prLevel("") + "," + WidgetLayoutMath.prLevel(null)')).toBe('2,3,1,0,0')
     expect(run('WidgetLayoutMath.prLabel("needs") + "," + WidgetLayoutMath.prLabel("changes") + "," + WidgetLayoutMath.prLabel("approved") + "," + WidgetLayoutMath.prLabel("x")')).toBe('Needs you,Changes,Approved,')
   })
+})
+
+describe.runIf(haveJava)('TaskFilter (compiled, the same rules as widget-task-filter.js)', () => {
+  const ctx = '"2026-12-02", "2026-W49", "2026-11-30", "2026-12-06"'
+  const keep = (f, due, week) => run(`TaskFilter.keep("${f}", "${due}", "${week}", ${ctx})`)
+  it('today and overdue', () => expect([keep('today', '2026-12-02', ''), keep('today', '2026-11-20', ''), keep('today', '2026-12-03', ''), keep('today', '', '')].join()).toBe('true,true,false,false'))
+  it('this week, by week or by due date', () => expect([keep('week', '', '2026-W49'), keep('week', '2026-12-04', '2026-W48'), keep('week', '', '2026-W48'), keep('week', '2026-12-07', '')].join()).toBe('true,true,false,false'))
+  it('all open and the Inbox', () => expect([keep('open', '', ''), keep('inbox', '', ''), keep('inbox', '', '2026-W49')].join()).toBe('true,true,false'))
+  it('labels', () => expect(run('TaskFilter.label("week") + "|" + TaskFilter.label("x")')).toBe('This week|Today + overdue'))
 })

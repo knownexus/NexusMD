@@ -73,10 +73,14 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
     /** Fills the content from the snapshot (which may be an empty object). */
     abstract Content content(JSONObject snapshot) throws Exception;
 
+    /** The same for one widget's settings (the Tasks widget's filter); most widgets do not need them. */
+    Content content(JSONObject snapshot, WidgetConfig cfg) throws Exception { return content(snapshot); }
+
     static final class Content {
         String big = "";        // the compact tile's number
         String count = "";      // the header's count ("3 open")
         String empty = "";
+        String countLabel = "";  // Tasks: the filter's name, shown before the count ("Today + overdue · 3")
         String label = "", labelOne = ""; // the compact tile's label: "open tasks" / "open task"
         int total = 0;          // everything there is (open tasks, open PRs, notes, links), for "+n more"
         int failed = 0;         // Git: failed builds
@@ -148,7 +152,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         Content c = new Content();
         try {
             String raw = prefs.getString(KEY_SNAPSHOT, null);
-            if (raw != null) c = p.content(new JSONObject(raw));
+            if (raw != null) c = p.content(new JSONObject(raw), cfg);
         } catch (Exception e) {
             c = new Content(); // a snapshot that does not parse draws as empty rather than crashing the launcher
         }
@@ -321,7 +325,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         int open = Math.max(0, c.total - ticked);
         c.total = open;
         c.big = String.valueOf(open);
-        c.count = open + countSuffix;
+        c.count = c.countLabel.isEmpty() ? open + countSuffix : c.countLabel + " · " + open;
     }
 
     private static long updatedAt(Context context) {
