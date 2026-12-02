@@ -2,3 +2,4 @@
 export * from './model.js'
 export * from './views.js'
 export * from './quick-add.js'
+export * from './migrate.js'
