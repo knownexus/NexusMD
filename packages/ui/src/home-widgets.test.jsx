@@ -2,6 +2,10 @@ import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { WidgetHost, WidgetSheet } from './home-widgets.jsx'
+import { weekKey } from '@nexusmd/core'
+import { setPlannerRuntime } from './planner/runtime.js'
+import { tasksStore } from './tasks/tasks-store.js'
+import { memStorage } from './tasks/test-helpers.js'
 
 afterEach(cleanup)
 
@@ -159,5 +163,25 @@ describe('WidgetSheet with a File or folder shortcut', () => {
   it('cannot save one whose target is unusable', () => {
     render(<WidgetSheet open widget={{ id: 'k9', type: 'link', config: { target: 'git' } }} onClose={noop} onSave={noop} onRemove={noop}/>)
     expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true)
+  })
+})
+
+describe('Planner tasks widget', () => {
+  it('lists this week\'s open tasks and those still open from earlier weeks, from the tasks store', () => {
+    const now = weekKey(new Date()), d = new Date(); d.setDate(d.getDate() - 7); const prev = weekKey(d)
+    const T = (o) => ({ status: 'To Do', due: '', priority: '', steps: [], notes: [], order: 0, ...o })
+    setPlannerRuntime({ storage: memStorage({ 'nexusmd.tasks.migrated': '1', 'nexusmd.tasks': JSON.stringify([
+      T({ id: 'a', title: 'This week', week: now }), T({ id: 'b', title: 'Leftover', week: prev }),
+      T({ id: 'c', title: 'Finished', week: now, status: 'Done' }), T({ id: 'd', title: 'Inbox one', week: null }),
+    ]) }), namespace: 'nexusmd', getProfileKey: k => k, pushPref: () => {} })
+    tasksStore.reload()
+    const navTo = vi.fn()
+    render(<WidgetHost widgets={[{ id: 'w', type: 'planner', config: { count: 5 } }]} ctx={{ navTo }} onEdit={() => {}}/>)
+    expect(screen.getByText('This week')).toBeTruthy()
+    expect(screen.getByText('Leftover')).toBeTruthy()
+    expect(screen.queryByText('Finished')).toBeNull()
+    expect(screen.queryByText('Inbox one')).toBeNull()
+    fireEvent.click(screen.getByText('Leftover'))
+    expect(navTo).toHaveBeenCalledWith('tasks', { taskId: 'b' })
   })
 })

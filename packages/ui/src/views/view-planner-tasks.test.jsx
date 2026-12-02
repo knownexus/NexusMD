@@ -13,10 +13,10 @@ const PREV = prevWeekKey()
 const weekStorageKey = (w) => `nexusmd.planner.week.${w}`
 
 let storage
-function Harness({ initial = {} }) {
+function Harness({ initial = {}, onExportDocx }) {
   const [data, setData] = React.useState(initial)
   const [themes, setThemes] = React.useState({})
-  return <PlannerView data={data} setData={setData} themes={themes} setThemes={setThemes} showGlobalNotesTab={false}/>
+  return <PlannerView data={data} setData={setData} themes={themes} setThemes={setThemes} showGlobalNotesTab={false} onExportDocx={onExportDocx}/>
 }
 
 function setup(extra = {}) {
@@ -93,5 +93,17 @@ describe('My tasks reads the tasks store', () => {
     cleanup()
     render(<Harness/>)
     expect(tasksStore.getTasks()).toHaveLength(1)
+  })
+
+  it("exports the week's tasks from the store to Word", () => {
+    setup({ 'nexusmd.tasks.migrated': '1', 'nexusmd.tasks': JSON.stringify([T({ id: 'x', title: 'For the doc', week: NOW })]) })
+    const onExportDocx = vi.fn()
+    render(<Harness onExportDocx={onExportDocx}/>)
+    for (const b of document.querySelectorAll('button.btn.sm.ghost')) {
+      fireEvent.click(b)
+      if (screen.queryByText('Export Word (.docx)')) break
+    }
+    fireEvent.click(screen.getByText('Export Word (.docx)'))
+    expect(onExportDocx.mock.calls[0][0].tasks.map(r => r.task)).toEqual(['For the doc'])
   })
 })

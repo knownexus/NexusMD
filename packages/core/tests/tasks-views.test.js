@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { smartView, inWeek, earlierOpen, sortTasks, weekList, searchTasks, parseQuickAdd, SMART_VIEWS } from '../src/modules/tasks/index.js'
+import { openTaskCount, smartView, inWeek, earlierOpen, sortTasks, weekList, searchTasks, parseQuickAdd, SMART_VIEWS } from '../src/modules/tasks/index.js'
 
 const today = new Date(2026, 11, 2) // Wed, 2026-W49
 const T = (o) => ({ status: 'To Do', due: '', week: null, priority: '', order: 0, steps: [], notes: [], title: '', ...o })
@@ -51,4 +51,9 @@ describe('parseQuickAdd', () => {
     expect(parseQuickAdd('Invoices every month', o)).toEqual({ title: 'Invoices', repeat: { every: 1, unit: 'month' } })
   })
   it('plain text', () => expect(parseQuickAdd('  Just   a task ', o)).toEqual({ title: 'Just a task' }))
+})
+
+it('openTaskCount: open tasks of the week plus those still open from earlier weeks', () => {
+  const ts = [T({ week: '2026-W49' }), T({ week: '2026-W49', status: 'Done' }), T({ week: '2026-W48' }), T({ week: '2026-W50' }), T({})]
+  expect(openTaskCount(ts, '2026-W49')).toBe(2)
 })

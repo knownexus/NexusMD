@@ -6,8 +6,8 @@ import { toast } from './toast.jsx';
 import { createGoogleEvent } from './google-calendar.js';
 import { refreshNow } from './refresh.js';
 import { helmPushPref, effectiveNeedsMe, Flash, Sheet } from './components.jsx';
-import { getIsoYearWeek, getMondayOfDate, getYearWeekForOffset, orderTabs, moveTab, placeTabs, newWidgetsAfterSave } from '@nexusmd/core';
-import { OPEN_SETTINGS_EVENT, loadGlobalNotes, saveGlobalNotes } from '@nexusmd/ui';
+import { getIsoYearWeek, getMondayOfDate, getYearWeekForOffset, orderTabs, moveTab, placeTabs, newWidgetsAfterSave, weekKey, openTaskCount, inWeek, earlierOpen } from '@nexusmd/core';
+import { OPEN_SETTINGS_EVENT, loadGlobalNotes, saveGlobalNotes, tasksStore, useTasks } from '@nexusmd/ui';
 import { HelmData, HelmApi } from './data.jsx';
 import { useProfile, ProfileProvider } from './profile-context.jsx';
 import { useTweaks } from './tweaks-panel.jsx';
@@ -35,7 +35,7 @@ import { scriptRunnerAdapter } from './adapters/api-script-runner.js';
 import { apiHttpAdapter } from './adapters/api-http.js';
 import { secureStorageAdapter } from './adapters/secureStorage.js';
 import { watchOpenedFiles } from './opened-file.js';
-import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, applyDoneTasks, takeDoneTasks, saveDoneTasksToWeek, focusQuickAdd, WIDGET_ACTION_EVENT, takeDoneNotes, saveDoneNotes, NOTES_CHANGED_EVENT } from './home-screen-widgets.js';
+import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, takeDoneTasks, markTasksDone, focusQuickAdd, WIDGET_ACTION_EVENT, takeDoneNotes, saveDoneNotes, NOTES_CHANGED_EVENT } from './home-screen-widgets.js';
 import { deepLinkAdapter } from './adapters/deepLink.js';
 import { registerCloudDeepLink, hydrateCloudTokens } from './cloud-auth.js';
 import { startAppAutoSync } from './sync.js';
@@ -812,6 +812,7 @@ function AppShell() {
 
   // Planner + themes persisted to localStorage
   const [plannerData, setPlannerData] = useState(() => HelmData.PLANNER_NOW);
+  const allTasks = useTasks();
   const [themes, setThemes]           = useState(() => HelmData.THEMES);
 
   const plannerSaveTimer = useRef(null);
@@ -850,10 +851,7 @@ function AppShell() {
 
   // A note becomes a task in this week's planner.
   const addTaskFromNote = React.useCallback((title) => {
-    setPlannerData(prev => ({
-      ...prev,
-      tasks: [...(prev.tasks || []), { id: 't' + Date.now(), task: title, priority: '3 - Medium' }],
-    }));
+    tasksStore.add({ title, priority: '3 - Medium', week: weekKey(new Date()) });
   }, []);
 
   const scheduleOneOnOne = React.useCallback(async (dev, { date, time, duration, points }) => {
@@ -1129,8 +1127,8 @@ function AppShell() {
       return d >= new Date(new Date().setHours(0,0,0,0));
     }).length,
     team:    team.length,
-    planner: (plannerData.tasks||[]).filter(t=>t.status!=='Done').length,
-  }), [workItems, dataVersion, plannerData, team, acknowledgedSet, acknowledgedTestsSet, calendarEvents]);
+    planner: openTaskCount(allTasks, weekKey(new Date())),
+  }), [workItems, dataVersion, allTasks, team, acknowledgedSet, acknowledgedTestsSet, calendarEvents]);
 
   const openWI     = (w) => setDrawer({ kind:'wi',     data:w });
   const openPR     = (p) => setDrawer({ kind:'pr',     data:p });
@@ -1164,10 +1162,11 @@ function AppShell() {
     let notes = [];
     try { notes = loadGlobalNotes() || []; } catch (_) {}
     pushWidgetSnapshot(buildWidgetSnapshot({
-      tasks: plannerData.tasks, notes, prs, builds: HelmData?.BUILDS || [], homeWidgets: widgetsRef.current,
+      tasks: (() => { const w = weekKey(new Date()); return [...inWeek(allTasks, w), ...earlierOpen(allTasks, w)]; })(),
+      notes, prs, builds: HelmData?.BUILDS || [], homeWidgets: widgetsRef.current,
       needsMe: p => effectiveNeedsMe(p, needsMeCriteria),
     }));
-  }, [plannerData, prs, needsMeCriteria]);
+  }, [allTasks, prs, needsMeCriteria]);
   const pushWidgetsRef = useRef(pushWidgets); pushWidgetsRef.current = pushWidgets;
   useEffect(() => {
     if (!homeWidgetsPlugin) return undefined;
@@ -1181,9 +1180,7 @@ function AppShell() {
     if (!homeWidgetsPlugin) return undefined;
     const apply = (ids) => {
       if (!ids.length) return;
-      // This week's stored planner first: the Planner reads it when it opens, over what is in memory.
-      saveDoneTasksToWeek(ids, { yearWeek: getYearWeekForOffset(0), load: loadWeekPlanner, save: saveWeekPlanner });
-      setPlannerData(prev => applyDoneTasks(prev, ids));
+      markTasksDone(ids, tasksStore);
     };
     const applyNotes = (ids) => {
       const weekLabel = `W${getYearWeekForOffset(0).week}`;

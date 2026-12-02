@@ -31,12 +31,12 @@ import { GoogleAuth } from './google-auth.js';
 import { GitHubClient } from './github-client.js';
 import { loadConfidentialConfig, hashPassword } from './confidential.jsx';
 import { loadStoredPlanner, loadStoredThemes, NexusMDData, NexusMDApi } from './data.js';
-import { isTerminalState, adoTypeToHelm, timeAgo, mergeTeamRoster } from '@nexusmd/core';
+import { isTerminalState, adoTypeToHelm, timeAgo, mergeTeamRoster, weekKey, openTaskCount } from '@nexusmd/core';
 import {
   BuildDetail, PRCommitsTab, PRFilesTab, DEFAULT_PROJECT_AREAS,
   ProjectAreasModal, SettField, SetupScreen, LoadingScreen, ProfileMenu, WidgetOrderEditor, Mini,
   CreateWIModal, WIDetail, PersonDetail, DetailDrawer, settInputStyle,
-  THEME_MODES, paletteFor, nextThemeMode,
+  THEME_MODES, paletteFor, nextThemeMode, useTasks,
 } from '@nexusmd/ui';
 import { createAdoHttpAdapter } from './ado-client.js';
 import '@nexusmd/ui/styles.css';
@@ -747,6 +747,7 @@ function App() {
 
   // Planner + themes persisted to localStorage
   const [plannerData, setPlannerData] = useState(() => NexusMDData.PLANNER_NOW);
+  const allTasks = useTasks();
   const [themes, setThemes]           = useState(() => NexusMDData.THEMES);
 
   useEffect(() => {
@@ -1004,8 +1005,8 @@ function App() {
       return d >= new Date(new Date().setHours(0,0,0,0));
     }).length,
     team:    team.length,
-    planner: (plannerData.tasks||[]).filter(t=>t.status!=='Done').length,
-  }), [workItems, dataVersion, plannerData, team, acknowledgedSet, acknowledgedTestsSet, calendarEvents]);
+    planner: openTaskCount(allTasks, weekKey(new Date())),
+  }), [workItems, dataVersion, allTasks, team, acknowledgedSet, acknowledgedTestsSet, calendarEvents]);
 
   const openWI     = (w) => setDrawer({ kind:'wi',     data:w });
   const openPR     = (p) => setDrawer({ kind:'pr',     data:p });

@@ -17,7 +17,7 @@ const snippet = (body) => clip(String(body ?? '').replace(/[#>*`\-]/g, ''), 80)
  * @returns {{ v: 1, updatedAt: number, tasks: {open:number,items:object[]}, notes: {items:object[]}, git: {openPrs:number,failedBuilds:number,items:object[]}, links: object[] }}
  */
 export function buildWidgetSnapshot({ tasks = [], notes = [], prs = [], builds = [], homeWidgets = [], needsMe = () => false, now = Date.now() } = {}) {
-  const open = (Array.isArray(tasks) ? tasks : []).filter(t => t && t.status !== 'Done')
+  const open = (Array.isArray(tasks) ? tasks : []).filter(t => t && t.status !== 'Done' && !t.confidential)
   const activePrs = (Array.isArray(prs) ? prs : []).filter(p => p && p.status === 'active' && !p.draft)
   const failed = (Array.isArray(builds) ? builds : []).filter(b => b && b.status === 'failed')
   const links = []
@@ -99,32 +99,14 @@ export function routeWidgetLink(url, homeWidgets = []) {
   return null
 }
 
-/** This week's planner with the tasks ticked on a widget set to Done; the same object when nothing changes. */
-export function applyDoneTasks(plannerData, ids) {
+/** Marks the tasks ticked on a widget Done in the tasks store; ids it does not know are left. Returns how many changed. */
+export function markTasksDone(ids, store) {
   const want = new Set((Array.isArray(ids) ? ids : []).map(String))
-  const tasks = plannerData && Array.isArray(plannerData.tasks) ? plannerData.tasks : null
-  if (!want.size || !tasks) return plannerData
-  let changed = false
-  const next = tasks.map(t => {
-    if (!t || !want.has(String(t.id)) || t.status === 'Done') return t
-    changed = true
-    return { ...t, status: 'Done' }
-  })
-  return changed ? { ...plannerData, tasks: next } : plannerData
-}
-
-/**
- * Marks the ticked tasks Done in a stored week (`load(year, week)` → { data, themes }, `save(year, week, data, themes)`):
- * the Planner reads that week from storage when it opens, so a tick only in memory would be undone. True when it saved.
- */
-export function saveDoneTasksToWeek(ids, { yearWeek, load, save }) {
-  if (!Array.isArray(ids) || !ids.length || !yearWeek) return false
-  const saved = load(yearWeek.year, yearWeek.week)
-  if (!saved || !saved.data) return false
-  const next = applyDoneTasks(saved.data, ids)
-  if (next === saved.data) return false
-  save(yearWeek.year, yearWeek.week, next, saved.themes || {})
-  return true
+  let n = 0
+  for (const t of store.getTasks()) {
+    if (want.has(String(t.id)) && t.status !== 'Done') { store.setStatus(t.id, 'Done'); n++ }
+  }
+  return n
 }
 
 /** The task ids ticked on a widget since the app last asked (the plugin forgets them once given). Never throws. */
