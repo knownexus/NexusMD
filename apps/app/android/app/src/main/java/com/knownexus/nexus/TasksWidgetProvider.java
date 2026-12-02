@@ -6,7 +6,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.Calendar;
-import java.util.Locale;
 
 /** Open tasks, narrowed by the widget's filter (TaskFilter: Today + overdue, This week, All open, Inbox). */
 public class TasksWidgetProvider extends NexusWidgetProvider {
@@ -27,17 +26,11 @@ public class TasksWidgetProvider extends NexusWidgetProvider {
         JSONObject tasks = snapshot.optJSONObject("tasks");
         if (tasks == null) return c;
 
-        // From the phone's clock (ISO weeks: Monday first, week 1 holds 4 January), so a new day is right before the app runs.
-        Calendar now = Calendar.getInstance();
-        now.setFirstDayOfWeek(Calendar.MONDAY);
-        now.setMinimalDaysInFirstWeek(4);
-        String today = ymd(now);
-        String thisWeek = String.format(Locale.US, "%d-W%02d", now.getWeekYear(), now.get(Calendar.WEEK_OF_YEAR));
-        Calendar monday = (Calendar) now.clone();
-        monday.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY);
-        Calendar sunday = (Calendar) monday.clone();
-        sunday.add(Calendar.DAY_OF_MONTH, 6);
-        String weekStart = ymd(monday), weekEnd = ymd(sunday);
+        // From the phone's clock, so a new day is right before the app runs.
+        Calendar now = TaskFilter.isoNow();
+        String today = TaskFilter.ymd(now), thisWeek = TaskFilter.weekKey(now);
+        String[] bounds = TaskFilter.weekBounds(now);
+        String weekStart = bounds[0], weekEnd = bounds[1];
 
         JSONArray items = array(tasks, "items");
         int shown = 0;
@@ -54,9 +47,5 @@ public class TasksWidgetProvider extends NexusWidgetProvider {
         c.total = shown;
         c.empty = TaskFilter.empty(filter);
         return c;
-    }
-
-    private static String ymd(Calendar d) {
-        return String.format(Locale.US, "%04d-%02d-%02d", d.get(Calendar.YEAR), d.get(Calendar.MONTH) + 1, d.get(Calendar.DAY_OF_MONTH));
     }
 }
