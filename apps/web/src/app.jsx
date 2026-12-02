@@ -36,10 +36,11 @@ import {
   BuildDetail, PRCommitsTab, PRFilesTab, DEFAULT_PROJECT_AREAS,
   ProjectAreasModal, SettField, SetupScreen, LoadingScreen, ProfileMenu, WidgetOrderEditor, Mini,
   CreateWIModal, WIDetail, PersonDetail, DetailDrawer, settInputStyle,
-  THEME_MODES, paletteFor, nextThemeMode, useTasks, TasksView,
+  THEME_MODES, paletteFor, nextThemeMode, useTasks, TasksView, tasksStore, startTaskReminders, intervalNotifier,
 } from '@nexusmd/ui';
 import { createAdoHttpAdapter } from './ado-client.js';
 import '@nexusmd/ui/styles.css';
+import { notificationAdapter } from '@nexusmd/web-adapters';
 
 const adoHttp = createAdoHttpAdapter();
 
@@ -1020,6 +1021,12 @@ function App() {
     };
     window.addEventListener('nexusmd:create-wi', h);
     return () => window.removeEventListener('nexusmd:create-wi', h);
+  }, []);
+  // Task reminders while this tab is open.
+  useEffect(() => {
+    const notifier = intervalNotifier({ send: (title, body, opts) => notificationAdapter.send(title, body, opts) });
+    const stop = startTaskReminders({ store: tasksStore, notifier });
+    return () => { stop(); notifier.stop(); };
   }, []);
 
   useEffect(() => {

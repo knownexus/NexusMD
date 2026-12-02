@@ -5,6 +5,7 @@ import { weekKey } from '@nexusmd/core'
 import { createTasksStore, useTasks } from './tasks-store.js'
 import { NexusMDToastBus } from '../toast.jsx'
 import { TaskDetail } from './task-detail.jsx'
+import { setTaskNotifier } from './task-reminders.js'
 
 const NOW = weekKey(new Date())
 let store
@@ -17,7 +18,7 @@ const T = (o) => ({ id: 'a', title: 'Fix login', status: 'To Do', due: '', prior
 function seed(...tasks) { let saved = tasks; store = createTasksStore({ load: () => saved, save: l => { saved = l; return true } }) }
 const get = () => store.getTasks().find(t => t.id === 'a')
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); setTaskNotifier(null) })
 
 describe('TaskDetail', () => {
   it('sets the status from its buttons', () => {
@@ -113,5 +114,30 @@ describe('TaskDetail', () => {
     seed(T({ week: null }))
     render(<Harness/>)
     expect(screen.queryByRole('button', { name: 'Open in Planner' })).toBeNull()
+  })
+
+  it('says when notifications are off', async () => {
+    setTaskNotifier({ sync() {}, permission: async () => 'denied', openSettings: vi.fn() })
+    seed(T({ due: '2026-12-04', remind: { at: '09:00' } }))
+    render(<Harness/>)
+    expect(await screen.findByText(/^Notifications are off for NexusMD/)).toBeTruthy()
+  })
+
+  it('says a reminder on web or desktop only shows while the app is open', async () => {
+    setTaskNotifier({ sync() {}, whileOpen: true, permission: async () => 'granted' })
+    seed(T({ due: '2026-12-04' }))
+    render(<Harness/>)
+    expect(await screen.findByText('Only while NexusMD is open')).toBeTruthy()
+  })
+
+  it('asks for permission the first time a reminder is set', async () => {
+    const request = vi.fn(async () => 'granted')
+    setTaskNotifier({ sync() {}, permission: async () => 'prompt', request })
+    seed(T({ due: '2026-12-04' }))
+    render(<Harness/>)
+    await act(async () => {})
+    fireEvent.change(screen.getByLabelText('Reminder'), { target: { value: '09:00' } })
+    await act(async () => {})
+    expect(request).toHaveBeenCalledTimes(1)
   })
 })

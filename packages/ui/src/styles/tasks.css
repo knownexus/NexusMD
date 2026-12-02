@@ -106,3 +106,4 @@
 .tk-merge { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--surface-2); }
 .tk-merge-t { flex: 1; min-width: 0; }
 .tk-merge-t small { color: var(--text-muted); font-family: var(--mono); }
+.tk-note { font-size: 11px; color: var(--text-muted); }

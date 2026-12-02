@@ -1,11 +1,13 @@
 // task-detail.jsx — one task, open (mockup A's right panel; its own screen on a phone). Every change is saved at once.
 import React from 'react'
-import { PL_PRIOS, PLANNER_SECTIONS, weekKey, weekKeyMonday } from '@nexusmd/core'
+import { PL_PRIOS, PLANNER_SECTIONS, weekKey, weekKeyMonday, rendererLog, ignore } from '@nexusmd/core'
 import { Icon } from '../icons.jsx'
 import { toast } from '../toast.jsx'
 import { NotesButton, RowNotesModal } from '../planner/planner-notes.jsx'
 import { weekName } from './tasks-rail.jsx'
+import { getTaskNotifier } from './task-reminders.js'
 
+const log = rendererLog('tasks', 'detail')
 const STATUSES = ['To Do', 'In Progress', 'Blocked', 'Done', 'Deferred']
 const CATEGORIES = PLANNER_SECTIONS.find(s => s.id === 'tasks').cols.find(c => c.k === 'category').o
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months']]
@@ -58,6 +60,18 @@ function Steps({ steps, onChange }) {
 
 export function TaskDetail({ task: t, store, onClose, onOpenPlanner }) {
   const [notesOpen, setNotesOpen] = React.useState(false)
+  // Whether reminders can show here: asked of the platform's notifier (see task-reminders.js).
+  const notifier = getTaskNotifier()
+  const [perm, setPerm] = React.useState(null)
+  React.useEffect(() => {
+    let live = true
+    Promise.resolve(notifier?.permission?.()).then(p => { if (live && p) setPerm(p) }).catch(err => ignore(log, 'whether notifications are allowed could not be read, so nothing is said about it', err))
+    return () => { live = false }
+  }, [notifier])
+  const setRemind = (at) => {
+    up({ remind: at ? { at } : null })
+    if (at && perm === 'prompt' && notifier?.request) Promise.resolve(notifier.request()).then(p => p && setPerm(p)).catch(err => ignore(log, 'notification permission could not be asked for; the reminder is kept', err, 'warn'))
+  }
   const up = (patch) => store.update(t.id, patch)
   const currentWeek = weekKey(new Date())
   const choice = repeatChoice(t.repeat)
@@ -86,7 +100,12 @@ export function TaskDetail({ task: t, store, onClose, onOpenPlanner }) {
         <dt><label htmlFor="tk-due">Due</label></dt>
         <dd><input id="tk-due" type="date" value={t.due || ''} onChange={e => up({ due: e.target.value })}/></dd>
         <dt><label htmlFor="tk-remind">Reminder</label></dt>
-        <dd><input id="tk-remind" type="time" disabled={!t.due} value={t.remind?.at || ''} onChange={e => up({ remind: e.target.value ? { at: e.target.value } : null })}/></dd>
+        <dd>
+          <input id="tk-remind" type="time" disabled={!t.due} value={t.remind?.at || ''} onChange={e => setRemind(e.target.value)}/>
+          {perm === 'denied'
+            ? <span className="tk-note">Notifications are off for NexusMD{notifier?.openSettings && <> · <button type="button" className="tk-link" onClick={() => notifier.openSettings()}>Settings</button></>}</span>
+            : notifier?.whileOpen && <span className="tk-note">Only while NexusMD is open</span>}
+        </dd>
         <dt><label htmlFor="tk-prio">Priority</label></dt>
         <dd>
           <select id="tk-prio" value={t.priority || ''} onChange={e => up({ priority: e.target.value })}>

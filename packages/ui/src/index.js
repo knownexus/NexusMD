@@ -204,3 +204,4 @@ export { taskToRow, rowToTaskPatch, diffTaskRows, applyRowDiff } from './tasks/p
 export { EarlierWeeksGroup } from './tasks/earlier-weeks-group.jsx'
 export { navigateToTasks } from './tasks/navigate.js'
 export { TasksView } from './tasks/tasks-view.jsx'
+export { startTaskReminders, intervalNotifier, getTaskNotifier, setTaskNotifier } from './tasks/task-reminders.js'

@@ -7,7 +7,9 @@ import { createGoogleEvent } from './google-calendar.js';
 import { refreshNow } from './refresh.js';
 import { helmPushPref, effectiveNeedsMe, Flash, Sheet } from './components.jsx';
 import { getIsoYearWeek, getMondayOfDate, getYearWeekForOffset, orderTabs, moveTab, placeTabs, newWidgetsAfterSave, weekKey, openTaskCount, inWeek, earlierOpen } from '@nexusmd/core';
-import { OPEN_SETTINGS_EVENT, loadGlobalNotes, saveGlobalNotes, tasksStore, useTasks, TasksView } from '@nexusmd/ui';
+import { OPEN_SETTINGS_EVENT, loadGlobalNotes, saveGlobalNotes, tasksStore, useTasks, TasksView, startTaskReminders } from '@nexusmd/ui';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { capacitorNotifier, listenForReminderTaps } from './task-notifier.js';
 import { HelmData, HelmApi } from './data.jsx';
 import { useProfile, ProfileProvider } from './profile-context.jsx';
 import { useTweaks } from './tweaks-panel.jsx';
@@ -1200,6 +1202,13 @@ function AppShell() {
     // A hint only: taking clears the pending ticks, so none is applied twice.
     const sub = homeWidgetsPlugin.addListener?.('widgetTaskDone', () => take());
     return () => { document.removeEventListener('visibilitychange', onShow); Promise.resolve(sub).then(s => s?.remove?.()); };
+  }, []);
+  // Task reminders as phone notifications (they show with the app closed); a tap opens the task.
+  useEffect(() => {
+    if (!homeWidgetsPlugin) return undefined; // native only, like the widgets
+    const stop = startTaskReminders({ store: tasksStore, notifier: capacitorNotifier(LocalNotifications) });
+    const sub = listenForReminderTaps(LocalNotifications, (taskId) => window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: 'tasks', filter: { taskId } } })));
+    return () => { stop(); Promise.resolve(sub).then(s => s?.remove?.()); };
   }, []);
   const openWidgetLink = useRef(null);
   useEffect(() => {
