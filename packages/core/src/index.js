@@ -65,7 +65,7 @@ export {
 export { reconcileItem } from './modules/sync/reconcile.js'
 export { encryptSync, decryptSync } from './modules/sync/crypto.js'
 export {
-  plannerCollection, notesCollection, teamCustomCollection, teamRemovedCollection, tweaksCollection,
+  plannerCollection, notesCollection, tasksCollection, teamCustomCollection, teamRemovedCollection, tweaksCollection,
   listsCollection, CorruptLocalError, quarantine as quarantineStored,
 } from './modules/sync/collections.js'
 export { readJsonKeepingDamaged, listDamagedCopies, discardDamagedCopy } from './modules/sync/damaged-copy.js'

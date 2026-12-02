@@ -54,6 +54,7 @@ export const isSkippedKey = (key) => SYNC_SKIP.some(re => re.test(key))
 const CONTENT_NEVER_SYNC = [
   /\.planner\.week\./,
   /\.planner\.globalNotes/,
+  /\.tasks$/,
   /\.planner\.versions$/,
   /\.calendar\.events(?:\.|$)/,
   /\.lists(?:\.|$)/,
@@ -68,6 +69,7 @@ const NEVER_SYNC = [
   // Device-local state: queued unsent mutations (must not replay on another device), large
   // virtual-file blobs, SAF folder URIs that mean nothing elsewhere, and migration markers.
   /^(?:nexusmd|helm)\.(?:p\.[^.]+\.)?offlineQueue$/,
+  /^(?:nexusmd|helm)\.(?:p\.[^.]+\.)?tasks\.(?:migrated|migrationLog|bannerDismissed|reminded)$/,
   /\.android\.(?:editorfs|apifs):/,
   /\.android\.editor\.safFolders$/,
   /^(?:nexusmd|helm)\.(?:p\.[^.]+\.)?(?:migrated|planner\.legacyMigrated)$/,
@@ -140,6 +142,7 @@ export const COLLECTIONS = Object.freeze([
   { name: /^json_editor_documents$/, path: null },
   { name: /^regex_tester_documents$/, path: null },
   { name: /^dbManager\.savedQueries$/, path: null },
+  { name: /^tasks$/, path: null },
 ].map(Object.freeze))
 
 // nexusmd values the app writes on its own (token refreshes, seen flags, collapsed state,

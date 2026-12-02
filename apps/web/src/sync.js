@@ -5,7 +5,7 @@
 // Key-match: web's NexusDataProvider passes getProfileKey: (k) => k (identity),
 // so the five synced collections resolve to the bare keys web actually uses
 // (nexusmd.planner.week.*, nexusmd.planner.globalNotes, nexusmd.team.custom,
-// nexusmd.team.removed, nexusmd.tweaks).
+// nexusmd.team.removed, nexusmd.tweaks, nexusmd.tasks).
 import { createSyncController } from '@nexusmd/core';
 import { domDispatch, domSubscribeForeground, domSubscribeChange } from '@nexusmd/web-adapters';
 import { webCloudProviders } from './cloud-auth.js'

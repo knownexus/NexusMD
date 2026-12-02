@@ -132,6 +132,14 @@ export function notesCollection({ storage, getProfileKey, namespace }) {
   });
 }
 
+// Tasks (one array at `${namespace}.tasks`), merged per task like notes.
+export function tasksCollection({ storage, getProfileKey, namespace }) {
+  return singletonCollection({
+    id: 'tasks', bareKey: `${namespace}.tasks`,
+    merge: (b, l, r) => mergeRows(b, l, r, 'id'), storage, getProfileKey, namespace,
+  });
+}
+
 export function teamCustomCollection({ storage, getProfileKey, namespace }) {
   return singletonCollection({
     id: 'team-custom', bareKey: `${namespace}.team.custom`,

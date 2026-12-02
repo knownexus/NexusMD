@@ -93,6 +93,21 @@ describe('createSyncController', () => {
     expect(JSON.parse(dst.getItem('nexusmd.planner.globalNotes'))).toEqual([{ id: 'n1', body: 'x' }]);
   });
 
+  it('carries tasks in a local bundle', async () => {
+    const keyStore = { get: async () => 'a'.repeat(64), set: async () => {}, remove: async () => {} };
+    const mk = (storage) => createSyncController({
+      storage, namespace: 'nexusmd', getProfileKey: k => k, getActiveProfileId: () => 'p1',
+      providers: [], keyStore, deviceIdPrefix: 'test',
+      dispatch: () => {}, subscribeForeground: () => () => {}, subscribeChange: () => () => {},
+    });
+    const src = memStorage({ 'nexusmd.tasks': JSON.stringify([{ id: 't1', title: 'x' }]) });
+    const text = await mk(src).exportLocalBundle();
+    const dst = memStorage();
+    const r = await mk(dst).importLocalBundle(text);
+    expect(r.collections).toContain('tasks');
+    expect(JSON.parse(dst.getItem('nexusmd.tasks'))).toEqual([{ id: 't1', title: 'x' }]);
+  });
+
   it('coalesces overlapping syncOnce calls (controller-level singleFlight)', async () => {
     const c = ctrl({ providers: [{ id: 'gdrive', label: 'Drive', isConnected: () => true }] });
     await c.setSyncPassphrase('pw');

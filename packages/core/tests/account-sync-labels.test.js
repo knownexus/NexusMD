@@ -14,6 +14,7 @@ describe('describeSyncItem', () => {
     ['nexusmd:p.P1.calendar.events#e1', JSON.stringify({ id: 'e1', title: 'Standup' }), 'Calendar event: Standup'],
     ['nexusmd:p.P1.dbManager.savedQueries#q', JSON.stringify({ id: 'q', name: 'All patients' }), 'Saved query: All patients'],
     ['nexusmd:p.P1.lists#l1', undefined, 'List'],
+    ['nexusmd:p.P1.tasks#t1', JSON.stringify({ id: 't1', title: 'Fix login' }), 'Task: Fix login'],
     ['p.P1.ado.org', undefined, 'Azure DevOps organisation'],
     ['p.P1.github.repos', undefined, 'GitHub repositories'],
     ['p.P1.jira.apiToken', undefined, 'Jira API token'],
