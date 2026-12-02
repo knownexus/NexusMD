@@ -191,7 +191,8 @@ export function collectCarryItems(prevData, sections) {
   const out = [];
   if (!prevData) return out;
   sections.forEach(sec => {
-    if (sec.type !== 'table') return;
+    // My tasks is not carried: a task keeps its week and shows in this week's "Still open from earlier weeks".
+    if (sec.type !== 'table' || sec.id === 'tasks') return;
     const dateCol = sec.cols.find(c => c.t === 'date');
     const mainCol = sec.cols.find(c => c.main) || sec.cols[0];
     (prevData[sec.id] || []).forEach(r => {

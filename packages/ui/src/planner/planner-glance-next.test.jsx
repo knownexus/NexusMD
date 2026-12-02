@@ -34,3 +34,15 @@ describe('Planner group cards', () => {
     expect(document.querySelector('.gg-next')).toBeNull()
   })
 })
+
+describe('collectCarryItems', () => {
+  it('leaves My tasks out (tasks keep their own week) but still offers other sections', async () => {
+    const { collectCarryItems } = await import('./planner-glance.jsx')
+    const { PLANNER_SECTIONS } = await import('@nexusmd/core')
+    const prev = {
+      tasks: [{ id: 't', task: 'Task', status: 'To Do' }],
+      meetSched: [{ id: 'm', meeting: 'Standup', status: 'To Do' }],
+    }
+    expect(collectCarryItems(prev, PLANNER_SECTIONS).map(i => i.section.id)).toEqual(['meetSched'])
+  })
+})
