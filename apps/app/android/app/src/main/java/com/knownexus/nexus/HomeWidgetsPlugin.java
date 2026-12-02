@@ -71,7 +71,22 @@ public class HomeWidgetsPlugin extends Plugin {
         call.resolve(r);
     }
 
-    /** The task ids ticked on the widget since the last call; they are forgotten once given. */
+    /**
+     * What the Tasks widget changed since the last call (its sheet's status changes and quick adds, then its ticks as Done),
+     * forgotten once given. The page applies them in order (applyWidgetActions).
+     */
+    @PluginMethod
+    public void takeTaskActions(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            r.put("actions", new JSArray(TaskActions.take(getContext()).toString()));
+        } catch (Exception e) {
+            r.put("actions", new JSArray());
+        }
+        call.resolve(r);
+    }
+
+    /** The task ids ticked on the widget since the last call; they are forgotten once given (kept for an older page). */
     @PluginMethod
     public void takeDoneTasks(PluginCall call) {
         SharedPreferences prefs = getContext().getSharedPreferences(NexusWidgetProvider.PREFS, Context.MODE_PRIVATE);

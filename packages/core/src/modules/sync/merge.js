@@ -8,6 +8,31 @@ const eq = (a, b) => contentHash(a) === contentHash(b)
 const asArray = (v) => (Array.isArray(v) ? v : [])
 const byId = (arr, idKey) => { const m = new Map(); for (const r of asArray(arr)) m.set(r[idKey], r); return m }
 
+// Tasks: like mergeRows, but when the same task differs on both sides the newer edit (updatedAt) wins instead of
+// keeping both. With no base (a device's first sync) that is what stops two devices that each moved the same Planner
+// rows from ending with copies; a deleted moved task is a { id, deleted, updatedAt } marker, so a newer deletion wins.
+export function mergeTaskRows(base, local, remote) {
+  const b = byId(base, 'id'), l = byId(local, 'id'), r = byId(remote, 'id')
+  const newer = (x, y) => (String(y?.updatedAt || '') > String(x?.updatedAt || '') ? y : x)
+  const merged = []
+  for (const id of new Set([...l.keys(), ...r.keys(), ...b.keys()])) {
+    const bv = b.get(id), lv = l.get(id), rv = r.get(id)
+    const lChanged = !eq(lv ?? null, bv ?? null)
+    const rChanged = !eq(rv ?? null, bv ?? null)
+    if (lv && rv) {
+      if (eq(lv, rv)) merged.push(lv)
+      else if (bv && !lChanged) merged.push(rv)
+      else if (bv && !rChanged) merged.push(lv)
+      else merged.push(newer(lv, rv))
+    } else if (lv && !rv) {
+      if (!bv || lChanged) merged.push(lv)              // a local add, or edited here after the other side deleted it
+    } else if (!lv && rv) {
+      if (!bv || rChanged) merged.push(rv)
+    }
+  }
+  return { merged, conflicts: [] }
+}
+
 export function mergeRows(base, local, remote, idKey = 'id') {
   const b = byId(base, idKey), l = byId(local, idKey), r = byId(remote, idKey)
   const ids = new Set([...l.keys(), ...r.keys(), ...b.keys()])

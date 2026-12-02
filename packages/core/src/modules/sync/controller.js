@@ -7,7 +7,7 @@ import { startAutoSync } from './auto.js';
 import { singleFlight } from './single-flight.js';
 import { exportBundle, importBundle } from './local-bundle.js';
 import {
-  plannerCollection, notesCollection, teamCustomCollection,
+  plannerCollection, notesCollection, tasksCollection, teamCustomCollection,
   teamRemovedCollection, tweaksCollection, listsCollection,
 } from './collections.js';
 import { hashPassword } from '../planner/confidential.js';
@@ -46,7 +46,7 @@ export function createSyncController({
   const buildCollections = () => {
     const opts = { storage, getProfileKey, namespace };
     return [
-      plannerCollection(opts), notesCollection(opts),
+      plannerCollection(opts), notesCollection(opts), tasksCollection(opts),
       teamCustomCollection(opts), teamRemovedCollection(opts), tweaksCollection(opts),
       listsCollection(opts),
     ];

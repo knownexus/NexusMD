@@ -1,6 +1,6 @@
 // collections.js — sync collection adapters. Each adapter enumerates/reads/writes
 // a localStorage-backed data type and names its core merge strategy.
-import { mergePlannerWeek, mergeRows, mergeSet, mergeKeyVal, mergeLists } from './merge.js';
+import { mergePlannerWeek, mergeRows, mergeTaskRows, mergeSet, mergeKeyVal, mergeLists } from './merge.js';
 import { rendererLog, ignore } from '../../log.js';
 
 const log = rendererLog('sync', 'collections');
@@ -129,6 +129,14 @@ export function notesCollection({ storage, getProfileKey, namespace }) {
   return singletonCollection({
     id: 'notes', bareKey: `${namespace}.planner.globalNotes`,
     merge: (b, l, r) => mergeRows(b, l, r, 'id'), storage, getProfileKey, namespace,
+  });
+}
+
+// Tasks (one array at `${namespace}.tasks`), merged per task; the newer edit wins (mergeTaskRows).
+export function tasksCollection({ storage, getProfileKey, namespace }) {
+  return singletonCollection({
+    id: 'tasks', bareKey: `${namespace}.tasks`,
+    merge: (b, l, r) => mergeTaskRows(b, l, r), storage, getProfileKey, namespace,
   });
 }
 

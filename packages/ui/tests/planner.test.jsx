@@ -275,9 +275,10 @@ describe('promoted planner storage helpers (shared web + app)', () => {
   it('checkConfidentialReminders surfaces an overdue confidential row', () => {
     const storage = makeEnumerableStorage()
     withProvider(<div />, { storage, getProfileKey: (k) => `p.${k}`, namespace: 'helm' })
-    saveWeekPlanner(2026, 26, { tasks: [{ id: 'r1', _reminderDate: '2020-01-01' }] }, {})
+    // My tasks rows in week data are the pre-move backup (locked tasks' reminders come from the tasks list), so another section.
+    saveWeekPlanner(2026, 26, { teamNotes: [{ id: 'r1', _reminderDate: '2020-01-01' }] }, {})
     const due = checkConfidentialReminders()
     expect(due.length).toBeGreaterThanOrEqual(1)
-    expect(due[0]).toMatchObject({ rowId: 'r1', sectionId: 'tasks', reminderDate: '2020-01-01' })
+    expect(due[0]).toMatchObject({ rowId: 'r1', sectionId: 'teamNotes', reminderDate: '2020-01-01' })
   })
 })

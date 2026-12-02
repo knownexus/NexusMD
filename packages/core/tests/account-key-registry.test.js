@@ -112,6 +112,15 @@ describe('profiles and active profile', () => {
     expect(reg.toStorageKey('activeProfileId')).toBe(`${ns}.activeProfileId`)
   })
 
+  it('task markers stay on the device; tasks never sync on helm', () => {
+    for (const k of ['migrated', 'migrationLog', 'bannerDismissed', 'reminded']) {
+      expect(desktop().classify(`nexusmd.p.A.tasks.${k}`)).toBeNull()
+      expect(android().classify(`helm.p.1.tasks.${k}`)).toBeNull()
+    }
+    expect(android().classify('helm.p.1.tasks')).toBeNull()
+    expect(android().classify('helm.tasks')).toBeNull()
+  })
+
   it('migration markers are not synced', () => {
     expect(android().classify('helm.migrated')).toBeNull()
     expect(android().classify('helm.planner.legacyMigrated')).toBeNull()
@@ -470,7 +479,7 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
     const want = {
       'planner.globalNotes': null, 'planner.versions': null, 'calendar.events': null, lists: 'lists',
       'timelog.v1': 'entries', md_documents: 'docs', json_editor_documents: null,
-      regex_tester_documents: null, 'dbManager.savedQueries': null,
+      regex_tester_documents: null, 'dbManager.savedQueries': null, tasks: null,
     }
     expect(COLLECTIONS).toHaveLength(Object.keys(want).length)
     for (const [name, path] of Object.entries(want)) {

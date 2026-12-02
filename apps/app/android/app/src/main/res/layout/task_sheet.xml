@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Tasks widget's quick sheet (TaskSheetActivity): a status picker for one task, or a quick add. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/task_sheet_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:id="@+id/task_sheet_card" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="bottom" android:orientation="vertical" android:clickable="true" android:focusable="true"
+        android:background="@drawable/task_sheet_bg" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="8dp" android:paddingBottom="18dp">
+        <View android:layout_width="36dp" android:layout_height="4dp" android:layout_gravity="center_horizontal" android:layout_marginBottom="10dp"
+            android:background="@color/config_border" />
+        <TextView android:id="@+id/task_sheet_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="15sp" android:textStyle="bold" android:textColor="@color/config_text" android:maxLines="2" android:ellipsize="end" />
+        <TextView android:id="@+id/task_sheet_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:layout_marginBottom="10dp" android:textSize="12sp" android:textColor="@color/config_muted" />
+
+        <LinearLayout android:id="@+id/task_sheet_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <TextView android:id="@+id/task_sheet_todo" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+                android:layout_margin="3dp" android:gravity="center" android:background="@drawable/task_sheet_chip" android:text="To Do"
+                android:textSize="13sp" android:textColor="@color/config_text" />
+                <TextView android:id="@+id/task_sheet_progress" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+                android:layout_margin="3dp" android:gravity="center" android:background="@drawable/task_sheet_chip" android:text="In Progress"
+                android:textSize="13sp" android:textColor="@color/config_text" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <TextView android:id="@+id/task_sheet_blocked" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+                android:layout_margin="3dp" android:gravity="center" android:background="@drawable/task_sheet_chip" android:text="Blocked"
+                android:textSize="13sp" android:textColor="@color/config_text" />
+                <TextView android:id="@+id/task_sheet_deferred" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+                android:layout_margin="3dp" android:gravity="center" android:background="@drawable/task_sheet_chip" android:text="Deferred"
+                android:textSize="13sp" android:textColor="@color/config_text" />
+            </LinearLayout>
+            <TextView android:id="@+id/task_sheet_done" android:layout_width="match_parent" android:layout_height="44dp" android:layout_margin="3dp"
+                android:gravity="center" android:background="@drawable/task_sheet_done" android:text="✓ Done" android:textSize="14sp"
+                android:textStyle="bold" android:textColor="#FFFFFFFF" />
+            <TextView android:id="@+id/task_sheet_open" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="6dp"
+                android:gravity="center" android:text="Open in NexusMD ›" android:textSize="13.5sp" android:textColor="@color/config_accent" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/task_sheet_add" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <EditText android:id="@+id/task_sheet_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp"
+                android:hint="Task title" android:inputType="textCapSentences" android:imeOptions="actionDone" android:singleLine="true"
+                android:textSize="14sp" android:textColor="@color/config_text" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <TextView android:id="@+id/task_sheet_week_this" android:layout_width="wrap_content" android:layout_height="34dp"
+                android:layout_margin="3dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:background="@drawable/task_sheet_chip"
+                android:text="This week" android:textSize="12.5sp" android:textColor="@color/config_text" />
+                <TextView android:id="@+id/task_sheet_week_inbox" android:layout_width="wrap_content" android:layout_height="34dp"
+                android:layout_margin="3dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:background="@drawable/task_sheet_chip"
+                android:text="Inbox" android:textSize="12.5sp" android:textColor="@color/config_text" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <TextView android:id="@+id/task_sheet_due_today" android:layout_width="wrap_content" android:layout_height="34dp"
+                android:layout_margin="3dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:background="@drawable/task_sheet_chip"
+                android:text="Today" android:textSize="12.5sp" android:textColor="@color/config_text" />
+                <TextView android:id="@+id/task_sheet_due_tomorrow" android:layout_width="wrap_content" android:layout_height="34dp"
+                android:layout_margin="3dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:background="@drawable/task_sheet_chip"
+                android:text="Tomorrow" android:textSize="12.5sp" android:textColor="@color/config_text" />
+                <TextView android:id="@+id/task_sheet_due_pick" android:layout_width="wrap_content" android:layout_height="34dp"
+                android:layout_margin="3dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:background="@drawable/task_sheet_chip"
+                android:text="Pick date…" android:textSize="12.5sp" android:textColor="@color/config_text" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="8dp">
+                <TextView android:id="@+id/task_sheet_p1" android:layout_width="wrap_content" android:layout_height="34dp"
+                android:layout_margin="3dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:background="@drawable/task_sheet_chip"
+                android:text="P1" android:textSize="12.5sp" android:textColor="@color/config_text" />
+                <TextView android:id="@+id/task_sheet_p2" android:layout_width="wrap_content" android:layout_height="34dp"
+                android:layout_margin="3dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:background="@drawable/task_sheet_chip"
+                android:text="P2" android:textSize="12.5sp" android:textColor="@color/config_text" />
+                <TextView android:id="@+id/task_sheet_p3" android:layout_width="wrap_content" android:layout_height="34dp"
+                android:layout_margin="3dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:background="@drawable/task_sheet_chip"
+                android:text="P3" android:textSize="12.5sp" android:textColor="@color/config_text" />
+                <TextView android:id="@+id/task_sheet_p4" android:layout_width="wrap_content" android:layout_height="34dp"
+                android:layout_margin="3dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:gravity="center" android:background="@drawable/task_sheet_chip"
+                android:text="P4" android:textSize="12.5sp" android:textColor="@color/config_text" />
+            </LinearLayout>
+            <Button android:id="@+id/task_sheet_add_btn" android:layout_width="match_parent" android:layout_height="46dp" android:background="@drawable/config_button"
+                android:text="Add task" android:textAllCaps="false" android:textSize="14.5sp" android:textStyle="bold" android:textColor="@color/config_accent_fg" />
+            <TextView android:id="@+id/task_sheet_more" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="6dp"
+                android:gravity="center" android:text="More options in NexusMD ›" android:textSize="13.5sp" android:textColor="@color/config_accent" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { notesCollection, plannerCollection, teamCustomCollection, teamRemovedCollection, tweaksCollection } from '../src/index.js'
+import { tasksCollection, notesCollection, plannerCollection, teamCustomCollection, teamRemovedCollection, tweaksCollection } from '../src/index.js'
 
 function memStorage(seed = {}) {
   const m = new Map(Object.entries(seed))
@@ -11,6 +11,19 @@ function memStorage(seed = {}) {
   }
 }
 const opts = (seed) => ({ storage: memStorage(seed), getProfileKey: k => k.replace('nexusmd.', 'nexusmd.p.p1.'), namespace: 'nexusmd' })
+
+describe('tasksCollection', () => {
+  it('reads the tasks array and merges edits to different tasks from both sides', () => {
+    const c = tasksCollection(opts({ 'nexusmd.p.p1.tasks': JSON.stringify([{ id: 't1', title: 'a' }]) }))
+    expect(c.id).toBe('tasks')
+    expect(c.listLocal()).toEqual(['data'])
+    expect(c.readLocal('data')).toEqual([{ id: 't1', title: 'a' }])
+    const base = [{ id: 't1', title: 'a' }, { id: 't2', title: 'b' }]
+    const { merged, conflicts } = c.merge(base, [{ id: 't1', title: 'mine' }, { id: 't2', title: 'b' }], [{ id: 't1', title: 'a' }, { id: 't2', title: 'theirs' }], { from: 'B', prefer: 'local' })
+    expect(merged).toEqual([{ id: 't1', title: 'mine' }, { id: 't2', title: 'theirs' }])
+    expect(conflicts).toEqual([])
+  })
+})
 
 describe('notesCollection', () => {
   it('reads/writes the globalNotes array and merges by id (keep-both)', () => {

@@ -14,6 +14,7 @@ final class WidgetConfig {
     int textSize = TEXT_MEDIUM;
     int maxRows = 0;         // 0 = as many as fit
     boolean showHeader = true;
+    String taskFilter = TaskFilter.TODAY; // Tasks only: which open tasks it lists (TaskFilter)
 
     static WidgetConfig load(Context context, int id) {
         SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -24,18 +25,20 @@ final class WidgetConfig {
         c.textSize = Math.max(TEXT_SMALL, Math.min(TEXT_LARGE, p.getInt(id + ".text", TEXT_MEDIUM)));
         c.maxRows = Math.max(0, Math.min(NexusWidgetProvider.ROWS, p.getInt(id + ".rows", 0)));
         c.showHeader = p.getBoolean(id + ".header", true);
+        c.taskFilter = TaskFilter.normalise(p.getString(id + ".taskFilter", TaskFilter.TODAY));
         return c;
     }
 
     void save(Context context, int id) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(id + ".theme", theme).putInt(id + ".opacity", opacity).putInt(id + ".text", textSize)
-            .putInt(id + ".rows", maxRows).putBoolean(id + ".header", showHeader).apply();
+            .putInt(id + ".rows", maxRows).putBoolean(id + ".header", showHeader)
+            .putString(id + ".taskFilter", taskFilter).apply();
     }
 
     static void delete(Context context, int id) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .remove(id + ".theme").remove(id + ".opacity").remove(id + ".text").remove(id + ".rows").remove(id + ".header").apply();
+            .remove(id + ".theme").remove(id + ".opacity").remove(id + ".text").remove(id + ".rows").remove(id + ".header").remove(id + ".taskFilter").apply();
     }
 
     /** Row text size in sp. */

@@ -294,6 +294,53 @@ describe('Home-screen widgets can be read', () => {
     expect(manifest).not.toMatch(/com\.knownexus\.nexus\.TASK_DONE/)
   })
 
+  it('queues what the Tasks widget changes and lets the app take it, ticks included', () => {
+    const plugin = fs.readFileSync(path.join(javaDir, 'HomeWidgetsPlugin.java'), 'utf8')
+    const queue = fs.readFileSync(path.join(javaDir, 'TaskActions.java'), 'utf8')
+    expect(plugin).toMatch(/@PluginMethod\s+public void takeTaskActions/)
+    expect(plugin).toMatch(/TaskActions\.take\(/)
+    expect(plugin).toMatch(/@PluginMethod\s+public void takeDoneTasks/) // kept one release for an older page
+    expect(queue).toMatch(/KEY_TASK_ACTIONS/)
+    for (const op of ['"status"', '"add"', '"tempId"']) expect(queue).toContain(op)
+  })
+
+  it('filters the Tasks widget per widget, with the same filters and labels as the page side', async () => {
+    const { TASK_FILTERS } = await import('./widget-task-filter.js')
+    const filter = fs.readFileSync(path.join(javaDir, 'TaskFilter.java'), 'utf8')
+    const config = fs.readFileSync(path.join(javaDir, 'WidgetConfig.java'), 'utf8')
+    const activity = fs.readFileSync(path.join(javaDir, 'WidgetConfigActivity.java'), 'utf8')
+    const provider = fs.readFileSync(path.join(javaDir, 'TasksWidgetProvider.java'), 'utf8')
+    const layout = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_config.xml')
+    for (const { id, label } of TASK_FILTERS) { expect(filter).toContain(`"${id}"`); expect(filter).toContain(`"${label}"`) }
+    expect(config).toMatch(/id \+ "\.taskFilter"/)
+    expect(layout).toMatch(/@\+id\/config_filter_row/)
+    expect(activity).toMatch(/R\.id\.config_filter/)
+    expect(provider).toMatch(/TaskFilter\.keep\(/)
+  })
+
+  it('opens a quick sheet over the home screen from a task row and from +', () => {
+    const sheet = fs.readFileSync(path.join(javaDir, 'TaskSheetActivity.java'), 'utf8')
+    const layout = read('android', 'app', 'src', 'main', 'res', 'layout', 'task_sheet.xml')
+    // Not exported (only the widget's own PendingIntents open it), off the Recents list, translucent over the launcher.
+    expect(manifest).toMatch(/android:name="\.TaskSheetActivity"[^>]*android:exported="false"/)
+    expect(manifest).toMatch(/android:name="\.TaskSheetActivity"[^>]*android:excludeFromRecents="true"/)
+    expect(manifest).toMatch(/android:name="\.TaskSheetActivity"[^>]*android:theme="@style\/TaskSheetTheme"/)
+    expect(java).toMatch(/new Intent\(context, TaskSheetActivity\.class\)/)
+    expect(java).toMatch(/TaskSheetActivity\.MODE_STATUS/)
+    expect(java).toMatch(/TaskSheetActivity\.MODE_ADD/)
+    // Extras are not part of a PendingIntent's identity: the task in the data keeps two widgets' rows apart.
+    expect(java).toMatch(/intent\.setData\(Uri\.parse\("nexusmd:\/\/sheet\/" \+ mode/)
+    // Changes go through the queue (and the snapshot), never straight into the page's data.
+    expect(sheet).toMatch(/TaskActions\.addStatus\(/)
+    expect(sheet).toMatch(/TaskActions\.addTask\(/)
+    expect(sheet).toContain('nexusmd://widget/tasks/open?id=')
+    expect(sheet).toContain('nexusmd://widget/tasks/new')
+    for (const s of ['To Do', 'In Progress', 'Blocked', 'Deferred']) expect(sheet).toContain(`"${s}"`)
+    for (const p of ['1 - Critical', '2 - High', '3 - Medium', '4 - Low']) expect(sheet).toContain(`"${p}"`)
+    for (const text of ['New task', 'Add task', 'This week', 'Inbox', 'Today', 'Tomorrow', 'Pick date…', 'Open in NexusMD ›', 'More options in NexusMD ›', '✓ Done'])
+      expect(layout + sheet).toContain(text)
+  })
+
   it('settings are a full-screen screen with a live preview built by the widget code', () => {
     const activity = fs.readFileSync(path.join(javaDir, 'WidgetConfigActivity.java'), 'utf8')
     const layout = read('android', 'app', 'src', 'main', 'res', 'layout', 'widget_config.xml')

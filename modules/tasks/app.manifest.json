@@ -1,0 +1,10 @@
+{
+  "id": "tasks",
+  "label": "Tasks",
+  "productName": "NexusMD Tasks",
+  "order": 17,
+  "nav": [{ "id": "tasks", "label": "Tasks", "icon": "check-circle" }],
+  "entries": {
+    "renderer": "src/renderer/index.js"
+  }
+}

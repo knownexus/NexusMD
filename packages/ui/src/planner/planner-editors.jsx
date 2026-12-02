@@ -139,7 +139,18 @@ export function LockedRowNotice({ onUnlockRequest, reminderDate, hint }) {
 }
 
 // ── Variant A: refined inline table ──────────────────────────
-export function InlineTable({ section, rows, setRows, sessionUnlocked, onUnlockRequest, onLockRow, onUnlockRow, highlightedRowId, meetingOptions }) {
+// Extra per-row buttons a section adds beside Delete (My tasks: Remove from week, Open in Tasks).
+function RowActionButtons({ actions, row, labelled }) {
+  if (!actions?.length) return null;
+  return actions.map(a => (
+    <button key={a.title} type="button" className={labelled ? 'btn sm ghost' : 'btn icon ghost sm'} title={a.title}
+      onClick={e => { e.stopPropagation(); a.onClick(row); }}>
+      <Icon name={a.icon} size={12}/>{labelled ? ' ' + a.title : null}
+    </button>
+  ));
+}
+
+export function InlineTable({ section, rows, setRows, sessionUnlocked, onUnlockRequest, onLockRow, onUnlockRow, highlightedRowId, meetingOptions, rowActions }) {
   const [dragId, setDragId] = useStatePE(null);
   const [dropId, setDropId] = useStatePE(null);
   const [justAdded, setJustAdded] = useStatePE(null);
@@ -193,6 +204,7 @@ export function InlineTable({ section, rows, setRows, sessionUnlocked, onUnlockR
                 {r._confidential && <HintControl row={r} onUpdate={v => updateRow(r.id, { _hint: v })}/>}
                 {r._confidential && <ReminderControl row={r} onUpdate={v => updateRow(r.id, { _reminderDate: v || undefined })}/>}
                 <LockRowControls row={r} sessionUnlocked={sessionUnlocked} onLockRow={onLockRow} onUnlockRow={onUnlockRow}/>
+                <RowActionButtons actions={rowActions} row={r}/>
                 <button className="btn icon ghost sm" title="Delete row" onClick={() => deleteRow(r.id)} style={{ color: 'var(--danger)' }}><Icon name="trash" size={12}/></button>
               </td>
             </tr>
@@ -218,7 +230,7 @@ export function InlineTable({ section, rows, setRows, sessionUnlocked, onUnlockR
 }
 
 // ── Variant B: quick-add bar + list rows ─────────────────────
-export function QuickAddList({ section, rows, setRows, sessionUnlocked, onUnlockRequest, onLockRow, onUnlockRow }) {
+export function QuickAddList({ section, rows, setRows, sessionUnlocked, onUnlockRequest, onLockRow, onUnlockRow, rowActions }) {
   const [text, setText] = useStatePE('');
   const [openId, setOpenId] = useStatePE(null);
   const [notesFor, setNotesFor] = useStatePE(null);
@@ -333,6 +345,7 @@ export function QuickAddList({ section, rows, setRows, sessionUnlocked, onUnlock
                   {r._confidential
                     ? <button className="btn sm ghost" style={{ color: 'var(--accent)' }} onClick={() => onUnlockRow && onUnlockRow(r.id)}><Icon name="lock" size={11}/> Remove lock</button>
                     : <button className="btn sm ghost" onClick={() => onLockRow && onLockRow(r.id)}><Icon name="lock" size={11}/> Lock entry</button>}
+                  <RowActionButtons actions={rowActions} row={r} labelled/>
                   <button className="btn sm ghost" style={{ color: 'var(--danger)' }} onClick={() => deleteRow(r.id)}><Icon name="trash" size={12}/> Delete</button>
                 </div>
               </div>
@@ -355,7 +368,7 @@ export function QuickAddList({ section, rows, setRows, sessionUnlocked, onUnlock
 }
 
 // ── Variant C: read table + edit drawer ──────────────────────
-export function DrawerTable({ section, rows, setRows, sessionUnlocked, onUnlockRequest, onLockRow, onUnlockRow }) {
+export function DrawerTable({ section, rows, setRows, sessionUnlocked, onUnlockRequest, onLockRow, onUnlockRow, rowActions }) {
   const [openId, setOpenId] = useStatePE(null);
   const [notesFor, setNotesFor] = useStatePE(null);
   const updateRow = (id, patch) => setRows(rows.map(r => r.id === id ? { ...r, ...patch } : r));
@@ -462,6 +475,7 @@ export function DrawerTable({ section, rows, setRows, sessionUnlocked, onUnlockR
               )}
             </div>
             <div className="pl-drawer-foot">
+              <RowActionButtons actions={rowActions} row={openRow} labelled/>
               <button className="btn sm ghost" style={{ color: 'var(--danger)' }} onClick={() => deleteRow(openRow.id)}><Icon name="trash" size={12}/> Delete</button>
               {openRow._confidential
                 ? <button className="btn sm ghost" style={{ color: 'var(--accent)' }} onClick={() => onUnlockRow && onUnlockRow(openRow.id)}><Icon name="lock" size={11}/> Remove lock</button>
@@ -527,12 +541,12 @@ export function EowGrid({ value, onChange }) {
 // ── Section card wrapper (header lock controls match the old UI) ──
 export function SectionCard({ section, data, setData, themes, setThemes, entryStyle,
                        isConfidential, sessionUnlocked, onMarkConfidential, onRemoveConfidential, onUnlockRequest,
-                       onLockRow, onUnlockRow, highlightedRowId, meetingOptions, domId }) {
+                       onLockRow, onUnlockRow, highlightedRowId, meetingOptions, domId, rowActions, footer }) {
   const locked = isConfidential && !sessionUnlocked;
   const rows = section.type === 'table' ? (data[section.id] || []) : null;
   const openCount = rows ? rows.filter(r => PL_OPEN(r.status || '')).length : null;
   const setRows = v => setData(d => ({ ...d, [section.id]: v }));
-  const entryProps = { section, rows, setRows, sessionUnlocked, onUnlockRequest, onLockRow, onUnlockRow, highlightedRowId, meetingOptions };
+  const entryProps = { section, rows, setRows, sessionUnlocked, onUnlockRequest, onLockRow, onUnlockRow, highlightedRowId, meetingOptions, rowActions };
   return (
     <div className="card pl-section" id={domId} data-screen-label={section.title}>
       <div className="card-head">
@@ -588,6 +602,7 @@ export function SectionCard({ section, data, setData, themes, setThemes, entrySt
             </div>
           )}
           {section.type === 'eow' && <EowGrid value={data[section.id] || { well: '', didNot: '', carry: '' }} onChange={v => setData(d => ({ ...d, [section.id]: v }))}/>}
+          {footer}
         </div>
       )}
     </div>

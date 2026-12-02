@@ -2,7 +2,7 @@ import React from 'react'
 import { Icon } from '../icons.jsx'
 import { NotificationBanner, Sheet } from '../app-components.jsx'
 import { getPlannerRuntime } from '../planner/runtime.js'
-import { PLANNER_SECTIONS, PL_GROUPS, plSectionGroup, getIsoWeek, getYearWeekForOffset, fmtDateShort, buildEmptyPlannerData, hasMeaningfulPlannerData, PL_OPEN, plIsOverdueYmd, rendererLog, ignore } from '@nexusmd/core'
+import { PLANNER_SECTIONS, PL_GROUPS, plSectionGroup, getIsoWeek, getYearWeekForOffset, fmtDateShort, buildEmptyPlannerData, hasMeaningfulPlannerData, PL_OPEN, plIsOverdueYmd, rendererLog, ignore, inWeek, earlierOpen, importLateRows, weekKeyToOffset } from '@nexusmd/core'
 import { plNewRow, plScrollToEl } from '../planner/primitives.jsx'
 import { WorkItemCtxLayer, GlobalNotesView, loadGlobalNotes, saveGlobalNotes } from '../planner/planner-notes.jsx'
 import { SectionCard } from '../planner/planner-editors.jsx'
@@ -19,6 +19,11 @@ import {
 } from '../planner/planner-modals.jsx'
 import { plannerExportDocx as _defaultExportDocx } from '../planner/docx.js'
 import { InHeader } from '../page-head.jsx'
+import { tasksStore, useTasks } from '../tasks/tasks-store.js'
+import { loadMigrationLog, saveMigrationLog } from '../tasks/tasks-storage.js'
+import { taskToRow, diffTaskRows, applyRowDiff } from '../tasks/planner-adapter.js'
+import { EarlierWeeksGroup } from '../tasks/earlier-weeks-group.jsx'
+import { navigateToTasks } from '../tasks/navigate.js'
 
 const log = rendererLog('planner', 'view')
 
@@ -89,6 +94,49 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
 
   useEffect(() => { latestRef.current = { data, themes, weekOffset } })
 
+  // "My tasks" comes from the tasks store (the week's own `tasks` array is the pre-move backup and is left alone).
+  // The editors, glance and notes panel get the week data with the week's tasks as rows; their row edits become
+  // store calls and only the other keys they change go back into the week data.
+  const tasks = useTasks()
+  const shownWeek = (() => { const { year, week } = getYearWeekForOffset(weekOffset); return `${year}-W${String(week).padStart(2, '0')}` })()
+  const weekRows = useMemo(() => inWeek(tasks, shownWeek).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(taskToRow), [tasks, shownWeek])
+  const earlierCount = weekOffset === 0 ? earlierOpen(tasks, shownWeek).length : 0
+  const viewData = useMemo(() => ({ ...data, tasks: weekRows }), [data, weekRows])
+  const viewRef = useRef(viewData)
+  viewRef.current = viewData
+  const setViewData = useCallback((u) => {
+    const prev = viewRef.current
+    const next = (typeof u === 'function' ? u(prev) : u) || {}
+    if (next.tasks !== prev.tasks) applyRowDiff(tasksStore, diffTaskRows(prev.tasks, next.tasks || []), shownWeekRef.current)
+    const changed = Object.keys({ ...prev, ...next }).filter(k => k !== 'tasks' && next[k] !== prev[k])
+    viewRef.current = { ...next, tasks: viewRef.current.tasks }
+    if (changed.length) setData(d => {
+      const out = { ...d }
+      for (const k of changed) { if (k in next) out[k] = next[k]; else delete out[k] }
+      return out
+    })
+  }, [setData])
+  const shownWeekRef = useRef(shownWeek)
+  shownWeekRef.current = shownWeek
+
+  // Task rows in the week data the move has not seen (a week imported or restored since) become tasks, once. Only for
+  // the week whose data is loaded: when the week changes, `data` still holds the week left until the load below runs.
+  const loadedWeekRef = useRef(null)
+  useEffect(() => {
+    if (loadedWeekRef.current !== shownWeek) return
+    const rows = Array.isArray(data.tasks) ? data.tasks : []
+    if (!rows.length) return
+    // getAll(): deletion markers count, so a deleted moved task does not come back from its old row.
+    const all = tasksStore.getAll()
+    const have = new Set(all.map(t => t.id))
+    const fresh = rows.filter(r => r && !have.has(r.id))
+    if (!fresh.length) return
+    const log = loadMigrationLog()
+    const res = importLateRows(all, log, shownWeek, fresh)
+    if (res.log.length !== log.length) saveMigrationLog(res.log)
+    if (res.added) tasksStore.replaceAll(res.tasks)
+  }, [data.tasks, shownWeek])
+
   useEffect(() => {
     return () => {
       clearTimeout(saveTimer.current)
@@ -105,7 +153,15 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   useEffect(() => {
     const nav = window.NexusMDNav
     if (nav?.view === 'planner') {
-      if (nav.pendingFilter) {
+      const pf = nav.pendingFilter
+      if (pf && typeof pf === 'object' && pf.week) {
+        // From the Tasks page: a week, and maybe one of its tasks to point at.
+        setWeekOffset(weekKeyToOffset(pf.week))
+        const g = plSectionGroup('tasks')
+        if (g) setActiveGroup(g.id)
+        setTimeout(() => plScrollToEl('sec-tasks'), 80)
+        if (pf.taskId) { setHighlightedRowId(pf.taskId); setTimeout(() => setHighlightedRowId(null), 2500) }
+      } else if (nav.pendingFilter) {
         const g = plSectionGroup(nav.pendingFilter)
         if (g) setActiveGroup(g.id)
         setTimeout(() => plScrollToEl('sec-' + nav.pendingFilter), 80)
@@ -141,6 +197,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     readyToSave.current = false
     const { year, week } = getYearWeekForOffset(weekOffset)
     const saved = loadWeekPlanner(year, week)
+    loadedWeekRef.current = `${year}-W${String(week).padStart(2, '0')}`
 
     if (isFirstLoad.current) {
       isFirstLoad.current = false
@@ -179,6 +236,12 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     setCarryDismissed(false)
     setTimeout(() => { readyToSave.current = true }, 60)
   }, [weekOffset, plannerSyncRev])
+
+  // A week with tasks (or, this week, tasks still open from earlier ones) is not an empty week: its sections show.
+  // After the week load above, so a week just opened is checked once it has been read.
+  useEffect(() => {
+    if (isNewWeek && (weekRows.length > 0 || earlierCount > 0)) setIsNewWeek(false)
+  }, [isNewWeek, weekRows.length, earlierCount, weekOffset, plannerSyncRev])
 
   useEffect(() => {
     if (!readyToSave.current) return
@@ -237,10 +300,10 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   }
   const handleLockRow = (sectionId, rowId) => {
     if (!confCfg.hash) { setPendingMarkRow({ sectionId, rowId }); setModal('setpw') }
-    else setData(d => ({ ...d, [sectionId]: (d[sectionId] || []).map(r => r.id === rowId ? { ...r, _confidential: true } : r) }))
+    else setViewData(d => ({ ...d, [sectionId]: (d[sectionId] || []).map(r => r.id === rowId ? { ...r, _confidential: true } : r) }))
   }
   const handleUnlockRow = (sectionId, rowId) => {
-    setData(d => ({ ...d, [sectionId]: (d[sectionId] || []).map(r => r.id === rowId ? { ...r, _confidential: false } : r) }))
+    setViewData(d => ({ ...d, [sectionId]: (d[sectionId] || []).map(r => r.id === rowId ? { ...r, _confidential: false } : r) }))
   }
   const handlePasswordSaved = (hash) => {
     const newCfg = { hash, sections: pendingMark ? [...confCfg.sections, pendingMark] : confCfg.sections }
@@ -248,7 +311,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     setPendingMark(null)
     if (pendingMarkRow) {
       const { sectionId, rowId } = pendingMarkRow
-      setData(d => ({ ...d, [sectionId]: (d[sectionId] || []).map(r => r.id === rowId ? { ...r, _confidential: true } : r) }))
+      setViewData(d => ({ ...d, [sectionId]: (d[sectionId] || []).map(r => r.id === rowId ? { ...r, _confidential: true } : r) }))
       setPendingMarkRow(null)
     }
   }
@@ -266,11 +329,11 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   const { year: cYear, week: cWeek } = getYearWeekForOffset(weekOffset)
   const currentHasData = weeksWithData.has(`${cYear}-W${String(cWeek).padStart(2, '0')}`)
   const lockedRowCount = useMemo(() => PLANNER_SECTIONS.reduce((n, s) =>
-    n + (s.type === 'table' ? (data[s.id] || []).filter(r => r._confidential && !unlockedSections.has(s.id)).length : 0), 0), [data, unlockedSections])
+    n + (s.type === 'table' ? (viewData[s.id] || []).filter(r => r._confidential && !unlockedSections.has(s.id)).length : 0), 0), [viewData, unlockedSections])
   const lockedCount = confCfg.sections.filter(id => !unlockedSections.has(id)).length + lockedRowCount
 
   const exportJson = () => {
-    const payload = { data, themes, exportedAt: new Date().toISOString(), weekYear: cYear, weekNumber: cWeek }
+    const payload = { data: viewData, themes, exportedAt: new Date().toISOString(), weekYear: cYear, weekNumber: cWeek }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -376,13 +439,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   }, [confCfg, unlockedSections])
 
   const addTaskFromNote = (title) => {
-    const sec = PLANNER_SECTIONS.find(s => s.id === 'tasks')
-    setData(d => {
-      const base = isNewWeek ? buildEmptyPlannerData() : { ...d }
-      base.tasks = [...(base.tasks || []), plNewRow(sec, { task: title, priority: '3 - Medium' })]
-      return base
-    })
-    if (isNewWeek) { setThemes({}); setIsNewWeek(false) }
+    tasksStore.add({ title, priority: '3 - Medium', week: shownWeek })
     showFlash(`Added as a task in ${weekLabel.short}.`)
   }
 
@@ -391,6 +448,8 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     if (!text || !captureType) return
     if (captureType === 'note') {
       setGNotes(prev => [...prev, { id: 'n' + Date.now(), text, status: 'open', createdAt: new Date().toISOString() }])
+    } else if (captureType === 'task') {
+      tasksStore.add({ title: text, priority: '3 - Medium', week: shownWeek })
     } else {
       const secMap = { task: ['tasks', 'task'], meeting: ['meetSched', 'meeting'], wi: ['workItemsPlan', 'title'] }
       const [secId, field] = secMap[captureType]
@@ -419,11 +478,21 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     onUnlockRow: (rowId) => handleUnlockRow(sectionId, rowId),
   })
 
+  const taskRowActions = [
+    { icon: 'inbox', title: 'Remove from week', onClick: (row) => tasksStore.setWeek(row.id, null) },
+    { icon: 'popout', title: 'Open in Tasks', onClick: (row) => navigateToTasks({ taskId: row.id }) },
+  ]
+  const tasksLocked = (t) => t.confidential && !unlockedSections.has('tasks')
   const renderSection = (sec) => (
-    <SectionCard key={sec.id} section={sec} data={data} setData={setData} themes={themes} setThemes={setThemes}
+    <SectionCard key={sec.id} section={sec} data={viewData} setData={setViewData} themes={themes} setThemes={setThemes}
       entryStyle={entryMode} domId={'sec-' + sec.id}
       highlightedRowId={highlightedRowId}
       meetingOptions={sec.id === 'meetNotes' ? (data.meetSched || []) : null}
+      rowActions={sec.id === 'tasks' ? taskRowActions : undefined}
+      footer={sec.id === 'tasks' && weekOffset === 0 ? (
+        <EarlierWeeksGroup tasks={tasks} week={shownWeek} today={new Date()} isLocked={tasksLocked}
+          onMove={id => tasksStore.setWeek(id, shownWeek)} onOpen={id => navigateToTasks({ taskId: id })}/>
+      ) : null}
       {...sectionProps(sec.id)}/>
   )
 
@@ -461,7 +530,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
       g.ids.forEach(id => {
         const sec = PLANNER_SECTIONS.find(s => s.id === id)
         if (!sec || sec.type !== 'table') return
-        const rows = data[id] || []
+        const rows = viewData[id] || []
         const dc = sec.cols.find(c => c.t === 'date')
         rows.forEach(r => {
           if (!rowVisible(sec, r)) return
@@ -472,15 +541,15 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
       stats[g.id] = { counts, hasAlert, secLockedHere }
     })
     return stats
-  }, [data, confCfg, unlockedSections, rowVisible])
+  }, [viewData, confCfg, unlockedSections, rowVisible])
 
   const glance = (
     <React.Fragment>
-      <GlanceView data={data} themes={themes} sections={PLANNER_SECTIONS} groups={PL_GROUPS}
+      <GlanceView data={viewData} themes={themes} sections={PLANNER_SECTIONS} groups={PL_GROUPS}
         onOpenGroup={openGroup} onOpenSection={openSection} rowVisible={rowVisible}
         carryCount={showCarryBanner ? carryItems.length : 0} onOpenCarry={() => setModal('carry')}/>
       <div style={{ marginTop: 12 }}>
-        <PlannerNotesPanel data={data} setData={setData} sections={PLANNER_SECTIONS} rowVisible={rowVisible} />
+        <PlannerNotesPanel data={viewData} setData={setViewData} sections={PLANNER_SECTIONS} rowVisible={rowVisible} />
       </div>
     </React.Fragment>
   )
@@ -518,8 +587,8 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
 
   const handleExportDocx = () => {
     const dateStr = new Date().toISOString().slice(0, 10)
-    if (onExportDocx) onExportDocx(data, themes, dateStr)
-    else _defaultExportDocx(data, themes, dateStr)
+    if (onExportDocx) onExportDocx(viewData, themes, dateStr)
+    else _defaultExportDocx(viewData, themes, dateStr)
   }
 
   const headerActions = (

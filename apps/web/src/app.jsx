@@ -31,15 +31,16 @@ import { GoogleAuth } from './google-auth.js';
 import { GitHubClient } from './github-client.js';
 import { loadConfidentialConfig, hashPassword } from './confidential.jsx';
 import { loadStoredPlanner, loadStoredThemes, NexusMDData, NexusMDApi } from './data.js';
-import { isTerminalState, adoTypeToHelm, timeAgo, mergeTeamRoster } from '@nexusmd/core';
+import { isTerminalState, adoTypeToHelm, timeAgo, mergeTeamRoster, weekKey, openTaskCount } from '@nexusmd/core';
 import {
   BuildDetail, PRCommitsTab, PRFilesTab, DEFAULT_PROJECT_AREAS,
   ProjectAreasModal, SettField, SetupScreen, LoadingScreen, ProfileMenu, WidgetOrderEditor, Mini,
   CreateWIModal, WIDetail, PersonDetail, DetailDrawer, settInputStyle,
-  THEME_MODES, paletteFor, nextThemeMode,
+  THEME_MODES, paletteFor, nextThemeMode, useTasks, TasksView, tasksStore, startTaskReminders, intervalNotifier,
 } from '@nexusmd/ui';
 import { createAdoHttpAdapter } from './ado-client.js';
 import '@nexusmd/ui/styles.css';
+import { notificationAdapter } from '@nexusmd/web-adapters';
 
 const adoHttp = createAdoHttpAdapter();
 
@@ -124,6 +125,7 @@ const NAV_SECONDARY = [
   { id: 'triage',    label: 'Triage',    icon: 'inbox'    },
   { id: 'team',      label: 'Team',      icon: 'team'     },
   { id: 'planner',   label: 'Planner',   icon: 'planner'  },
+  { id: 'tasks',     label: 'Tasks',     icon: 'check-circle' },
   { id: 'settings',  label: 'Settings',  icon: 'settings' },
   { id: 'markdown', label: 'Markdown', icon: 'doc'     },
 ];
@@ -747,6 +749,7 @@ function App() {
 
   // Planner + themes persisted to localStorage
   const [plannerData, setPlannerData] = useState(() => NexusMDData.PLANNER_NOW);
+  const allTasks = useTasks();
   const [themes, setThemes]           = useState(() => NexusMDData.THEMES);
 
   useEffect(() => {
@@ -1004,8 +1007,8 @@ function App() {
       return d >= new Date(new Date().setHours(0,0,0,0));
     }).length,
     team:    team.length,
-    planner: (plannerData.tasks||[]).filter(t=>t.status!=='Done').length,
-  }), [workItems, dataVersion, plannerData, team, acknowledgedSet, acknowledgedTestsSet, calendarEvents]);
+    planner: openTaskCount(allTasks, weekKey(new Date())),
+  }), [workItems, dataVersion, allTasks, team, acknowledgedSet, acknowledgedTestsSet, calendarEvents]);
 
   const openWI     = (w) => setDrawer({ kind:'wi',     data:w });
   const openPR     = (p) => setDrawer({ kind:'pr',     data:p });
@@ -1018,6 +1021,12 @@ function App() {
     };
     window.addEventListener('nexusmd:create-wi', h);
     return () => window.removeEventListener('nexusmd:create-wi', h);
+  }, []);
+  // Task reminders while this tab is open.
+  useEffect(() => {
+    const notifier = intervalNotifier({ send: (title, body, opts) => notificationAdapter.send(title, body, opts) });
+    const stop = startTaskReminders({ store: tasksStore, notifier });
+    return () => { stop(); notifier.stop(); };
   }, []);
 
   useEffect(() => {
@@ -1175,6 +1184,7 @@ function App() {
             {view==='planner' && (
               <PlannerView data={plannerData} setData={setPlannerData} themes={themes} setThemes={setThemes} onExportDocx={plannerExportDocx}/>
             )}
+            {view==='tasks' && <TasksView/>}
             {view==='markdown' && <MarkdownViewer/>}
             {view==='settings' && (
               <SettingsView

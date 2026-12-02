@@ -12,9 +12,11 @@
 import React from 'react';
 import {
   rendererLog, ignore, WIDGET_CONFIG_TYPES, pageLabel, widgetShown, moveWidget, readTarget, shortcutTitle, shortcutSub, shortcutIcon, LINK_UNAVAILABLE,
+  weekKey, inWeek, earlierOpen, isOpen, sortTasks,
 } from '@nexusmd/core';
 import { Sheet as DefaultSheet } from './app-components.jsx';
 import { Icon } from './icons.jsx';
+import { useTasks } from './tasks/tasks-store.js';
 import { Card, TimeWidget, NotesWidget, LatestBuild, LatestTest } from './dashboard-interactive-widgets.jsx';
 import { TargetPicker } from './target-picker.jsx';
 
@@ -35,6 +37,20 @@ function Row({ title, sub, onClick }) {
 }
 const Empty = ({ text }) => <div className="m-row-sub" style={{ padding: 16 }}>{text}</div>;
 const nav = (x, ...a) => x.navTo?.(...a);
+
+// This week's open tasks and those still open from earlier weeks, live from the tasks store.
+function PlannerTasksCard({ c, x }) {
+  const tasks = useTasks();
+  const week = weekKey(new Date());
+  const open = sortTasks([...inWeek(tasks, week), ...earlierOpen(tasks, week)].filter(t => isOpen(t) && !t.confidential && (t.title || '').trim()), new Date());
+  return (
+    <Card icon="planner" title="Planner tasks" meta={open.length} onMore={() => nav(x, 'tasks')}>
+      {open.length === 0 ? <Empty text="No open tasks."/> : open.slice(0, c.count).map(t => (
+        <Row key={t.id} title={t.title} sub={[t.status, t.due].filter(Boolean).join(' · ')} onClick={() => nav(x, 'tasks', { taskId: t.id })}/>
+      ))}
+    </Card>
+  );
+}
 
 // A File-or-folder shortcut. One the host cannot open here (its repo is not on this device, its document is
 // gone) is greyed, and tapping it says why instead of going anywhere.
@@ -140,16 +156,7 @@ const WIDGET_RENDERERS = {
     },
   },
   planner: {
-    render: (c, x) => {
-      const open = arr((x.plannerData || {}).tasks).filter(t => t.status !== 'Done' && (t.task || '').trim());
-      return (
-        <Card icon="planner" title="Planner tasks" meta={open.length} onMore={() => nav(x, 'planner')}>
-          {open.length === 0 ? <Empty text="No open tasks."/> : open.slice(0, c.count).map((t, i) => (
-            <Row key={t.id || i} title={t.task} sub={[t.status, t.due].filter(Boolean).join(' · ')} onClick={() => nav(x, 'planner')}/>
-          ))}
-        </Card>
-      );
-    },
+    render: (c, x) => <PlannerTasksCard c={c} x={x}/>,
   },
   lists: {
     // Shows every list. A widget pinned to one list (config.listId) whose list has since been deleted shows a

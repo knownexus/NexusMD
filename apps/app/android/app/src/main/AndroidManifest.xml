@@ -141,6 +141,11 @@
             </intent-filter>
         </activity>
 
+        <!-- The Tasks widget's quick sheet (set a status, add a task) over the home screen. Not exported: only the widget's own
+             PendingIntents open it; its own task and kept off Recents so it never brings the app's screen with it. -->
+        <activity android:name=".TaskSheetActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@style/TaskSheetTheme"
+            android:taskAffinity="" android:launchMode="singleInstance" android:windowSoftInputMode="adjustResize" />
+
         <!-- Ticks from the Tasks widget's checkboxes. Not exported: only the widget's own PendingIntents reach it. -->
         <receiver android:name=".TaskTickReceiver" android:exported="false" />
 

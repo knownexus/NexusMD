@@ -33,7 +33,7 @@ import java.util.List;
  * Data is the snapshot the page last pushed (HomeWidgetsPlugin). A tap opens nexusmd://widget/<kind>; a row of the Links
  * widget opens nexusmd://widget/link?id=<Home widget id>, + opens nexusmd://widget/<kind>/new; routeWidgetLink() turns
  * them back into navigation. On Android 12+ a Tasks row has a checkbox: ticking it records the task as done (DoneTasks)
- * until the app takes it.
+ * until the app takes it. A Tasks row and the Tasks + open the quick sheet (TaskSheetActivity) instead of the app.
  */
 public abstract class NexusWidgetProvider extends AppWidgetProvider {
 
@@ -73,10 +73,14 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
     /** Fills the content from the snapshot (which may be an empty object). */
     abstract Content content(JSONObject snapshot) throws Exception;
 
+    /** The same for one widget's settings (the Tasks widget's filter); most widgets do not need them. */
+    Content content(JSONObject snapshot, WidgetConfig cfg) throws Exception { return content(snapshot); }
+
     static final class Content {
         String big = "";        // the compact tile's number
         String count = "";      // the header's count ("3 open")
         String empty = "";
+        String countLabel = "";  // Tasks: the filter's name, shown before the count ("Today + overdue · 3")
         String label = "", labelOne = ""; // the compact tile's label: "open tasks" / "open task"
         int total = 0;          // everything there is (open tasks, open PRs, notes, links), for "+n more"
         int failed = 0;         // Git: failed builds
@@ -148,7 +152,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         Content c = new Content();
         try {
             String raw = prefs.getString(KEY_SNAPSHOT, null);
-            if (raw != null) c = p.content(new JSONObject(raw));
+            if (raw != null) c = p.content(new JSONObject(raw), cfg);
         } catch (Exception e) {
             c = new Content(); // a snapshot that does not parse draws as empty rather than crashing the launcher
         }
@@ -188,7 +192,8 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
             v.setTextColor(R.id.widget_add, accent);
             v.setInt(R.id.widget_add, "setBackgroundResource", addBg);
             v.setContentDescription(R.id.widget_add, isTasks ? "Add task" : isNotes ? "New note" : "git".equals(p.kind()) ? "Open pull requests" : "Pin a link");
-            v.setOnClickPendingIntent(R.id.widget_add, p.tap(context, p.kind() + "/new", 9));
+            // Tasks' + opens the quick sheet to add a task over the home screen; the others open the app.
+            v.setOnClickPendingIntent(R.id.widget_add, isTasks ? sheet(context, TaskSheetActivity.MODE_ADD, null, 9) : p.tap(context, p.kind() + "/new", 9));
         }
 
         if (tier == Tier.COMPACT) {
@@ -292,7 +297,9 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
                 v.setTextColor(ROW_M[i], muted);
                 v.setTextViewTextSize(ROW_M[i], TypedValue.COMPLEX_UNIT_SP, sp - 1);
             }
-            v.setOnClickPendingIntent(ROW[i], p.tap(context, c.rowLinks[i] != null ? c.rowLinks[i] : p.kind(), 10 + i));
+            // A task row opens the quick sheet (set its status, or open it in the app); other rows open the app.
+            if (isTasks && c.ids[i] != null) v.setOnClickPendingIntent(ROW[i], sheet(context, TaskSheetActivity.MODE_STATUS, c.ids[i], 10 + i));
+            else v.setOnClickPendingIntent(ROW[i], p.tap(context, c.rowLinks[i] != null ? c.rowLinks[i] : p.kind(), 10 + i));
         }
 
         // Footer (large): when the data was pushed, and how many rows are not shown or a way in.
@@ -321,7 +328,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         int open = Math.max(0, c.total - ticked);
         c.total = open;
         c.big = String.valueOf(open);
-        c.count = open + countSuffix;
+        c.count = c.countLabel.isEmpty() ? open + countSuffix : c.countLabel + " · " + open;
     }
 
     private static long updatedAt(Context context) {
@@ -340,6 +347,18 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         // One request code per kind and slot, so the system does not hand one widget another's intent.
         int code = (kind().hashCode() & 0xffff) * 16 + slot;
         return PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Opens the Tasks quick sheet (TaskSheetActivity) for one task (status) or to add one (add). */
+    static PendingIntent sheet(Context context, String mode, String taskId, int slot) {
+        Intent intent = new Intent(context, TaskSheetActivity.class)
+            .putExtra(TaskSheetActivity.EXTRA_MODE, mode)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        if (taskId != null) intent.putExtra(TaskSheetActivity.EXTRA_ID, taskId);
+        // Extras are not part of a PendingIntent's identity, so the data names the task: otherwise row i of every Tasks
+        // widget would share one PendingIntent and could open another widget's task.
+        intent.setData(Uri.parse("nexusmd://sheet/" + mode + "/" + (taskId == null ? "" : Uri.encode(taskId))));
+        return PendingIntent.getActivity(context, 200 + slot, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     /** Redraws every placed widget of every kind. */

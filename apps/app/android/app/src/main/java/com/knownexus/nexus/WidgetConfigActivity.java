@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProviderInfo;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -56,6 +57,10 @@ public class WidgetConfigActivity extends Activity {
         segments(R.id.config_text, new Object[] { WidgetConfig.TEXT_SMALL, WidgetConfig.TEXT_MEDIUM, WidgetConfig.TEXT_LARGE },
             config.textSize, v -> config.textSize = (Integer) v);
         segments(R.id.config_rows, new Object[] { 0, 3, 5, 8 }, config.maxRows, v -> config.maxRows = (Integer) v);
+        // Tasks only: which open tasks the widget lists.
+        boolean tasks = provider instanceof TasksWidgetProvider;
+        findViewById(R.id.config_filter_row).setVisibility(tasks ? View.VISIBLE : View.GONE);
+        if (tasks) segments(R.id.config_filter, TaskFilter.IDS, config.taskFilter, v -> config.taskFilter = (String) v);
 
         SeekBar opacity = findViewById(R.id.config_opacity);
         opacity.setMax(16); // 20..100 % in steps of 5

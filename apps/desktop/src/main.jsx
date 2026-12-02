@@ -9,7 +9,7 @@ import {
   Icon, CardFrame, NexusDataProvider, ToastHost,
   TweaksPanel, TweakSection, TweakRadio, TweakToggle, TweakButton,
   THEME_MODES, paletteFor, ProfileGate, AccountGate, toast, listenForPins, OPEN_SETTINGS_EVENT,
-  HeaderSlotContext,
+  HeaderSlotContext, tasksStore, startTaskReminders, intervalNotifier,
 } from '@nexusmd/ui'
 import { startQueueFlushing } from './offline-queue-app.js'
 import { isBareStandalone, effectiveSidebar, ICON_RAIL_WIDTH, sidebarGroups, shortcutNav, SIDEBAR_BREAKPOINT, toggledSidebar, mountedViews } from './layout.js'
@@ -278,6 +278,12 @@ function App() {
   offViewsRef.current = offViews
 
   const active = ALL_NAV.find(n => n.id === view) || ALL_NAV[0]
+  // Task reminders while the app is running (minimised to the tray counts).
+  React.useEffect(() => {
+    const notifier = intervalNotifier({ send: (title, body, opts) => notificationAdapter.send(title, body, opts) })
+    const stop = startTaskReminders({ store: tasksStore, notifier })
+    return () => { stop(); notifier.stop() }
+  }, [])
   React.useEffect(() => {
     const handler = e => {
       takeWaitingNavigation()   // heard live, so nothing is left waiting

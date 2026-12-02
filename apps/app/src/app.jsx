@@ -6,8 +6,10 @@ import { toast } from './toast.jsx';
 import { createGoogleEvent } from './google-calendar.js';
 import { refreshNow } from './refresh.js';
 import { helmPushPref, effectiveNeedsMe, Flash, Sheet } from './components.jsx';
-import { getIsoYearWeek, getMondayOfDate, getYearWeekForOffset, orderTabs, moveTab, placeTabs, newWidgetsAfterSave } from '@nexusmd/core';
-import { OPEN_SETTINGS_EVENT, loadGlobalNotes, saveGlobalNotes } from '@nexusmd/ui';
+import { getIsoYearWeek, getMondayOfDate, getYearWeekForOffset, orderTabs, moveTab, placeTabs, newWidgetsAfterSave, weekKey, openTaskCount, applyWidgetActions, rendererLog } from '@nexusmd/core';
+import { OPEN_SETTINGS_EVENT, loadGlobalNotes, saveGlobalNotes, tasksStore, useTasks, TasksView, startTaskReminders } from '@nexusmd/ui';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { capacitorNotifier, listenForReminderTaps } from './task-notifier.js';
 import { HelmData, HelmApi } from './data.jsx';
 import { useProfile, ProfileProvider } from './profile-context.jsx';
 import { useTweaks } from './tweaks-panel.jsx';
@@ -35,7 +37,8 @@ import { scriptRunnerAdapter } from './adapters/api-script-runner.js';
 import { apiHttpAdapter } from './adapters/api-http.js';
 import { secureStorageAdapter } from './adapters/secureStorage.js';
 import { watchOpenedFiles } from './opened-file.js';
-import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, applyDoneTasks, takeDoneTasks, saveDoneTasksToWeek, focusQuickAdd, WIDGET_ACTION_EVENT, takeDoneNotes, saveDoneNotes, NOTES_CHANGED_EVENT } from './home-screen-widgets.js';
+import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, takeTaskActions, WIDGET_ACTION_EVENT, takeDoneNotes, saveDoneNotes, NOTES_CHANGED_EVENT } from './home-screen-widgets.js';
+const widgetLog = rendererLog('app', 'widgets');
 import { deepLinkAdapter } from './adapters/deepLink.js';
 import { registerCloudDeepLink, hydrateCloudTokens } from './cloud-auth.js';
 import { startAppAutoSync } from './sync.js';
@@ -123,6 +126,7 @@ const NAV_SECONDARY = [
   { id: 'team',     label: 'Team',     icon: 'team'    },
   { id: 'time',     label: 'Time',     icon: 'clock'   },
   { id: 'planner',  label: 'Planner',  icon: 'planner' },
+  { id: 'tasks',    label: 'Tasks',    icon: 'check-circle' },
   { id: 'markdown', label: 'Documents', icon: 'doc'    },
   { id: 'api',      label: 'API Client', icon: 'link'   },
   { id: 'editor',   label: 'Editor',     icon: 'edit'   },
@@ -148,6 +152,7 @@ const ALL_SECONDARY_TABS = [
   { id: 'calendar', label: 'Calendar', icon: 'planner'      },
   { id: 'time',     label: 'Time',     icon: 'clock'        },
   { id: 'notes',    label: 'Notes',    icon: 'pin'          },
+  { id: 'tasks',    label: 'Tasks',    icon: 'check-circle' },
   { id: 'triage',   label: 'Triage',   icon: 'inbox'        },
   { id: 'team',     label: 'Team',     icon: 'team'         },
   { id: 'markdown', label: 'Documents', icon: 'doc'         },
@@ -812,6 +817,7 @@ function AppShell() {
 
   // Planner + themes persisted to localStorage
   const [plannerData, setPlannerData] = useState(() => HelmData.PLANNER_NOW);
+  const allTasks = useTasks();
   const [themes, setThemes]           = useState(() => HelmData.THEMES);
 
   const plannerSaveTimer = useRef(null);
@@ -850,10 +856,7 @@ function AppShell() {
 
   // A note becomes a task in this week's planner.
   const addTaskFromNote = React.useCallback((title) => {
-    setPlannerData(prev => ({
-      ...prev,
-      tasks: [...(prev.tasks || []), { id: 't' + Date.now(), task: title, priority: '3 - Medium' }],
-    }));
+    tasksStore.add({ title, priority: '3 - Medium', week: weekKey(new Date()) });
   }, []);
 
   const scheduleOneOnOne = React.useCallback(async (dev, { date, time, duration, points }) => {
@@ -1129,8 +1132,8 @@ function AppShell() {
       return d >= new Date(new Date().setHours(0,0,0,0));
     }).length,
     team:    team.length,
-    planner: (plannerData.tasks||[]).filter(t=>t.status!=='Done').length,
-  }), [workItems, dataVersion, plannerData, team, acknowledgedSet, acknowledgedTestsSet, calendarEvents]);
+    planner: openTaskCount(allTasks, weekKey(new Date())),
+  }), [workItems, dataVersion, allTasks, team, acknowledgedSet, acknowledgedTestsSet, calendarEvents]);
 
   const openWI     = (w) => setDrawer({ kind:'wi',     data:w });
   const openPR     = (p) => setDrawer({ kind:'pr',     data:p });
@@ -1164,10 +1167,11 @@ function AppShell() {
     let notes = [];
     try { notes = loadGlobalNotes() || []; } catch (_) {}
     pushWidgetSnapshot(buildWidgetSnapshot({
-      tasks: plannerData.tasks, notes, prs, builds: HelmData?.BUILDS || [], homeWidgets: widgetsRef.current,
+      tasks: allTasks,
+      notes, prs, builds: HelmData?.BUILDS || [], homeWidgets: widgetsRef.current,
       needsMe: p => effectiveNeedsMe(p, needsMeCriteria),
     }));
-  }, [plannerData, prs, needsMeCriteria]);
+  }, [allTasks, prs, needsMeCriteria]);
   const pushWidgetsRef = useRef(pushWidgets); pushWidgetsRef.current = pushWidgets;
   useEffect(() => {
     if (!homeWidgetsPlugin) return undefined;
@@ -1176,14 +1180,16 @@ function AppShell() {
     document.addEventListener('visibilitychange', onHide);
     return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onHide); };
   }, [pushWidgets, tweaks.homeWidgets, dataVersion]);
-  // Tasks ticked on the Tasks widget: taken at start, when the app comes back, and as they happen while it is open.
+  // What the Tasks widget queued (its sheet's status changes and quick adds, and ticks): taken at start, when the app
+  // comes back, and as it happens while the app is open.
   useEffect(() => {
     if (!homeWidgetsPlugin) return undefined;
-    const apply = (ids) => {
-      if (!ids.length) return;
-      // This week's stored planner first: the Planner reads it when it opens, over what is in memory.
-      saveDoneTasksToWeek(ids, { yearWeek: getYearWeekForOffset(0), load: loadWeekPlanner, save: saveWeekPlanner });
-      setPlannerData(prev => applyDoneTasks(prev, ids));
+    const apply = (actions) => {
+      if (!actions.length) return;
+      const res = applyWidgetActions(tasksStore.getTasks(), actions, { now: new Date() });
+      if (res.dropped.length) widgetLog.debug('widget task changes left out', null, { dropped: res.dropped.map(d => d.reason) });
+      if (res.applied) tasksStore.replaceAll(res.tasks);
+      pushWidgetsRef.current();
     };
     const applyNotes = (ids) => {
       const weekLabel = `W${getYearWeekForOffset(0).week}`;
@@ -1194,13 +1200,20 @@ function AppShell() {
         pushWidgetsRef.current();
       }
     };
-    const take = () => { takeDoneTasks().then(apply); takeDoneNotes().then(applyNotes); };
+    const take = () => { takeTaskActions().then(apply); takeDoneNotes().then(applyNotes); };
     take();
     const onShow = () => { if (document.visibilityState === 'visible') take(); };
     document.addEventListener('visibilitychange', onShow);
     // A hint only: taking clears the pending ticks, so none is applied twice.
     const sub = homeWidgetsPlugin.addListener?.('widgetTaskDone', () => take());
     return () => { document.removeEventListener('visibilitychange', onShow); Promise.resolve(sub).then(s => s?.remove?.()); };
+  }, []);
+  // Task reminders as phone notifications (they show with the app closed); a tap opens the task.
+  useEffect(() => {
+    if (!homeWidgetsPlugin) return undefined; // native only, like the widgets
+    const stop = startTaskReminders({ store: tasksStore, notifier: capacitorNotifier(LocalNotifications) });
+    const sub = listenForReminderTaps(LocalNotifications, (taskId) => window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: 'tasks', filter: { taskId } } })));
+    return () => { stop(); Promise.resolve(sub).then(s => s?.remove?.()); };
   }, []);
   const openWidgetLink = useRef(null);
   useEffect(() => {
@@ -1214,7 +1227,6 @@ function AppShell() {
     if (r.target) openTarget(r.target);
     else window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: r.view, ...(r.action ? { action: r.action } : {}), ...(r.filter ? { filter: r.filter } : {}) } }));
     if (r.action) window.dispatchEvent(new CustomEvent(WIDGET_ACTION_EVENT, { detail: { action: r.action } }));
-    if (r.action === 'new-task') focusQuickAdd();
   };
 
   useEffect(() => {
@@ -1325,6 +1337,7 @@ function AppShell() {
         showGlobalNotesTab={device !== 'phone'}/>;
       case 'time': return withBar('Time', <TimeView storageKey={getProfileKey('nexusmd.timelog.v1')} getProfileKey={getProfileKey} namespace="nexusmd" getTickets={getTimeTickets}/>);
       case 'notes': return <NotesView onAddTask={addTaskFromNote} onFlash={showFlash}/>;
+      case 'tasks': return <TasksView/>;
       case 'lists': return <ListsView device={device}/>;
       case 'markdown': return device === 'phone' ? <DocumentsPhone key={openedFiles} opened={openedFiles} openedTool={openedTool} openDocId={openDocId} onFlash={showFlash}/> : <DocumentsView key={openedFiles} opened={openedFiles} openedTool={openedTool} openDocId={openDocId}/>;
       case 'editor': return <EditorScreen onFlash={showFlash}/>;
