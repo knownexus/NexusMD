@@ -144,4 +144,13 @@ describe('TasksView', () => {
     expect(tasksStore.getTasks()).toHaveLength(2)
     expect(window.NexusMDNav).toBeNull()
   })
+
+  it('says when the saved tasks could not be read, and lets the user start a new list', () => {
+    setPlannerRuntime({ storage: memStorage({ 'nexusmd.tasks.migrated': '1', 'nexusmd.tasks': '{bad' }), namespace: 'nexusmd', getProfileKey: k => k, pushPref: () => {} })
+    tasksStore.reload()
+    render(<TasksView/>)
+    expect(screen.getByText(/Your saved tasks could not be read/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new list' }))
+    expect(screen.queryByText(/Your saved tasks could not be read/)).toBeNull()
+  })
 })

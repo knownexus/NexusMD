@@ -355,6 +355,9 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
             .putExtra(TaskSheetActivity.EXTRA_MODE, mode)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         if (taskId != null) intent.putExtra(TaskSheetActivity.EXTRA_ID, taskId);
+        // Extras are not part of a PendingIntent's identity, so the data names the task: otherwise row i of every Tasks
+        // widget would share one PendingIntent and could open another widget's task.
+        intent.setData(Uri.parse("nexusmd://sheet/" + mode + "/" + (taskId == null ? "" : Uri.encode(taskId))));
         return PendingIntent.getActivity(context, 200 + slot, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

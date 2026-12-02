@@ -328,6 +328,8 @@ describe('Home-screen widgets can be read', () => {
     expect(java).toMatch(/new Intent\(context, TaskSheetActivity\.class\)/)
     expect(java).toMatch(/TaskSheetActivity\.MODE_STATUS/)
     expect(java).toMatch(/TaskSheetActivity\.MODE_ADD/)
+    // Extras are not part of a PendingIntent's identity: the task in the data keeps two widgets' rows apart.
+    expect(java).toMatch(/intent\.setData\(Uri\.parse\("nexusmd:\/\/sheet\/" \+ mode/)
     // Changes go through the queue (and the snapshot), never straight into the page's data.
     expect(sheet).toMatch(/TaskActions\.addStatus\(/)
     expect(sheet).toMatch(/TaskActions\.addTask\(/)

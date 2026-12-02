@@ -107,3 +107,4 @@
 .tk-merge-t { flex: 1; min-width: 0; }
 .tk-merge-t small { color: var(--text-muted); font-family: var(--mono); }
 .tk-note { font-size: 11px; color: var(--text-muted); }
+.tk-banner-bad { border-color: var(--danger); background: var(--danger-soft); }

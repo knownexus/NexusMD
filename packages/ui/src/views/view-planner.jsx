@@ -99,7 +99,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   // store calls and only the other keys they change go back into the week data.
   const tasks = useTasks()
   const shownWeek = (() => { const { year, week } = getYearWeekForOffset(weekOffset); return `${year}-W${String(week).padStart(2, '0')}` })()
-  const weekRows = useMemo(() => inWeek(tasks, shownWeek).map(taskToRow), [tasks, shownWeek])
+  const weekRows = useMemo(() => inWeek(tasks, shownWeek).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(taskToRow), [tasks, shownWeek])
   const earlierCount = weekOffset === 0 ? earlierOpen(tasks, shownWeek).length : 0
   const viewData = useMemo(() => ({ ...data, tasks: weekRows }), [data, weekRows])
   const viewRef = useRef(viewData)

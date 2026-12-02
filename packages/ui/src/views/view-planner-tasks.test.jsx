@@ -137,4 +137,11 @@ describe('My tasks reads the tasks store', () => {
     render(<Harness/>)
     expect(tasksStore.getTasks()).toEqual([])
   })
+
+  it('lists the week\'s tasks in their own order', () => {
+    setup({ 'nexusmd.tasks.migrated': '1', 'nexusmd.tasks': JSON.stringify([T({ id: 'x', title: 'Second', week: NOW, order: 2 }), T({ id: 'y', title: 'First', week: NOW, order: 1 })]) })
+    render(<Harness/>)
+    const text = mySection().textContent
+    expect(text.indexOf('First')).toBeLessThan(text.indexOf('Second'))
+  })
 })

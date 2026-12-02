@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { setPlannerRuntime } from '../planner/runtime.js'
 import { memStorage } from './test-helpers.js'
-import { loadTasks, saveTasks, ensureTasksMigrated, isTasksMigrated, loadMigrationLog, saveMigrationLog } from './tasks-storage.js'
+import { tasksDamaged, startNewTaskList, loadTasks, saveTasks, ensureTasksMigrated, isTasksMigrated, loadMigrationLog, saveMigrationLog } from './tasks-storage.js'
 
 let storage, pushPref
 beforeEach(() => {
@@ -35,6 +35,18 @@ describe('saveTasks / loadTasks', () => {
     storage.setItem('nexusmd.tasks', '{bad')
     expect(loadTasks()).toEqual([])
     expect([...storage._map.keys()].some(k => k.startsWith('nexusmd.sync.quarantine.tasks.data.'))).toBe(true)
+  })
+  it('while the saved list is damaged nothing is saved over it, until a new list is started', () => {
+    storage.setItem('nexusmd.tasks', '{bad')
+    expect(loadTasks()).toEqual([])
+    expect(tasksDamaged()).toBe(true)
+    expect(saveTasks([{ id: 't1' }])).toBe(false)
+    expect(storage.getItem('nexusmd.tasks')).toBe('{bad')
+    expect(pushPref).not.toHaveBeenCalled()
+    startNewTaskList()
+    expect(tasksDamaged()).toBe(false)
+    expect(storage.getItem('nexusmd.tasks')).toBe('[]')
+    expect(saveTasks([{ id: 't1' }])).toBe(true)
   })
   it('the migration log round-trips', () => {
     saveMigrationLog([{ week: '2026-W49', rowId: 'a', taskId: 'x' }])

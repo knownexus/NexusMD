@@ -27,7 +27,7 @@ function rowNotes(row, at) {
 function rowValues(row, week) {
   return {
     status: row.status || 'To Do', priority: row.priority || '', due: row.due || '', category: row.category || '',
-    notes: rowNotes(row, stamp(week)), confidential: !!row._confidential,
+    notes: rowNotes(row, stamp(week)), confidential: !!row._confidential, hint: row._hint || '', lockReminder: row._reminderDate || '',
     completedAt: row.status === 'Done' ? stamp(week) : null,
   }
 }

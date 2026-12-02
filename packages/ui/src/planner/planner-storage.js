@@ -99,7 +99,8 @@ export function checkConfidentialReminders() {
         const saved = JSON.parse(storage.getItem(k) || 'null');
         if (!saved?.data) continue;
         for (const sec of PLANNER_SECTIONS) {
-          if (sec.type !== 'table') continue;
+          // My tasks lives in the tasks list now (read below); a week's own task rows are the pre-move backup.
+          if (sec.type !== 'table' || sec.id === 'tasks') continue;
           for (const row of (saved.data[sec.id] || [])) {
             if (row._reminderDate && row._reminderDate <= today && !dismissed.has(row.id + ':' + row._reminderDate)) {
               due.push({ rowId: row.id, sectionId: sec.id, reminderDate: row._reminderDate, weekKey: k, weekOffset: weekKeyToOffset(k) });
@@ -109,5 +110,13 @@ export function checkConfidentialReminders() {
       } catch (err) { ignore(log, 'a planner week could not be read for reminders, so it is skipped', err, 'warn', { week: k }); }
     }
   } catch (err) { ignore(log, 'the saved planner weeks could not be scanned for reminders', err, 'warn'); }
+  // Locked tasks' reminders (read straight from storage: the tasks storage builds on this file).
+  try {
+    const tasks = JSON.parse(storage.getItem(getProfileKey(`${namespace}.tasks`)) || '[]');
+    for (const t of Array.isArray(tasks) ? tasks : []) {
+      if (!t || t.deleted || !t.lockReminder || t.lockReminder > today || dismissed.has(t.id + ':' + t.lockReminder)) continue;
+      due.push({ rowId: t.id, sectionId: 'tasks', reminderDate: t.lockReminder, weekKey: t.week || '', weekOffset: t.week ? weekKeyToOffset(t.week) : 0 });
+    }
+  } catch (err) { ignore(log, 'the tasks could not be scanned for reminders', err, 'warn'); }
   return due;
 }

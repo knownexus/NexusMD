@@ -103,3 +103,8 @@ describe('fixes from review', () => {
     expect(other).toMatchObject({ id: 'm-2026-W49-b', status: 'Blocked' })
   })
 })
+
+it('the move keeps a locked row\'s hint and reminder date', () => {
+  const [t] = migrateWeeks([wk('2026-W49', [r('a', 'X', 'To Do', { _confidential: true, _hint: 'h', _reminderDate: '2026-12-10' })])]).tasks
+  expect(t).toMatchObject({ confidential: true, hint: 'h', lockReminder: '2026-12-10' })
+})

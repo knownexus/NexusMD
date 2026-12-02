@@ -11,8 +11,18 @@ const bare = (suffix = '') => `${getPlannerRuntime().namespace}.tasks${suffix}`
 /** The storage key the tasks are read from now (it changes with the profile). */
 export const tasksStorageKey = () => getPlannerRuntime().getProfileKey(bare())
 
+// True while the saved list could not be read: it opens empty (a copy is kept aside) and nothing is saved over it, or
+// the next sync would read every task as deleted here and delete it on every device. Ended by startNewTaskList().
+let damaged = false
+export const tasksDamaged = () => damaged
+
 export function loadTasks() {
   const { storage, getProfileKey, namespace } = getPlannerRuntime()
+  damaged = false
+  try { const raw = storage.getItem(tasksStorageKey()); if (raw) JSON.parse(raw) } catch (err) {
+    damaged = true
+    ignore(log, 'the saved tasks are damaged; saving stays off until a new list is started', err, 'warn')
+  }
   const list = readJsonKeepingDamaged({
     storage, getProfileKey, namespace, log, storageKey: tasksStorageKey(),
     collection: 'tasks', itemKey: 'data', empty: [],
@@ -25,6 +35,7 @@ export function loadTasks() {
 // pushed or announced, as for a planner week. Returns whether it was saved here.
 export function saveTasks(list) {
   const { storage, pushPref } = getPlannerRuntime()
+  if (damaged) { ignore(log, 'the saved tasks are damaged, so a change was not saved over them', undefined, 'warn'); return false }
   const s = JSON.stringify(list)
   try { storage.setItem(tasksStorageKey(), s) } catch (err) {
     ignore(log, 'the tasks could not be saved on this device (storage full or blocked), so they were not sent to the account either', err, 'warn')
@@ -33,6 +44,12 @@ export function saveTasks(list) {
   pushPref?.(bare(), s)
   try { if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('nexusmd:data-changed', { detail: { collId: 'tasks' } })) } catch (err) { ignore(log, 'the change signal for cloud sync could not be sent', err, 'debug') }
   return true
+}
+
+/** After a damaged list: start over with an empty one (the damaged text was kept aside when it was read). */
+export function startNewTaskList() {
+  const { storage } = getPlannerRuntime()
+  try { storage.setItem(tasksStorageKey(), '[]'); damaged = false } catch (err) { ignore(log, 'a new tasks list could not be started (storage full or blocked)', err, 'warn') }
 }
 
 function readLocal(suffix, empty) {

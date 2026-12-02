@@ -58,4 +58,15 @@ describe('TasksBanner', () => {
     expect(within(screen.getByRole('dialog')).queryByText('Fix login')).toBeNull()
     expect(new Set(loadMigrationLog().map(e => e.taskId)).size).toBe(4)
   })
+
+  it('Review does not show a confidential task\'s title', () => {
+    const m = migrateWeeks([wk('2026-W48', [{ id: 'a', task: 'Secret plan', status: 'To Do', _confidential: true }]), wk('2026-W49', [{ id: 'b', task: 'secret plan', status: 'To Do', _confidential: true }])])
+    setPlannerRuntime({ storage: memStorage({ 'nexusmd.tasks.migrated': '1', 'nexusmd.tasks': JSON.stringify(m.tasks), 'nexusmd.tasks.migrationLog': JSON.stringify(m.log) }), namespace: 'nexusmd', getProfileKey: k => k, pushPref: () => {} })
+    tasksStore.reload()
+    render(<TasksBanner/>)
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByText(/Secret plan/i)).toBeNull()
+    expect(within(dialog).getByText('Locked task')).toBeTruthy()
+  })
 })

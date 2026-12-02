@@ -11,6 +11,7 @@ import { EarlierWeeksGroup } from './earlier-weeks-group.jsx'
 import { TaskDetail } from './task-detail.jsx'
 import { TasksQuickAdd } from './tasks-quick-add.jsx'
 import { TasksBanner } from './tasks-banner.jsx'
+import { tasksDamaged, startNewTaskList } from './tasks-storage.js'
 import { ConfidentialUnlockModal } from '../planner/planner-modals.jsx'
 
 const { useState, useEffect, useMemo, useRef } = React
@@ -176,6 +177,13 @@ export function TasksView({ store = tasksStore }) {
         <input ref={searchRef} className="tk-search" type="search" aria-label="Search tasks" placeholder="Search tasks…" value={query} onChange={e => setQuery(e.target.value)}/>
         {!narrow && <button type="button" className="btn sm primary" onClick={addTask}><Icon name="plus" size={13}/> New task</button>}
       </div>
+      {tasksDamaged() && (
+        <div className="tk-banner tk-banner-bad" role="alert">
+          <span>Your saved tasks could not be read, so none are shown. A copy was kept. Changes are not saved until you start a new list.</span>
+          <span className="tk-sp"/>
+          <button type="button" className="btn sm" onClick={() => { startNewTaskList(); store.reload() }}>Start a new list</button>
+        </div>
+      )}
       <TasksBanner store={store}/>
       {narrow && selected ? (
         <div className="tk-body tk-det-screen">

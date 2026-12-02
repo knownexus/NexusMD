@@ -15,7 +15,12 @@ function mergesOf(log, tasks) {
   for (const e of log) { if (!by.has(e.taskId)) by.set(e.taskId, []); by.get(e.taskId).push(e) }
   const ids = new Set(tasks.map(t => t.id))
   return [...by].filter(([id, es]) => es.length > 1 && ids.has(id))
-    .map(([taskId, es]) => ({ taskId, title: tasks.find(t => t.id === taskId)?.title || es[0].row?.task || '', weeks: es.map(e => e.week) }))
+    .map(([taskId, es]) => {
+      const t = tasks.find(x => x.id === taskId)
+      // A confidential task's title stays hidden here, as it is everywhere without the Planner password.
+      const title = t?.confidential ? 'Locked task' : (t?.title || es[0].row?.task || '')
+      return { taskId, title, weeks: es.map(e => e.week) }
+    })
 }
 
 export function TasksBanner({ store = tasksStore }) {
