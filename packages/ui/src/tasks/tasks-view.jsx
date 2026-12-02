@@ -45,10 +45,11 @@ function takeNav(tasks) {
   const nav = typeof window !== 'undefined' ? window.NexusMDNav : null
   if (!nav || nav.view !== 'tasks') return null
   const f = nav.pendingFilter || {}
+  const action = nav.action || null
   const t = f.taskId ? tasks.find(x => x.id === f.taskId) : null
-  if (t) return { list: t.week ? 'week:' + t.week : (isOpen(t) ? 'inbox' : 'done'), selectedId: t.id, filter: isOpen(t) ? 'open' : 'all' }
-  if (f.list) return { list: f.list }
-  return {}
+  if (t) return { list: t.week ? 'week:' + t.week : (isOpen(t) ? 'inbox' : 'done'), selectedId: t.id, filter: isOpen(t) ? 'open' : 'all', action }
+  if (f.list) return { list: f.list, action }
+  return { action }
 }
 
 // Search results across every list, grouped by week (Inbox first, then newest week first).
@@ -91,7 +92,21 @@ export function TasksView({ store = tasksStore }) {
   // Confidential tasks stay hidden behind the Planner's password until it is given on this page.
   const isLocked = (t) => !!t.confidential && !unlocked
 
-  useEffect(() => { if (nav) window.NexusMDNav = null }, [nav])
+  useEffect(() => {
+    if (!nav) return
+    window.NexusMDNav = null
+    if (nav.action === 'new-task') keyState.current.addTask()
+  }, [nav])
+  // The widget's "More options" while this page is already open (the app fires this after navigating).
+  useEffect(() => {
+    const on = (e) => {
+      if (e?.detail?.action !== 'new-task') return
+      if (window.NexusMDNav?.action === 'new-task') window.NexusMDNav = null // taken here, so a later visit does not add another
+      keyState.current.addTask()
+    }
+    window.addEventListener('helm:widget-action', on)
+    return () => window.removeEventListener('helm:widget-action', on)
+  }, [])
 
   const isWeek = list.startsWith('week:')
   const filterable = isWeek || list === 'inbox'

@@ -132,4 +132,16 @@ describe('TasksView', () => {
     render(<TasksView/>)
     expect(screen.getByText(/Moved 1 task from 1 week/)).toBeTruthy()
   })
+
+  it('starts a new task when opened for one (the widget\'s More options), and when already open', () => {
+    seed([])
+    window.NexusMDNav = { view: 'tasks', action: 'new-task', pendingFilter: null }
+    render(<TasksView/>)
+    expect(screen.getByLabelText('Title').value).toBe('')
+    expect(tasksStore.getTasks()).toHaveLength(1)
+    window.NexusMDNav = { view: 'tasks', action: 'new-task' }
+    fireEvent(window, new CustomEvent('helm:widget-action', { detail: { action: 'new-task' } }))
+    expect(tasksStore.getTasks()).toHaveLength(2)
+    expect(window.NexusMDNav).toBeNull()
+  })
 })

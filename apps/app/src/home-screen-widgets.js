@@ -3,12 +3,13 @@
 // keeps it in SharedPreferences for the widget providers to draw. A tap on a widget opens nexusmd://widget/<kind>,
 // which routeWidgetLink() turns back into a navigation inside the app.
 import { registerPlugin, Capacitor } from '@capacitor/core'
-import { readTarget, shortcutTitle, rendererLog, ignore } from '@nexusmd/core'
+import { readTarget, shortcutTitle, rendererLog, ignore, sortTasks, isOpen, weekKey, plFmtYmd } from '@nexusmd/core'
 
 export const homeWidgetsPlugin = Capacitor.isNativePlatform() ? registerPlugin('HomeWidgets') : null
 const log = rendererLog('app', 'home-screen-widgets')
 
-const MAX = { tasks: 8, notes: 8, git: 6, links: 8 }
+// Tasks: the widget filters them itself (Today + overdue, This week, All open, Inbox), so it gets every open one.
+const MAX = { tasks: 50, notes: 8, git: 6, links: 8 }
 const clip = (s, n = 80) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 const snippet = (body) => clip(String(body ?? '').replace(/[#>*`\-]/g, ''), 80)
 
@@ -16,8 +17,8 @@ const snippet = (body) => clip(String(body ?? '').replace(/[#>*`\-]/g, ''), 80)
  * The data the widgets draw. Confidential notes are left out entirely: a widget is visible on a locked phone.
  * @returns {{ v: 1, updatedAt: number, tasks: {open:number,items:object[]}, notes: {items:object[]}, git: {openPrs:number,failedBuilds:number,items:object[]}, links: object[] }}
  */
-export function buildWidgetSnapshot({ tasks = [], notes = [], prs = [], builds = [], homeWidgets = [], needsMe = () => false, now = Date.now() } = {}) {
-  const open = (Array.isArray(tasks) ? tasks : []).filter(t => t && t.status !== 'Done' && !t.confidential)
+export function buildWidgetSnapshot({ tasks = [], notes = [], prs = [], builds = [], homeWidgets = [], needsMe = () => false, now = Date.now(), today = new Date() } = {}) {
+  const open = sortTasks((Array.isArray(tasks) ? tasks : []).filter(t => t && isOpen(t) && !t.confidential), today)
   const activePrs = (Array.isArray(prs) ? prs : []).filter(p => p && p.status === 'active' && !p.draft)
   const failed = (Array.isArray(builds) ? builds : []).filter(b => b && b.status === 'failed')
   const links = []
@@ -32,7 +33,15 @@ export function buildWidgetSnapshot({ tasks = [], notes = [], prs = [], builds =
     updatedAt: now,
     tasks: {
       open: open.length,
-      items: open.slice(0, MAX.tasks).map(t => ({ id: String(t.id), title: clip(t.task || t.title), priority: clip(t.priority, 20) })),
+      items: open.slice(0, MAX.tasks).map(t => {
+        const steps = Array.isArray(t.steps) ? t.steps : []
+        return {
+          id: String(t.id), title: clip(t.title || t.task), priority: clip(t.priority, 20), status: t.status || 'To Do',
+          due: t.due || '', week: t.week || '', steps: steps.length ? `${steps.filter(s => s?.done).length}/${steps.length}` : '',
+        }
+      }),
+      today: plFmtYmd(today),
+      thisWeek: weekKey(today),
     },
     notes: {
       // Open notes only: the widget ticks them done, as the Notes screen does. `updatedAt` gives the row its age.
@@ -69,12 +78,11 @@ export async function pushWidgetSnapshot(snapshot, plugin = homeWidgetsPlugin) {
   try { await plugin.setSnapshot({ json: JSON.stringify(snapshot) }); return true } catch { return false }
 }
 
-const VIEWS = { tasks: 'planner', notes: 'notes', git: 'pr' }
-// The widgets' + buttons: open the app on a new task (the Planner's quick add) or a new note.
-// filter 'tasks' makes the Planner switch to the group holding My tasks and scroll to it (its pendingFilter).
-// Git's + opens the pull requests (a PR is not made on the phone); Links' + opens Home on adding a shortcut.
+const VIEWS = { tasks: 'tasks', notes: 'notes', git: 'pr' }
+// The widgets' + buttons: open the app on a new task (the Tasks page, from the quick sheet's "More options") or a new
+// note. Git's + opens the pull requests (a PR is not made on the phone); Links' + opens Home on adding a shortcut.
 const ACTIONS = {
-  'tasks/new': { view: 'planner', action: 'new-task', filter: 'tasks' },
+  'tasks/new': { view: 'tasks', action: 'new-task' },
   'notes/new': { view: 'notes', action: 'new-note' },
   'git/new': { view: 'pr' },
   'link/new': { view: 'dashboard', action: 'add-shortcut' },
@@ -90,6 +98,10 @@ export function routeWidgetLink(url, homeWidgets = []) {
   if (u.protocol !== 'nexusmd:' || u.hostname !== 'widget') return null
   const kind = u.pathname.replace(/^\/+/, '')
   if (ACTIONS[kind]) return { ...ACTIONS[kind] }
+  if (kind === 'tasks/open') {
+    const id = u.searchParams.get('id')
+    return id ? { view: 'tasks', filter: { taskId: id } } : { view: 'tasks' }
+  }
   if (VIEWS[kind]) return { view: VIEWS[kind] }
   if (kind === 'link') {
     const w = (Array.isArray(homeWidgets) ? homeWidgets : []).find(x => x?.type === 'link' && String(x.id) === u.searchParams.get('id'))
@@ -99,14 +111,21 @@ export function routeWidgetLink(url, homeWidgets = []) {
   return null
 }
 
-/** Marks the tasks ticked on a widget Done in the tasks store; ids it does not know are left. Returns how many changed. */
-export function markTasksDone(ids, store) {
-  const want = new Set((Array.isArray(ids) ? ids : []).map(String))
-  let n = 0
-  for (const t of store.getTasks()) {
-    if (want.has(String(t.id)) && t.status !== 'Done') { store.setStatus(t.id, 'Done'); n++ }
+/**
+ * What the Tasks widget queued since the app last asked (status changes and quick adds from its sheet, ticks); the
+ * plugin forgets them once given. An older plugin without the queue gives its ticks, as Done actions. Never throws.
+ */
+export async function takeTaskActions(plugin = homeWidgetsPlugin) {
+  try {
+    if (plugin?.takeTaskActions) {
+      const r = await plugin.takeTaskActions()
+      return Array.isArray(r?.actions) ? r.actions : []
+    }
+    return (await takeDoneTasks(plugin)).map(id => ({ op: 'status', id, status: 'Done' }))
+  } catch (err) {
+    ignore(log, 'the widget\'s queued task changes could not be read; they are asked for again next time', err, 'debug')
+    return []
   }
-  return n
 }
 
 /** The task ids ticked on a widget since the app last asked (the plugin forgets them once given). Never throws. */

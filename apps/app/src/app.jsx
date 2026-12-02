@@ -6,7 +6,7 @@ import { toast } from './toast.jsx';
 import { createGoogleEvent } from './google-calendar.js';
 import { refreshNow } from './refresh.js';
 import { helmPushPref, effectiveNeedsMe, Flash, Sheet } from './components.jsx';
-import { getIsoYearWeek, getMondayOfDate, getYearWeekForOffset, orderTabs, moveTab, placeTabs, newWidgetsAfterSave, weekKey, openTaskCount, inWeek, earlierOpen } from '@nexusmd/core';
+import { getIsoYearWeek, getMondayOfDate, getYearWeekForOffset, orderTabs, moveTab, placeTabs, newWidgetsAfterSave, weekKey, openTaskCount, applyWidgetActions, rendererLog } from '@nexusmd/core';
 import { OPEN_SETTINGS_EVENT, loadGlobalNotes, saveGlobalNotes, tasksStore, useTasks, TasksView, startTaskReminders } from '@nexusmd/ui';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { capacitorNotifier, listenForReminderTaps } from './task-notifier.js';
@@ -37,7 +37,8 @@ import { scriptRunnerAdapter } from './adapters/api-script-runner.js';
 import { apiHttpAdapter } from './adapters/api-http.js';
 import { secureStorageAdapter } from './adapters/secureStorage.js';
 import { watchOpenedFiles } from './opened-file.js';
-import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, takeDoneTasks, markTasksDone, focusQuickAdd, WIDGET_ACTION_EVENT, takeDoneNotes, saveDoneNotes, NOTES_CHANGED_EVENT } from './home-screen-widgets.js';
+import { buildWidgetSnapshot, pushWidgetSnapshot, routeWidgetLink, homeWidgetsPlugin, takeTaskActions, WIDGET_ACTION_EVENT, takeDoneNotes, saveDoneNotes, NOTES_CHANGED_EVENT } from './home-screen-widgets.js';
+const widgetLog = rendererLog('app', 'widgets');
 import { deepLinkAdapter } from './adapters/deepLink.js';
 import { registerCloudDeepLink, hydrateCloudTokens } from './cloud-auth.js';
 import { startAppAutoSync } from './sync.js';
@@ -1166,7 +1167,7 @@ function AppShell() {
     let notes = [];
     try { notes = loadGlobalNotes() || []; } catch (_) {}
     pushWidgetSnapshot(buildWidgetSnapshot({
-      tasks: (() => { const w = weekKey(new Date()); return [...inWeek(allTasks, w), ...earlierOpen(allTasks, w)]; })(),
+      tasks: allTasks,
       notes, prs, builds: HelmData?.BUILDS || [], homeWidgets: widgetsRef.current,
       needsMe: p => effectiveNeedsMe(p, needsMeCriteria),
     }));
@@ -1179,12 +1180,16 @@ function AppShell() {
     document.addEventListener('visibilitychange', onHide);
     return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onHide); };
   }, [pushWidgets, tweaks.homeWidgets, dataVersion]);
-  // Tasks ticked on the Tasks widget: taken at start, when the app comes back, and as they happen while it is open.
+  // What the Tasks widget queued (its sheet's status changes and quick adds, and ticks): taken at start, when the app
+  // comes back, and as it happens while the app is open.
   useEffect(() => {
     if (!homeWidgetsPlugin) return undefined;
-    const apply = (ids) => {
-      if (!ids.length) return;
-      markTasksDone(ids, tasksStore);
+    const apply = (actions) => {
+      if (!actions.length) return;
+      const res = applyWidgetActions(tasksStore.getTasks(), actions, { now: new Date() });
+      if (res.dropped.length) widgetLog.debug('widget task changes left out', null, { dropped: res.dropped.map(d => d.reason) });
+      if (res.applied) tasksStore.replaceAll(res.tasks);
+      pushWidgetsRef.current();
     };
     const applyNotes = (ids) => {
       const weekLabel = `W${getYearWeekForOffset(0).week}`;
@@ -1195,7 +1200,7 @@ function AppShell() {
         pushWidgetsRef.current();
       }
     };
-    const take = () => { takeDoneTasks().then(apply); takeDoneNotes().then(applyNotes); };
+    const take = () => { takeTaskActions().then(apply); takeDoneNotes().then(applyNotes); };
     take();
     const onShow = () => { if (document.visibilityState === 'visible') take(); };
     document.addEventListener('visibilitychange', onShow);
@@ -1222,7 +1227,6 @@ function AppShell() {
     if (r.target) openTarget(r.target);
     else window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: r.view, ...(r.action ? { action: r.action } : {}), ...(r.filter ? { filter: r.filter } : {}) } }));
     if (r.action) window.dispatchEvent(new CustomEvent(WIDGET_ACTION_EVENT, { detail: { action: r.action } }));
-    if (r.action === 'new-task') focusQuickAdd();
   };
 
   useEffect(() => {
