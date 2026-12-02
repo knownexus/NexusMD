@@ -674,6 +674,8 @@ function AppShell() {
   // A text file opened with the app (Open with / Share): a Markdown or JSON file is added to that tool's documents and shown on the
   // Documents page, any other text file is opened in the Editor. Counted, so the Documents page remounts on the file each time one arrives.
   const [openedFiles, setOpenedFiles] = useState(0);
+  // Bumped for each Home or widget shortcut into a repo: the git browser reads its target as it opens, so it is remounted.
+  const [openedLinks, setOpenedLinks] = useState(0);
   const [openedTool, setOpenedTool] = useState('markdown'); // the Documents tool the last opened file is in
   const [openDocId, setOpenDocId] = useState(null); // the document a Home shortcut named, shown instead of the newest
   useEffect(() => watchOpenedFiles({
@@ -1238,6 +1240,8 @@ function AppShell() {
         });
         return;
       }
+      // The git browser takes its target as it opens: remount it, or a shortcut tapped while it shows changes nothing.
+      if (link?.target === 'git') setOpenedLinks(n => n + 1);
       navigate(target);
     };
     window.addEventListener('helm:navigate', h);
@@ -1324,7 +1328,7 @@ function AppShell() {
       case 'lists': return <ListsView device={device}/>;
       case 'markdown': return device === 'phone' ? <DocumentsPhone key={openedFiles} opened={openedFiles} openedTool={openedTool} openDocId={openDocId} onFlash={showFlash}/> : <DocumentsView key={openedFiles} opened={openedFiles} openedTool={openedTool} openDocId={openDocId}/>;
       case 'editor': return <EditorScreen onFlash={showFlash}/>;
-      case 'git': return <GitView onFlash={showFlash}/>;
+      case 'git': return <GitView key={openedLinks} onFlash={showFlash}/>;
       case 'api': return withBar('API Client', <ApiClientProvider adapters={API_CLIENT_ADAPTERS}><ApiClientView/></ApiClientProvider>);
       case 'settings': return <SettingsView tweaks={tweaks} setTweak={setTweak}
         navGroups={[{ id: 'main', title: device === 'phone' ? 'Bottom bar' : 'Sidebar', short: device === 'phone' ? 'the bar' : 'the sidebar', tabs: primaryTabs },
