@@ -6,7 +6,7 @@ vi.mock('../sync.js', () => ({ desktopSync: {} }))
 vi.mock('../adapters/secureStorage.js', () => ({ secureStorageAdapter: {} }))
 vi.mock('../adapters/picker.js', () => ({ pickerAdapter: {} }))
 
-import { host, takeWaitingNavigation } from './host.js'
+import { host, takeWaitingNavigation, onNavigate } from './host.js'
 
 beforeEach(() => { takeWaitingNavigation() })
 
@@ -45,5 +45,26 @@ describe('host.sync (legacy Cloud sync)', () => {
     await host.sync.syncOnce()
     expect(desktopSync.syncOnce).toHaveBeenCalledTimes(1)
     localStorage.clear()
+  })
+})
+
+describe('onNavigate', () => {
+  it('hands over a request made before it was listening (after the first render, before the effect ran)', () => {
+    host.navigate('editor')
+    const heard = vi.fn()
+    const off = onNavigate(heard)
+    expect(heard).toHaveBeenCalledTimes(1)
+    expect(heard.mock.calls[0][0].detail).toBe('editor')
+    expect(takeWaitingNavigation()).toBeNull()
+    host.navigate('git')
+    expect(heard).toHaveBeenCalledTimes(2)
+    off()
+    host.navigate('markdown')
+    expect(heard).toHaveBeenCalledTimes(2)
+  })
+  it('hands over nothing when nothing is waiting', () => {
+    const heard = vi.fn()
+    onNavigate(heard)()
+    expect(heard).not.toHaveBeenCalled()
   })
 })

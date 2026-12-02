@@ -35,6 +35,18 @@ export function takeWaitingNavigation() {
   return view
 }
 
+/**
+ * The shell's navigation listener. A request made after the shell first rendered but before this listener was attached
+ * (its effect runs after the first paint; the Editor's request for a launch file can land in between) was heard by
+ * nobody: it is handed over at once, so it is not lost. Returns the unsubscribe.
+ */
+export function onNavigate(handler, win = window) {
+  win.addEventListener('nexusmd:navigate', handler)
+  const waiting = takeWaitingNavigation()
+  if (waiting != null) handler({ detail: waiting })
+  return () => win.removeEventListener('nexusmd:navigate', handler)
+}
+
 // Outside Electron (tests, a browser) the page's own screen stands in.
 function pageDisplay() {
   const s = typeof window !== 'undefined' ? window.screen : null
