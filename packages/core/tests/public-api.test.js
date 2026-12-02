@@ -50,6 +50,7 @@ const EXPECTED = [
   'validateProfile', 'weekKeyToOffset', 'weekStorageKey',
   // tasks (modules/tasks)
   'weekKey', 'weekKeyMonday', 'newTask', 'patchTask', 'nextDue', 'completeTask',
+  'SMART_VIEWS', 'isOpen', 'smartView', 'inWeek', 'earlierOpen', 'openTaskCount', 'sortTasks', 'weekList', 'searchTasks', 'parseQuickAdd',
   // Account crypto primitives (invite-only accounts + E2E encryption)
   'MIN_ITERATIONS', 'randomSalt', 'deriveKeys', 'generateContainerKey', 'exportContainerKey',
   'importContainerKey', 'wrapContainerKey', 'unwrapContainerKey', 'encryptJson', 'decryptJson',
