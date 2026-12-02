@@ -48,6 +48,8 @@ const EXPECTED = [
   'plParseYmd', 'plSectionGroup', 'plTodayDate', 'qaParseDue', 'readAuditLog',
   'registerModule', 'remainingMs', 'resumeTimer', 'slugify', 'sortEventsByTime', 'startTimer', 'stateCategory', 'stopTimer', 'timeAgo',
   'validateProfile', 'weekKeyToOffset', 'weekStorageKey',
+  // tasks (modules/tasks)
+  'weekKey', 'weekKeyMonday', 'newTask', 'patchTask', 'nextDue', 'completeTask',
   // Account crypto primitives (invite-only accounts + E2E encryption)
   'MIN_ITERATIONS', 'randomSalt', 'deriveKeys', 'generateContainerKey', 'exportContainerKey',
   'importContainerKey', 'wrapContainerKey', 'unwrapContainerKey', 'encryptJson', 'decryptJson',
