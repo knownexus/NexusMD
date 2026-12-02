@@ -64,6 +64,12 @@ describe('ensureTasksMigrated', () => {
     ensureTasksMigrated()
     expect(loadTasks().map(t => t.id).sort()).toEqual(['m-2026-W49-a', 'other'])
   })
+  it('does not bring back a moved task deleted on another device (its marker synced first)', () => {
+    storage = memStorage(Object.fromEntries([week('2026-W49', [{ id: 'a', task: 'X', status: 'To Do' }]), ['nexusmd.tasks', JSON.stringify([{ id: 'm-2026-W49-a', deleted: true, updatedAt: 'z' }])]]))
+    setPlannerRuntime({ storage, namespace: 'nexusmd', getProfileKey: k => k, pushPref })
+    ensureTasksMigrated()
+    expect(loadTasks()).toEqual([{ id: 'm-2026-W49-a', deleted: true, updatedAt: 'z' }])
+  })
   it('does not set the flag when the tasks cannot be saved', () => {
     storage = memStorage(Object.fromEntries([week('2026-W49', [{ id: 'a', task: 'X', status: 'To Do' }])]))
     const setItem = storage.setItem

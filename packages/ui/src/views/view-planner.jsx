@@ -119,15 +119,22 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   const shownWeekRef = useRef(shownWeek)
   shownWeekRef.current = shownWeek
 
-  // Task rows in the week data the move has not seen (a week imported or restored since) become tasks, once.
+  // Task rows in the week data the move has not seen (a week imported or restored since) become tasks, once. Only for
+  // the week whose data is loaded: when the week changes, `data` still holds the week left until the load below runs.
+  const loadedWeekRef = useRef(null)
   useEffect(() => {
+    if (loadedWeekRef.current !== shownWeek) return
     const rows = Array.isArray(data.tasks) ? data.tasks : []
     if (!rows.length) return
-    const have = new Set(tasksStore.getTasks().map(t => t.id))
+    // getAll(): deletion markers count, so a deleted moved task does not come back from its old row.
+    const all = tasksStore.getAll()
+    const have = new Set(all.map(t => t.id))
     const fresh = rows.filter(r => r && !have.has(r.id))
     if (!fresh.length) return
-    const res = importLateRows(tasksStore.getTasks(), loadMigrationLog(), shownWeek, fresh)
-    if (res.added) { saveMigrationLog(res.log); tasksStore.replaceAll(res.tasks) }
+    const log = loadMigrationLog()
+    const res = importLateRows(all, log, shownWeek, fresh)
+    if (res.log.length !== log.length) saveMigrationLog(res.log)
+    if (res.added) tasksStore.replaceAll(res.tasks)
   }, [data.tasks, shownWeek])
 
   useEffect(() => {
@@ -190,6 +197,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     readyToSave.current = false
     const { year, week } = getYearWeekForOffset(weekOffset)
     const saved = loadWeekPlanner(year, week)
+    loadedWeekRef.current = `${year}-W${String(week).padStart(2, '0')}`
 
     if (isFirstLoad.current) {
       isFirstLoad.current = false

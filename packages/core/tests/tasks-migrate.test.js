@@ -57,7 +57,7 @@ it('splitMerge rebuilds the separate tasks', () => {
   const m = migrateWeeks([wk('2026-W48', [r('a', 'X')]), wk('2026-W49', [r('b', 'X', 'Blocked')])])
   const other = { id: 'keep', title: 'Other' }
   const split = splitMerge([...m.tasks, other], m.log, 'm-2026-W48-a')
-  expect(split.map(t => [t.id, t.week, t.status])).toEqual([['m-2026-W48-a', '2026-W48', 'To Do'], ['m-2026-W49-b', '2026-W49', 'Blocked'], ['keep', undefined, undefined]])
+  expect(split.map(t => [t.id, t.week, t.status])).toEqual([['m-2026-W48-a', '2026-W48', 'Blocked'], ['m-2026-W49-b', '2026-W49', 'Blocked'], ['keep', undefined, undefined]])
 })
 
 describe('importLateRows', () => {
@@ -73,6 +73,33 @@ describe('importLateRows', () => {
     const res = importLateRows(m.tasks, m.log, '2026-W49', [r('b', 'x', 'Blocked')])
     expect(res.added).toBe(1)
     expect(res.tasks).toHaveLength(1)
-    expect(res.tasks[0]).toMatchObject({ id: 'm-2026-W48-a', week: '2026-W48', status: 'Blocked' })
+    expect(res.tasks[0]).toMatchObject({ id: 'm-2026-W48-a', week: '2026-W48', status: 'To Do' })
+  })
+})
+
+describe('fixes from review', () => {
+  it('order comes from the week, not from which other weeks a device has', () => {
+    const a = migrateWeeks([wk('2026-W49', [r('a', 'X')])]).tasks[0].order
+    const b = migrateWeeks([{ week: '2026-W40', data: { notes: 'x' } }, wk('2026-W49', [r('a', 'X')])]).tasks[0].order
+    expect(a).toBe(b)
+  })
+  it('importLateRows skips a row whose task is already here (synced from a device that moved it)', () => {
+    const synced = [{ ...migrateWeeks([wk('2026-W48', [r('a', 'X')])]).tasks[0], status: 'Done' }]
+    const res = importLateRows(synced, [], '2026-W48', [r('a', 'X')])
+    expect(res.added).toBe(0)
+    expect(res.tasks).toEqual(synced)
+  })
+  it('a late copy of an earlier task is logged against it but does not overwrite it', () => {
+    const edited = [{ ...migrateWeeks([wk('2026-W48', [r('a', 'X')])]).tasks[0], status: 'In Progress', priority: '1 - Critical' }]
+    const res = importLateRows(edited, [], '2026-W49', [r('co', 'x', 'To Do')])
+    expect(res.tasks).toEqual(edited)
+    expect(res.log).toEqual([expect.objectContaining({ week: '2026-W49', rowId: 'co', taskId: 'm-2026-W48-a' })])
+  })
+  it('Split keeps what the task holds now on the part that keeps its id', () => {
+    const m = migrateWeeks([wk('2026-W48', [r('a', 'X')]), wk('2026-W49', [r('b', 'X', 'Blocked')])])
+    const now = m.tasks.map(t => ({ ...t, status: 'In Progress', steps: [{ id: 's', text: 'step', done: false }], repeat: { every: 1, unit: 'week' } }))
+    const [kept, other] = splitMerge(now, m.log, 'm-2026-W48-a')
+    expect(kept).toMatchObject({ id: 'm-2026-W48-a', week: '2026-W48', status: 'In Progress', steps: [{ text: 'step' }], repeat: { every: 1, unit: 'week' } })
+    expect(other).toMatchObject({ id: 'm-2026-W49-b', status: 'Blocked' })
   })
 })

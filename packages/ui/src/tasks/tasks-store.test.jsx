@@ -72,6 +72,29 @@ describe('createTasksStore', () => {
   })
 })
 
+describe('deleting a task moved from the Planner', () => {
+  const mkSaved = (initial) => { const box = { saved: initial }; const store = createTasksStore({ load: () => box.saved, save: l => { box.saved = l; return true }, now }); return { store, box } }
+  it('leaves a hidden marker, so another device\'s copy of it does not come back', () => {
+    const { store, box } = mkSaved([{ id: 'm-2026-W49-a', title: 'Moved' }, { id: 't1', title: 'Plain' }])
+    store.remove('m-2026-W49-a')
+    store.remove('t1')
+    expect(store.getTasks()).toEqual([])
+    expect(box.saved).toEqual([{ id: 'm-2026-W49-a', deleted: true, updatedAt: now().toISOString() }])
+    expect(store.getAll()).toEqual(box.saved)
+  })
+  it('undo takes the marker away again', () => {
+    const { store, box } = mkSaved([{ id: 'm-2026-W49-a', title: 'Moved' }])
+    store.remove('m-2026-W49-a')()
+    expect(store.getTasks().map(t => t.title)).toEqual(['Moved'])
+    expect(box.saved).toEqual([{ id: 'm-2026-W49-a', title: 'Moved' }])
+  })
+  it('replaceAll keeps the markers', () => {
+    const { store, box } = mkSaved([{ id: 'm-x', deleted: true, updatedAt: 'z' }, { id: 'a', title: 'A' }])
+    store.replaceAll([{ id: 'a', title: 'A2' }])
+    expect(box.saved).toEqual([{ id: 'a', title: 'A2' }, { id: 'm-x', deleted: true, updatedAt: 'z' }])
+  })
+})
+
 describe('tasksStore (the shared one)', () => {
   beforeEach(() => {
     setPlannerRuntime({ storage: memStorage({ 'nexusmd.tasks.migrated': '1' }), namespace: 'nexusmd', getProfileKey: k => k, pushPref: () => {} })

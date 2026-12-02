@@ -60,7 +60,7 @@ export { migrateToProfileScopeV2, moveTokensToSecureStorage, profileTokenNames, 
 export { createSecretCache } from './modules/profiles/secret-cache.js'
 export { stableStringify, contentHash } from './modules/sync/hash.js'
 export {
-  mergeRows, mergeKeyVal, mergeText, mergeSet, mergePlannerWeek, mergeLists,
+  mergeRows, mergeTaskRows, mergeKeyVal, mergeText, mergeSet, mergePlannerWeek, mergeLists,
 } from './modules/sync/merge.js'
 export { reconcileItem } from './modules/sync/reconcile.js'
 export { encryptSync, decryptSync } from './modules/sync/crypto.js'

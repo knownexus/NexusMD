@@ -8,19 +8,31 @@ import { loadTasks, saveTasks, ensureTasksMigrated, tasksStorageKey } from './ta
 
 export const SAVE_FAILED = "This change wasn't saved on this device"
 
+// A task moved from the Planner (id 'm-…') that is deleted leaves { id, deleted, updatedAt }: another device that moves
+// the same rows makes the same id, and the newer marker wins the sync merge, so the task stays deleted. Markers are
+// saved and synced but never shown.
+const isMarker = (t) => !!t?.deleted
+const isMoved = (id) => typeof id === 'string' && id.startsWith('m-')
+
 export function createTasksStore({ load, save, now = () => new Date(), sourceKey = () => '' }) {
-  let tasks = null
+  let all = null      // everything saved, markers included
+  let tasks = null    // what is shown: all without markers
   let loadedFrom = null
   const listeners = new Set()
   const emit = () => listeners.forEach(fn => fn())
+  const set = (next) => { all = next; tasks = next.filter(t => !isMarker(t)) }
 
-  const getTasks = () => {
+  const getAll = () => {
     const key = sourceKey()
-    if (tasks === null || key !== loadedFrom) { tasks = load(); loadedFrom = key }
-    return tasks
+    if (all === null || key !== loadedFrom) { set(load()); loadedFrom = key }
+    return all
   }
-  const commit = (next) => {
-    tasks = next
+  const getTasks = () => { getAll(); return tasks }
+  const markers = (except) => getAll().filter(t => isMarker(t) && !except.has(t.id))
+  // Shown tasks in, markers kept (a marker whose task comes back is dropped).
+  const commit = (shown) => {
+    const next = [...shown, ...markers(new Set(shown.map(t => t.id)))]
+    set(next)
     emit()
     if (!save(next)) toast(SAVE_FAILED, 'error')
   }
@@ -28,6 +40,7 @@ export function createTasksStore({ load, save, now = () => new Date(), sourceKey
 
   const store = {
     getTasks,
+    getAll,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
     add(partial = {}) {
       const t = newTask(partial, { now: now() })
@@ -54,7 +67,12 @@ export function createTasksStore({ load, save, now = () => new Date(), sourceKey
       const at = list.findIndex(t => t.id === id)
       if (at < 0) return () => {}
       const task = list[at]
-      commit(list.filter(t => t.id !== id))
+      const rest = list.filter(t => t.id !== id)
+      if (isMoved(id)) {
+        const next = [...rest, ...markers(new Set([id])), { id, deleted: true, updatedAt: now().toISOString() }]
+        set(next); emit()
+        if (!save(next)) toast(SAVE_FAILED, 'error')
+      } else commit(rest)
       return () => {
         const cur = getTasks()
         if (cur.some(t => t.id === id)) return
@@ -74,8 +92,16 @@ export function createTasksStore({ load, save, now = () => new Date(), sourceKey
       }
       replace(id, t => [patchTask(t, { order }, now())])
     },
-    replaceAll(next) { commit(next) },
-    reload() { tasks = load(); loadedFrom = sourceKey(); emit() },
+    // `next` may carry markers of its own (a list built from getAll()); they are kept, not shown.
+    replaceAll(next) {
+      const own = next.filter(isMarker)
+      const shown = next.filter(t => !isMarker(t))
+      const keep = markers(new Set(next.map(t => t.id)))
+      const merged = [...shown, ...own, ...keep]
+      set(merged); emit()
+      if (!save(merged)) toast(SAVE_FAILED, 'error')
+    },
+    reload() { set(load()); loadedFrom = sourceKey(); emit() },
   }
   return store
 }

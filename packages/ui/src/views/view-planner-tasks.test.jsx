@@ -114,4 +114,27 @@ describe('My tasks reads the tasks store', () => {
     expect(within(mySection()).getByText('Last week task')).toBeTruthy()
     expect(window.NexusMDNav).toBeNull()
   })
+
+  it('moving between weeks never copies one week\'s old rows into another', () => {
+    setup({
+      [weekStorageKey(PREV)]: JSON.stringify({ data: { tasks: [{ id: 'a', task: 'Write report', status: 'To Do' }] }, themes: {} }),
+      [weekStorageKey(NOW)]: JSON.stringify({ data: { tasks: [{ id: 'b', task: 'Old thing', status: 'To Do' }] }, themes: {} }),
+    })
+    render(<Harness/>)
+    expect(tasksStore.getTasks()).toHaveLength(2)
+    fireEvent.click(screen.getAllByTitle('Previous week')[0])
+    fireEvent.click(screen.getAllByTitle('Next week')[0])
+    fireEvent.click(screen.getAllByTitle('Previous week')[0])
+    expect(tasksStore.getTasks().map(t => [t.id, t.week]).sort()).toEqual([[`m-${PREV}-a`, PREV], [`m-${NOW}-b`, NOW]])
+  })
+
+  it('a moved task deleted (here or on another device) does not come back from its old row', () => {
+    setup({
+      'nexusmd.tasks.migrated': '1', 'nexusmd.tasks.migrationLog': '[]',
+      'nexusmd.tasks': JSON.stringify([{ id: `m-${NOW}-a`, deleted: true, updatedAt: 'z' }]),
+      [weekStorageKey(NOW)]: JSON.stringify({ data: { tasks: [{ id: 'a', task: 'Gone', status: 'To Do' }] }, themes: {} }),
+    })
+    render(<Harness/>)
+    expect(tasksStore.getTasks()).toEqual([])
+  })
 })

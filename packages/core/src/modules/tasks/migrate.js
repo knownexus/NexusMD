@@ -12,6 +12,8 @@ import { weekKeyMonday } from './model.js'
 export const normalizeTitle = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase()
 
 const stamp = (week) => `${plFmtYmd(weekKeyMonday(week))}T00:00:00.000Z`
+// Order from the week itself (its Monday as UTC ms, then the row's place), the same on every device.
+const orderFor = (week, ri) => { const m = weekKeyMonday(week); return Date.UTC(m.getFullYear(), m.getMonth(), m.getDate()) + ri }
 const taskIdFor = (week, rowId) => `m-${week}-${rowId}`
 const usable = (row) => row && typeof row === 'object' && row.id != null && normalizeTitle(row.task)
 
@@ -47,7 +49,7 @@ export function migrateWeeks(weeks) {
   const sorted = [...weeks].filter(w => w && w.week).sort((a, b) => a.week.localeCompare(b.week))
   const tasks = new Map(), log = [], weeksOf = new Map()
   let heads = new Map() // normalized title → task id, for open rows of the previous week with data
-  sorted.forEach(({ week, data }, wi) => {
+  sorted.forEach(({ week, data }) => {
     const next = new Map()
     const rows = Array.isArray(data?.tasks) ? data.tasks : []
     rows.forEach((row, ri) => {
@@ -60,7 +62,7 @@ export function migrateWeeks(weeks) {
         tasks.set(id, { ...tasks.get(id), ...rowValues(row, week) })
         weeksOf.get(id).push(week)
       } else {
-        const t = taskFromRow(row, week, wi * 1000 + ri)
+        const t = taskFromRow(row, week, orderFor(week, ri))
         id = t.id
         tasks.set(id, t)
         weeksOf.set(id, [week])
@@ -78,14 +80,21 @@ export function migrateWeeks(weeks) {
 export function splitMerge(tasks, log, taskId) {
   const sources = log.filter(e => e.taskId === taskId)
   if (sources.length < 2) return tasks
-  const order = tasks.find(t => t.id === taskId)?.order ?? 0
-  const parts = sources.map((e, i) => taskFromRow(e.row, e.week, order + i / 100))
+  const current = tasks.find(t => t.id === taskId)
+  const order = current?.order ?? 0
+  // The part that keeps the id keeps what the task holds now (edits since the move); the others come from their rows.
+  const parts = sources.map((e, i) => {
+    const part = taskFromRow(e.row, e.week, order + i / 100)
+    return part.id === taskId && current ? current : part
+  })
   return tasks.flatMap(t => (t.id === taskId ? parts : [t]))
 }
 
 /**
  * Takes in task rows found in a week's data that the move has not seen (a DOCX import, a restored backup).
- * A row merges into an open task of an earlier week with the same title, else it becomes a task of `week`.
+ * A row whose task is already here (moved on another device and synced) is only logged. A copy of an open task of an
+ * earlier week (same title) is logged against it and changes nothing: the task may have been edited since. Anything
+ * else becomes a task of `week`.
  */
 export function importLateRows(tasks, log, week, rows) {
   const seen = new Set(log.filter(e => e.week === week).map(e => e.rowId))
@@ -93,19 +102,19 @@ export function importLateRows(tasks, log, week, rows) {
   const nextLog = [...log]
   ;(Array.isArray(rows) ? rows : []).forEach((row, ri) => {
     if (!usable(row) || seen.has(String(row.id))) return
+    const own = taskIdFor(week, row.id)
+    seen.add(String(row.id))
+    if (out.some(t => t.id === own)) { nextLog.push({ week, rowId: String(row.id), row, taskId: own }); return }
     const key = normalizeTitle(row.task)
-    const head = out.find(t => t.week && t.week < week && PL_OPEN(t.status || '') && normalizeTitle(t.title) === key)
+    const head = out.find(t => !t.deleted && t.week && t.week < week && PL_OPEN(t.status || '') && normalizeTitle(t.title) === key)
     let taskId
-    if (head) {
-      taskId = head.id
-      out = out.map(t => (t.id === head.id ? { ...t, ...rowValues(row, week) } : t))
-    } else {
-      const t = taskFromRow(row, week, ri)
+    if (head) taskId = head.id
+    else {
+      const t = taskFromRow(row, week, orderFor(week, ri))
       taskId = t.id
       out = [...out, t]
     }
     nextLog.push({ week, rowId: String(row.id), row, taskId })
-    seen.add(String(row.id))
     added++
   })
   return { tasks: out, log: nextLog, added }
