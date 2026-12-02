@@ -124,4 +124,12 @@ describe('TasksView', () => {
     fireEvent.click(screen.getByRole('button', { name: /Back/ }))
     expect(within(list()).getByText('Phone task')).toBeTruthy()
   })
+
+  it('shows what the move did at the top of the page', () => {
+    setPlannerRuntime({ storage: memStorage({ 'nexusmd.tasks.migrated': '1', 'nexusmd.tasks': JSON.stringify([T({ id: 'm-2026-W49-a', title: 'Moved', week: NOW })]),
+      'nexusmd.tasks.migrationLog': JSON.stringify([{ week: '2026-W49', rowId: 'a', taskId: 'm-2026-W49-a', row: { id: 'a', task: 'Moved' } }]) }), namespace: 'nexusmd', getProfileKey: k => k, pushPref: () => {} })
+    tasksStore.reload()
+    render(<TasksView/>)
+    expect(screen.getByText(/Moved 1 task from 1 week/)).toBeTruthy()
+  })
 })

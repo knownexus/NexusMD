@@ -52,6 +52,10 @@ export function saveMigrationLog(entries) {
   try { writeLocal('.migrationLog', entries); return true } catch (err) { ignore(log, 'the log of moved tasks could not be saved', err, 'warn'); return false }
 }
 export const isTasksMigrated = () => readLocal('.migrated', null) === 1
+export const isBannerDismissed = () => readLocal('.bannerDismissed', null) === 1
+export function dismissBanner() {
+  try { writeLocal('.bannerDismissed', '1') } catch (err) { ignore(log, 'the tasks banner could not be marked as dismissed', err, 'warn') }
+}
 
 const NOTHING = Object.freeze({ ran: false, moved: 0, weeks: 0, merged: 0 })
 let lastMigration = NOTHING

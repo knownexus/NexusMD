@@ -10,6 +10,7 @@ import { TasksList } from './tasks-list.jsx'
 import { EarlierWeeksGroup } from './earlier-weeks-group.jsx'
 import { TaskDetail } from './task-detail.jsx'
 import { TasksQuickAdd } from './tasks-quick-add.jsx'
+import { TasksBanner } from './tasks-banner.jsx'
 import { ConfidentialUnlockModal } from '../planner/planner-modals.jsx'
 
 const { useState, useEffect, useMemo, useRef } = React
@@ -160,6 +161,7 @@ export function TasksView({ store = tasksStore }) {
         <input ref={searchRef} className="tk-search" type="search" aria-label="Search tasks" placeholder="Search tasks…" value={query} onChange={e => setQuery(e.target.value)}/>
         {!narrow && <button type="button" className="btn sm primary" onClick={addTask}><Icon name="plus" size={13}/> New task</button>}
       </div>
+      <TasksBanner store={store}/>
       {narrow && selected ? (
         <div className="tk-body tk-det-screen">
           <div className="tk-det-back">
