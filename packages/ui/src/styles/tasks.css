@@ -61,3 +61,29 @@
 .tk-page.narrow .tk-row { padding: 9px 14px; align-items: flex-start; flex-wrap: wrap; }
 .tk-page.narrow .tk-st { width: auto; }
 .tk-page.narrow .tk-mh { padding: 10px 14px 6px; }
+
+/* Task detail */
+.tk-det { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.tk-det-id { font: 11px var(--mono); color: var(--accent); }
+.tk-det-title { font: 600 15px var(--sans); color: var(--text); border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; margin: -4px -6px; background: none; }
+.tk-det-title:hover, .tk-det-title:focus { border-color: var(--border); background: var(--surface); outline: none; }
+.tk-stbtns { display: flex; flex-wrap: wrap; gap: 5px; }
+.tk-stbtns button { border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font: 11.5px var(--sans); background: var(--surface); color: var(--text); cursor: pointer; }
+.tk-stbtns button.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.tk-kv { display: grid; grid-template-columns: 78px 1fr; gap: 7px 8px; margin: 0; font-size: 12.5px; align-items: center; }
+.tk-kv dt { color: var(--text-muted); }
+.tk-kv dd { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.tk-kv input, .tk-kv select { font: 12.5px var(--sans); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; max-width: 100%; }
+.tk-rep-custom { display: inline-flex; gap: 6px; }
+.tk-rep-custom input { width: 54px; }
+.tk-box { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.tk-box-h { font-size: 11px; letter-spacing: .08em; font-weight: 600; color: var(--text-muted); padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--bg); text-transform: uppercase; }
+.tk-step { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; }
+.tk-cb.sm { width: 14px; height: 14px; }
+.tk-step-t { flex: 1; min-width: 0; border: 0; background: none; font: 12.5px var(--sans); color: var(--text); padding: 2px 0; }
+.tk-step-t.dn { color: var(--text-subtle); text-decoration: line-through; }
+.tk-step-add { width: 100%; border: 0; border-top: 1px solid var(--surface-2); background: none; padding: 7px 10px; font: 12.5px var(--sans); color: var(--text); }
+.tk-det-actions { display: flex; align-items: center; gap: 6px; }
+.tk-danger { color: var(--danger); }
+.tk-det-screen { flex-direction: column; overflow-y: auto; }
+.tk-det-back { padding: 8px 14px; border-bottom: 1px solid var(--border); }

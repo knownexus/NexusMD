@@ -8,6 +8,7 @@ import { tasksStore, useTasks } from './tasks-store.js'
 import { TasksRail, weekName } from './tasks-rail.jsx'
 import { TasksList } from './tasks-list.jsx'
 import { EarlierWeeksGroup } from './earlier-weeks-group.jsx'
+import { TaskDetail } from './task-detail.jsx'
 
 const { useState, useEffect, useMemo } = React
 
@@ -72,7 +73,16 @@ export function TasksView({ store = tasksStore }) {
   const toggle = (t) => store.setStatus(t.id, t.status === 'Done' ? 'To Do' : 'Done')
   const defaultWeek = isWeek ? list.slice(5) : null
   const addTask = () => { const t = store.add({ title: '', week: defaultWeek }); setSelectedId(t.id) }
-  const openInPlanner = () => window.dispatchEvent(new CustomEvent('nexusmd:navigate', { detail: { view: 'planner', filter: { week: list.slice(5) } } }))
+  const toPlanner = (filter) => {
+    window.dispatchEvent(new CustomEvent('nexusmd:navigate', { detail: { view: 'planner', filter } }))
+    window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: 'planner', filter } }))
+  }
+  const openInPlanner = () => toPlanner({ week: list.slice(5) })
+  const selected = selectedId ? tasks.find(t => t.id === selectedId) || null : null
+  const detail = selected && (
+    <TaskDetail key={selected.id} task={selected} store={store} onClose={() => setSelectedId(null)}
+      onOpenPlanner={t => toPlanner({ week: t.week, taskId: t.id })}/>
+  )
   const showRail = !narrow || drawer
 
   return (
@@ -88,6 +98,14 @@ export function TasksView({ store = tasksStore }) {
         <span className="tk-sp"/>
         {!narrow && <button type="button" className="btn sm primary" onClick={addTask}><Icon name="plus" size={13}/> New task</button>}
       </div>
+      {narrow && selected ? (
+        <div className="tk-body tk-det-screen">
+          <div className="tk-det-back">
+            <button type="button" className="tk-link" onClick={() => setSelectedId(null)}>‹ Back to {title.split(' · ')[0]}</button>
+          </div>
+          {detail}
+        </div>
+      ) : (
       <div className="tk-body">
         {showRail && (
           <>
@@ -120,11 +138,12 @@ export function TasksView({ store = tasksStore }) {
         </section>
         {!narrow && (
           <aside className="tk-det-col" aria-label="Task">
-            <div className="tk-det-empty">Select a task to see it here.</div>
+            {detail || <div className="tk-det-empty">Select a task to see it here.</div>}
           </aside>
         )}
       </div>
-      {narrow && <button type="button" className="tk-fab" onClick={addTask}><Icon name="plus" size={14}/> Task</button>}
+      )}
+      {narrow && !selected && <button type="button" className="tk-fab" onClick={addTask}><Icon name="plus" size={14}/> Task</button>}
     </div>
   )
 }

@@ -99,4 +99,29 @@ describe('TasksView', () => {
     expect(within(list()).getByText('Linked').closest('[aria-selected]').getAttribute('aria-selected')).toBe('true')
     expect(window.NexusMDNav).toBeNull()
   })
+
+  it('selecting a task opens it beside the list', () => {
+    seed([T({ id: 'a', title: 'Open me', week: NOW })])
+    render(<TasksView/>)
+    fireEvent.click(within(list()).getByText('Open me'))
+    expect(screen.getByLabelText('Title').value).toBe('Open me')
+  })
+
+  it('New task opens an empty task in the shown week', () => {
+    seed([])
+    render(<TasksView/>)
+    fireEvent.click(screen.getByRole('button', { name: /New task/ }))
+    expect(screen.getByLabelText('Title').value).toBe('')
+    expect(tasksStore.getTasks()[0].week).toBe(NOW)
+  })
+
+  it('on a phone a task opens as its own screen with a way back', () => {
+    setNarrow(true)
+    seed([T({ id: 'a', title: 'Phone task', week: NOW })])
+    render(<TasksView/>)
+    fireEvent.click(within(list()).getByText('Phone task'))
+    expect(screen.queryByRole('list', { name: 'Tasks' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Back/ }))
+    expect(within(list()).getByText('Phone task')).toBeTruthy()
+  })
 })
