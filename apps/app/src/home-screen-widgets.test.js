@@ -213,3 +213,11 @@ describe('the + on every widget', () => {
     expect(home).toMatch(/initialType=\{widgetSheet\?\.type/)
   })
 })
+
+describe('a Links row tapped while the app is open', () => {
+  it('reopens the git browser on the new place, even when it is already showing (it reads its target as it opens)', () => {
+    const app = fs.readFileSync(path.resolve(import.meta.dirname, 'app.jsx'), 'utf8')
+    expect(app).toMatch(/if \(link\?\.target === 'git'\) setOpenedLinks\(n => n \+ 1\);/)
+    expect(app).toMatch(/case 'git': return <GitView key=\{openedLinks\}/)
+  })
+})
