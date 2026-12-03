@@ -314,7 +314,8 @@ test('Settings checks for app updates now and applies what it finds', async () =
       await expect(item(win, 'Git Workspace')).toHaveCount(1, { timeout: 30_000 })
       await win.getByText('Settings').first().click()
       await win.getByText('Desktop', { exact: true }).click()
-      await win.getByRole('button', { name: 'Check now' }).click()
+      // The App updates card's button: the Desktop app card has a Check now of its own (for NexusMD itself).
+      await win.locator('.set-row').filter({ hasText: 'Check for app updates' }).getByRole('button', { name: 'Check now' }).click()
       const card = win.locator('.set-row').filter({ hasText: `Git Workspace ${UPDATE} is ready.` })
       await expect(card).toBeVisible({ timeout: 30_000 })
       await card.getByRole('button', { name: 'Update now' }).click()
