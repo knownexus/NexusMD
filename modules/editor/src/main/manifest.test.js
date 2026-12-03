@@ -82,6 +82,38 @@ describe('files opened with the app', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
+  it('queues again while the page that asked reloads, so the next page takes the files (none pushed into a reload)', async () => {
+    const { EventEmitter } = await import('node:events')
+    let listener
+    const send = vi.fn()
+    const { handlers } = registerWith({ send, argv: ['NexusMD.exe'], onSecondInstance: fn => { listener = fn; return () => {} } })
+    const page = new EventEmitter()
+    await handlers['editor:take-pending']({ sender: page })
+    // The window reloads: its new page starts listening only once its apps have loaded.
+    page.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
+    listener(['NexusMD.exe', file])
+    expect(send).not.toHaveBeenCalled()
+    expect(await handlers['editor:take-pending']({ sender: page })).toEqual([file])
+    listener(['NexusMD.exe', file])
+    expect(send).toHaveBeenCalledWith('editor:open-request', [file])
+  })
+
+  it('an in-page navigation (a hash change) keeps pushing; a closed page queues', async () => {
+    const { EventEmitter } = await import('node:events')
+    let listener
+    const send = vi.fn()
+    const { handlers } = registerWith({ send, argv: ['NexusMD.exe'], onSecondInstance: fn => { listener = fn; return () => {} } })
+    const page = new EventEmitter()
+    await handlers['editor:take-pending']({ sender: page })
+    page.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
+    listener(['NexusMD.exe', file])
+    expect(send).toHaveBeenCalledTimes(1)
+    page.emit('destroyed')
+    listener(['NexusMD.exe', file])
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(await handlers['editor:take-pending']()).toEqual([file])
+  })
+
   it('stops listening for later launches when the app shuts down', () => {
     const off = vi.fn()
     const { handle } = registerWith({ onSecondInstance: () => off })
