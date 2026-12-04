@@ -47,12 +47,24 @@ function register(ctx) {
   };
   const watch = (page) => {
     if (!page?.on || page === watched) return;
-    if (watched?.removeListener) { watched.removeListener('did-start-navigation', onNavigation); watched.removeListener('destroyed', notReady); }
+    if (watched?.removeListener) {
+      watched.removeListener('did-start-navigation', onNavigation);
+      watched.removeListener('did-navigate', notReady);
+      watched.removeListener('destroyed', notReady);
+    }
     watched = page;
     page.on('did-start-navigation', onNavigation);
+    // A request handled after a reload started is watched too late to see it start; the commit is still to come.
+    page.on('did-navigate', notReady);
     page.on('destroyed', notReady);
   };
-  handle('editor:take-pending', (e) => { windowReady = true; watch(e?.sender); return pending.splice(0); });
+  handle('editor:take-pending', (e) => {
+    // The page that asked has already navigated away (Electron gives its message no frame): the files wait for its successor.
+    if (e && 'senderFrame' in e && !e.senderFrame) return [];
+    windowReady = true;
+    watch(e?.sender);
+    return pending.splice(0);
+  });
 
   const off = ctx.onSecondInstance?.(argv => {
     const paths = files.pathsFromArgv(argvOf(argv));

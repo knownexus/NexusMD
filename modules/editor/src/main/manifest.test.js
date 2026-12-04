@@ -114,6 +114,30 @@ describe('files opened with the app', () => {
     expect(await handlers['editor:take-pending']()).toEqual([file])
   })
 
+  it('a request from a page that has already navigated away gets nothing: the files wait for the page that replaced it', async () => {
+    let listener
+    const send = vi.fn()
+    const { handlers } = registerWith({ send, argv: ['NexusMD.exe', file], onSecondInstance: fn => { listener = fn; return () => {} } })
+    // The reload started before the old page's request was handled: Electron gives it no frame any more.
+    expect(await handlers['editor:take-pending']({ sender: {}, senderFrame: null })).toEqual([])
+    listener(['NexusMD.exe', file])
+    expect(send).not.toHaveBeenCalled()
+    expect(await handlers['editor:take-pending']({ sender: {}, senderFrame: {} })).toEqual([file, file])
+  })
+
+  it('a committed navigation of the page that asked also queues (a request handled after the reload started)', async () => {
+    const { EventEmitter } = await import('node:events')
+    let listener
+    const send = vi.fn()
+    const { handlers } = registerWith({ send, argv: ['NexusMD.exe'], onSecondInstance: fn => { listener = fn; return () => {} } })
+    const page = new EventEmitter()
+    await handlers['editor:take-pending']({ sender: page, senderFrame: {} })
+    page.emit('did-navigate', {}, 'file:///index.html', 200, 'OK')
+    listener(['NexusMD.exe', file])
+    expect(send).not.toHaveBeenCalled()
+    expect(await handlers['editor:take-pending']({ sender: page, senderFrame: {} })).toEqual([file])
+  })
+
   it('stops listening for later launches when the app shuts down', () => {
     const off = vi.fn()
     const { handle } = registerWith({ onSecondInstance: () => off })
