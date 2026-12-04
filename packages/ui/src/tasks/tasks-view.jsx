@@ -45,7 +45,11 @@ function listTitle(list, currentWeek) {
 function takeNav(tasks) {
   const nav = typeof window !== 'undefined' ? window.NexusMDNav : null
   if (!nav || nav.view !== 'tasks') return null
-  const f = nav.pendingFilter || {}
+  return navFor(tasks, nav.pendingFilter, nav.action)
+}
+function navFor(tasks, filter, navAction) {
+  const nav = { action: navAction }
+  const f = filter || {}
   const action = nav.action || null
   const t = f.taskId ? tasks.find(x => x.id === f.taskId) : null
   if (t) return { list: t.week ? 'week:' + t.week : (isOpen(t) ? 'inbox' : 'done'), selectedId: t.id, filter: isOpen(t) ? 'open' : 'all', action }
@@ -120,7 +124,32 @@ export function TasksView({ store = tasksStore }) {
   const pick = (id) => { setList(id); setSelectedId(null); setDrawer(false) }
   const toggle = (t) => store.setStatus(t.id, t.status === 'Done' ? 'To Do' : 'Done')
   const defaultWeek = isWeek ? list.slice(5) : null
-  const addTask = () => { const t = store.add({ title: '', week: defaultWeek }); setSelectedId(t.id) }
+  // A task made by New task / n that is left with no title is removed when another is opened or the detail closes.
+  const draftRef = useRef(null)
+  const addTask = () => { const t = store.add({ title: '', week: defaultWeek }); draftRef.current = t.id; setSelectedId(t.id) }
+  const shownRef = useRef(selectedId) // the task open at the last render: a draft is dropped only once it was open and is left
+  useEffect(() => {
+    const draft = draftRef.current, was = shownRef.current
+    shownRef.current = selectedId
+    if (!draft || was !== draft || selectedId === draft) return
+    draftRef.current = null
+    const t = store.getTasks().find(x => x.id === draft)
+    if (t && !String(t.title || '').trim()) store.remove(draft)
+  }, [selectedId, store])
+  // A link to a task while this page is already open (a reminder tapped, the widget's "Open in NexusMD").
+  useEffect(() => {
+    const on = (e) => {
+      const d = e?.detail
+      if (!d || d.view !== 'tasks' || !d.filter?.taskId) return
+      const n = navFor(store.getTasks(), d.filter)
+      if (!n.selectedId) return
+      setList(n.list); setFilter(n.filter); setSelectedId(n.selectedId); setDrawer(false)
+      window.NexusMDNav = null // taken here, so a later visit does not open it again
+    }
+    window.addEventListener('nexusmd:navigate', on)
+    window.addEventListener('helm:navigate', on)
+    return () => { window.removeEventListener('nexusmd:navigate', on); window.removeEventListener('helm:navigate', on) }
+  }, [store])
   const quickAdd = (text) => {
     const parsed = parseQuickAdd(text, { today, currentWeek })
     store.add({ ...parsed, week: 'week' in parsed ? parsed.week : defaultWeek })

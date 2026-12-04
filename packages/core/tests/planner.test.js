@@ -74,7 +74,7 @@ describe('weekKeyToOffset', () => {
     expect(weekKeyToOffset('not-a-key')).toBe(0)
     expect(weekKeyToOffset('')).toBe(0)
     expect(weekKeyToOffset(null)).toBe(0)
-    expect(weekKeyToOffset('1900-W01')).toBe(0) // outside ±52 weeks
+    expect(weekKeyToOffset('1900-W01')).toBeLessThan(-6000) // far weeks are reached too (no ±52 limit)
   })
 })
 
@@ -175,5 +175,16 @@ describe('PLANNER_SECTIONS row-notes coverage', () => {
     PLANNER_SECTIONS.filter(s => s.hasNotes).forEach(s => {
       expect(s.type).toBe('table')
     })
+  })
+})
+
+describe('weekKeyToOffset beyond a year', () => {
+  it('reaches weeks more than 52 away, and accepts storage keys', () => {
+    const now = getYearWeekForOffset(0)
+    const key = (o) => { const { year, week } = getYearWeekForOffset(o); return `${year}-W${String(week).padStart(2, '0')}` }
+    expect(weekKeyToOffset(key(-150))).toBe(-150)
+    expect(weekKeyToOffset(key(80))).toBe(80)
+    expect(weekKeyToOffset(`nexusmd.planner.week.${now.year}-W${String(now.week).padStart(2, '0')}`)).toBe(0)
+    expect(weekKeyToOffset('nonsense')).toBe(0)
   })
 })

@@ -51,6 +51,15 @@ describe('parseQuickAdd', () => {
     expect(parseQuickAdd('Invoices every month', o)).toEqual({ title: 'Invoices', repeat: { every: 1, unit: 'month' } })
   })
   it('plain text', () => expect(parseQuickAdd('  Just   a task ', o)).toEqual({ title: 'Just a task' }))
+  it('wNN picks the nearest such week, across the new year', () => {
+    expect(parseQuickAdd('Plan w1', { today, currentWeek: '2026-W52' }).week).toBe('2027-W01')
+    expect(parseQuickAdd('Review w52', { today, currentWeek: '2027-W01' }).week).toBe('2026-W52')
+    expect(parseQuickAdd('Mid w30', { today, currentWeek: '2026-W49' }).week).toBe('2026-W30')
+  })
+  it('a week 53 that does not exist is not a week', () => {
+    expect(parseQuickAdd('Thing w53', { today, currentWeek: '2025-W30' })).toEqual({ title: 'Thing w53' })
+    expect(parseQuickAdd('Thing w53', { today, currentWeek: '2026-W40' }).week).toBe('2026-W53')
+  })
 })
 
 it('openTaskCount: open tasks of the week plus those still open from earlier weeks', () => {
