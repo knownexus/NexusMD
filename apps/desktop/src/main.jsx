@@ -42,7 +42,7 @@ import { secureStorageAdapter } from './adapters/secureStorage.js'
 import {
   moduleAdapters, moduleView, findPopout, ModuleProviders, useModuleBadges, useModuleOffViews, ModuleTopbar, ModuleBanners,
 } from './shell/modules.js'
-import { host, takeWaitingNavigation } from './shell/host.js'
+import { host, takeWaitingNavigation, onNavigate } from './shell/host.js'
 import { setActiveModule, reportRenderError, installRendererErrorHooks, installFetchLogging, installWindowRecording } from '@nexusmd/core'
 
 // Uncaught errors and unhandled rejections in this window reach the shell's log, filed under the app
@@ -299,8 +299,7 @@ function App() {
         setView(next)
       }
     }
-    window.addEventListener('nexusmd:navigate', handler)
-    return () => window.removeEventListener('nexusmd:navigate', handler)
+    return onNavigate(handler)
   }, [])
 
   // openSettings(tab) from anywhere shows Settings; DesktopSettings picks the tab.

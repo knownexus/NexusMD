@@ -92,6 +92,7 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         final int[] level = new int[ROWS];           // status level: Tasks priority, Git review state (WidgetLayoutMath)
         final String[] pill = new String[ROWS];      // the status pill's text ("High", "Needs you")
         final boolean[] done = new boolean[ROWS];    // Tasks, Notes: ticked on the widget, not yet taken by the app
+        final java.util.List<String> counted = new java.util.ArrayList<>(); // Tasks: every id in the count, drawn or not
         int used = 0;
 
         void add(String text, String meta, String link) { add(text, meta, link, null, 0, ""); }
@@ -323,6 +324,11 @@ public abstract class NexusWidgetProvider extends AppWidgetProvider {
         int ticked = 0;
         for (int i = 0; i < c.used; i++) {
             if (c.ids[i] != null && pending.contains(c.ids[i])) { c.done[i] = true; ticked++; }
+        }
+        // Tasks count every task under the filter, so ticks are counted against all of them, not only the rows drawn.
+        if (!c.counted.isEmpty()) {
+            ticked = 0;
+            for (String id : pending) if (c.counted.contains(id)) ticked++;
         }
         if (ticked == 0) return;
         int open = Math.max(0, c.total - ticked);
