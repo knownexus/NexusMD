@@ -34,8 +34,37 @@ function register(ctx) {
   // What was opened with the app before the window could be told; handed over once.
   // Until then the window is not listening, so files from other launches in the meantime (ten files opened at once start ten
   // launches) join the queue instead of being pushed to a window that would drop them.
+  // A page that asked stops being "ready" when it reloads or closes: its next page listens only once its apps have
+  // loaded (the split layout loads them after the page itself), so files pushed in between would be lost. They queue
+  // instead, and the next page takes them when it asks.
   let windowReady = false;
-  handle('editor:take-pending', () => { windowReady = true; return pending.splice(0); });
+  let watched = null;
+  const notReady = () => { windowReady = false; };
+  const onNavigation = (details, url, isInPlace, isMainFrame) => {
+    // Electron passes a details object; older versions passed (event, url, isInPlace, isMainFrame).
+    const d = details && typeof details === 'object' && 'isMainFrame' in details ? details : { isMainFrame, isSameDocument: isInPlace };
+    if (d.isMainFrame && !d.isSameDocument) notReady();
+  };
+  const watch = (page) => {
+    if (!page?.on || page === watched) return;
+    if (watched?.removeListener) {
+      watched.removeListener('did-start-navigation', onNavigation);
+      watched.removeListener('did-navigate', notReady);
+      watched.removeListener('destroyed', notReady);
+    }
+    watched = page;
+    page.on('did-start-navigation', onNavigation);
+    // A request handled after a reload started is watched too late to see it start; the commit is still to come.
+    page.on('did-navigate', notReady);
+    page.on('destroyed', notReady);
+  };
+  handle('editor:take-pending', (e) => {
+    // The page that asked has already navigated away (Electron gives its message no frame): the files wait for its successor.
+    if (e && 'senderFrame' in e && !e.senderFrame) return [];
+    windowReady = true;
+    watch(e?.sender);
+    return pending.splice(0);
+  });
 
   const off = ctx.onSecondInstance?.(argv => {
     const paths = files.pathsFromArgv(argvOf(argv));

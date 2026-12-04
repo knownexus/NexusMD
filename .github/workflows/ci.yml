@@ -92,3 +92,10 @@ jobs:
       - name: Run desktop e2e
         if: runner.os != 'Linux'
         run: npm -w apps/desktop run e2e
+      # What each failing test saw (Playwright's error-context: the window's text and roles at the failure).
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: desktop-e2e-results-${{ matrix.os }}
+          path: apps/desktop/test-results
+          if-no-files-found: ignore

@@ -122,15 +122,19 @@ export function HomeWidgets({
   const caps = host?.capabilities
   const wantsRepos = widgets.some(w => w?.type === 'link' && linkPage(w.config) === 'git') && !!caps?.has?.('git.listRepos')
   const [repos, setRepos] = React.useState(null)
+  // The list being asked for: a click that comes before it (git takes a while to start, on Windows above all) waits for it.
+  const reposAsked = React.useRef(null)
   React.useEffect(() => {
     if (!wantsRepos) return undefined
     let live = true
-    Promise.resolve().then(() => caps.call('git.listRepos'))
-      .then(r => { if (live) setRepos(Array.isArray(r) ? r : []) })
+    const asked = Promise.resolve().then(() => caps.call('git.listRepos'))
+      .then(r => (Array.isArray(r) ? r : []))
       .catch(e => {
         ignore(log, 'Git Workspace could not list its repositories, so a repository shortcut has none to match', e, 'warn')
-        if (live) setRepos([])
+        return []
       })
+    reposAsked.current = asked
+    asked.then(r => { if (live) setRepos(r) })
     return () => { live = false }
   }, [wantsRepos, caps, stamp, profileId])
 
@@ -160,7 +164,8 @@ export function HomeWidgets({
     try {
       if (t.target === 'git') {
         const remote = linkOpensOn(t) === 'github'
-        const hit = remote ? { ok: false, reason: null } : resolveLink(t, { repos: repos || [] })
+        const known = repos ?? (remote ? [] : await (reposAsked.current ?? Promise.resolve([])))
+        const hit = remote ? { ok: false, reason: null } : resolveLink(t, { repos: known })
         const spec = { path: t.path, kind: t.kind, ...(t.branch ? { branch: t.branch } : {}) }
         if (hit.ok) spec.repoPath = hit.repo.path
         const github = githubRepoOf(t.repo)
