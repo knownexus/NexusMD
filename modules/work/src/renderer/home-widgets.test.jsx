@@ -224,6 +224,24 @@ describe('File or folder shortcuts on the desktop Dashboard', () => {
     expect(calls.some(c => c[0] === 'git.openPath')).toBe(false)
   })
 
+  it('a click before Git Workspace has listed its repositories waits for the list (git is slow to start on Windows)', async () => {
+    let release
+    const calls = []
+    const call = vi.fn((name, ...args) => {
+      calls.push([name, ...args])
+      if (name === 'git.listRepos') return new Promise(r => { release = r })
+      return Promise.resolve(true)
+    })
+    const host = { isInstalled: () => true, capabilities: { has: n => ['git.listRepos', 'git.openPath'].includes(n), call } }
+    mount(<Harness host={host} initial={[gitLink({ from: 'local', repo: { provider: 'local', name: 'scratch' } })]} />)
+    fireEvent.click(await screen.findByText('app.js'))
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+    expect(calls.some(c => c[0] === 'git.openPath')).toBe(false)
+    release(REPOS)
+    expect(await opened(calls)).toEqual({ path: '/src/app.js', kind: 'file', repoPath: 'C:/repos/scratch' })
+    expect(screen.queryByText('This repository is not available on this device.')).toBeNull()
+  })
+
   it('asks Git Workspace for its repositories only when a shortcut needs them', async () => {
     const { host, call } = hostWith()
     mount(<Harness host={host} initial={[editorLink()]} />)
