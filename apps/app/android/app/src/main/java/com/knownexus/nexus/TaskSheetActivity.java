@@ -5,10 +5,12 @@ import android.app.DatePickerDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
@@ -43,10 +45,27 @@ public class TaskSheetActivity extends Activity {
         super.onCreate(state);
         setContentView(R.layout.task_sheet);
         findViewById(R.id.task_sheet_root).setOnClickListener(v -> finish()); // a tap above the card closes it
+        keepAboveKeyboard();
         Intent intent = getIntent();
         String mode = intent == null ? null : intent.getStringExtra(EXTRA_MODE);
         if (MODE_ADD.equals(mode)) showAdd();
         else showStatus(intent == null ? null : intent.getStringExtra(EXTRA_ID));
+    }
+
+    /**
+     * Android 15+ draws the window edge to edge for an app targeting it (this one does), so adjustResize no longer moves
+     * the sheet: the keyboard would cover the add form. The card is padded up by the keyboard (or the navigation bar)
+     * instead. Before Android 11 adjustResize still does it.
+     */
+    private void keepAboveKeyboard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        View card = findViewById(R.id.task_sheet_card);
+        int base = card.getPaddingBottom();
+        findViewById(R.id.task_sheet_root).setOnApplyWindowInsetsListener((v, insets) -> {
+            int bottom = insets.getInsets(WindowInsets.Type.ime() | WindowInsets.Type.navigationBars()).bottom;
+            card.setPadding(card.getPaddingLeft(), card.getPaddingTop(), card.getPaddingRight(), base + bottom);
+            return insets;
+        });
     }
 
     // ── status ───────────────────────────────────────────────────────────────────────────────────
