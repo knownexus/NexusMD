@@ -642,3 +642,10 @@
 [data-density="cozy"] .m-card-h { padding: 16px 16px; }
 [data-density="cozy"] .m-card-body { padding: 16px 16px; }
 [data-density="cozy"] .m-screen { padding-top: 20px; }
+
+/* The Repos viewer's open files: a strip of chips over the file, scrolling sideways. */
+.m-openfiles { display: flex; gap: 6px; overflow-x: auto; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg); scrollbar-width: none; }
+.m-openfiles .m-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 4px 4px 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
+.m-openfiles .m-chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.m-openfiles .m-chip-x { border: 0; background: none; color: var(--text-subtle); font-size: 15px; line-height: 1; padding: 2px 6px; min-width: 28px; min-height: 28px; }
+.m-openfiles-link { display: block; margin: 0 0 8px; }

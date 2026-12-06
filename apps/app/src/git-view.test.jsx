@@ -232,3 +232,171 @@ describe('GitView: Pin to Home', () => {
     expect(screen.queryByLabelText('Pin this folder to Home')).toBeNull()
   })
 })
+
+describe('GitView open files', () => {
+  const chips = () => [...document.querySelectorAll('[aria-label="Open files"] [role="tab"]')].map(t => t.textContent.replace('×', '').trim())
+  const chip = name => [...document.querySelectorAll('[aria-label="Open files"] [role="tab"]')].find(t => t.textContent.includes(name))
+  const openC = async () => { await click('deep'); await click('c.js'); await screen.findByText('contents of /src/deep/c.js') }
+
+  it('opening a second file adds a chip; tapping a chip switches without fetching again', async () => {
+    const get = vi.spyOn(fake.backend, 'getFile')
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await openC()
+    expect(chips()).toEqual(['b.js', 'c.js'])
+    const calls = get.mock.calls.length
+    fireEvent.click(chip('b.js'))
+    expect(await screen.findByText('contents of /src/b.js')).toBeTruthy()
+    expect(get.mock.calls.length).toBe(calls)
+    get.mockRestore()
+  })
+
+  it('an open file reopens its chip rather than adding one', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await click('b.js')
+    await screen.findByText('contents of /src/b.js')
+    expect(chips()).toEqual(['b.js'])
+  })
+
+  it('closing a chip shows the neighbour', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await openC()
+    fireEvent.click(screen.getByRole('button', { name: 'Close c.js' }))
+    expect(await screen.findByText('contents of /src/b.js')).toBeTruthy()
+    expect(chips()).toEqual(['b.js'])
+  })
+
+  it('Back keeps the open files and the folder offers them again', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await openC()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await click('Open files (2)')
+    expect(await screen.findByText('contents of /src/deep/c.js')).toBeTruthy()
+  })
+
+  it('each chip keeps its wrap', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByTitle('Wrap lines'))
+    fireEvent.click(screen.getByLabelText('Back'))
+    await openC()
+    expect(document.querySelector('.m-code.wrap')).toBeNull()
+    fireEvent.click(chip('b.js'))
+    await screen.findByText('contents of /src/b.js')
+    expect(document.querySelector('.m-code.wrap')).toBeTruthy()
+  })
+
+  it('the repo, back on the same branch, offers its open files again', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    fireEvent.click(await screen.findByLabelText('Back to repositories'))
+    await waitFor(() => expect(repoList()).toBeTruthy())
+    fireEvent.click((await screen.findAllByText('alpha'))[0])
+    expect(await screen.findByText('Open files (1)')).toBeTruthy()
+  })
+
+  it('eight chips at most', async () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ name: `f${i}.txt`, path: `/f${i}.txt`, isFolder: false }))
+    const list = vi.spyOn(fake.backend, 'listItems').mockImplementation(async () => many)
+    render(<GitView />)
+    await click('alpha')
+    for (let i = 0; i < 10; i++) {
+      await click(`f${i}.txt`)
+      await screen.findByText(`contents of /f${i}.txt`)
+      fireEvent.click(screen.getByLabelText('Back'))
+      await screen.findByText('f0.txt')
+    }
+    expect(screen.getByText('Open files (8)')).toBeTruthy()
+    list.mockRestore()
+  })
+})
+
+describe('GitView open files and the back gesture', () => {
+  const chip = name => [...document.querySelectorAll('[aria-label="Open files"] [role="tab"]')].find(t => t.textContent.includes(name))
+
+  it('back after switching chips goes to the folder', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await click('deep'); await click('c.js'); await screen.findByText('contents of /src/deep/c.js')
+    const depth = window.history.length
+    fireEvent.click(chip('b.js'))
+    await screen.findByText('contents of /src/b.js')
+    fireEvent.click(chip('c.js'))
+    await screen.findByText('contents of /src/deep/c.js')
+    expect(window.history.length).toBe(depth)
+    await swipeBack()
+    expect(await screen.findByText('c.js')).toBeTruthy()
+    expect(screen.queryByText('contents of /src/deep/c.js')).toBeNull()
+  })
+
+  it('closing the last chip goes back', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByRole('button', { name: 'Close b.js' }))
+    expect(await screen.findByText('deep')).toBeTruthy()
+    expect(screen.queryByText('contents of /src/b.js')).toBeNull()
+  })
+
+  it('closing the current chip shows its neighbour, and Back does not bring the closed file back', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await click('deep'); await click('c.js'); await screen.findByText('contents of /src/deep/c.js')
+    fireEvent.click(screen.getByRole('button', { name: 'Close c.js' }))
+    await screen.findByText('contents of /src/b.js')
+    await swipeBack()
+    // b.js's own folder, /src (Back goes to the folder of the file showing), and never c.js again.
+    expect(await screen.findByText('deep')).toBeTruthy()
+    expect(screen.queryByText('contents of /src/deep/c.js')).toBeNull()
+  })
+
+})
+
+describe('GitView open files: review fixes', () => {
+  const chip = name => [...document.querySelectorAll('[aria-label="Open files"] [role="tab"]')].find(t => t.textContent.includes(name))
+
+  it('Back after switching to a file in another folder lands in that file\'s folder', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await click('deep'); await click('c.js'); await screen.findByText('contents of /src/deep/c.js')
+    fireEvent.click(chip('b.js'))
+    await screen.findByText('contents of /src/b.js')
+    await swipeBack()
+    // /src: its own folder, which lists deep and b.js (not /src/deep, which lists c.js).
+    expect(await screen.findByText('deep')).toBeTruthy()
+    expect(screen.queryByText('c.js')).toBeNull()
+  })
+
+  it('scrolling a file does not redraw the screen', async () => {
+    let commits = 0
+    render(<React.Profiler id="g" onRender={() => { commits++ }}><GitView /></React.Profiler>)
+    await openFileB()
+    const screenEl = document.querySelector('.m-screen')
+    await wait(20)
+    const before = commits
+    for (let i = 1; i <= 5; i++) { screenEl.scrollTop = i * 40; fireEvent.scroll(screenEl) }
+    await wait(20)
+    expect(commits).toBe(before)
+  })
+
+  it('a file tapped in its folder is read afresh; only a chip switch uses what was read', async () => {
+    const get = vi.spyOn(fake.backend, 'getFile')
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await click('b.js')
+    await screen.findByText('contents of /src/b.js')
+    expect(get.mock.calls.filter(c => c[2] === '/src/b.js')).toHaveLength(2)
+    get.mockRestore()
+  })
+})

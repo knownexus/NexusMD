@@ -763,3 +763,13 @@
 .nx-gw-search-line { flex: none; min-width: 32px; text-align: right; color: var(--text-subtle); }
 .nx-gw-search-text { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .nx-gw-search-text mark { background: rgba(255, 200, 0, .45); color: inherit; border-radius: 2px; }
+
+/* The open files over the preview: temporary tabs in italics until kept. */
+.nx-gw-fx-tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--border); background: var(--bg); flex: none; scrollbar-width: thin; }
+.nx-gw-fx-tab { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 10px; font-size: 12px; color: var(--text-muted); cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent; user-select: none; }
+.nx-gw-fx-tab:hover { color: var(--text); background: var(--surface-2); }
+.nx-gw-fx-tab[aria-selected="true"] { color: var(--text); background: var(--surface); border-bottom-color: var(--accent); }
+.nx-gw-fx-tab[data-temporary] .nx-gw-fx-tab-name { font-style: italic; }
+.nx-gw-fx-tab[data-gone] .nx-gw-fx-tab-name { text-decoration: line-through; color: var(--text-subtle); }
+.nx-gw-fx-tab-close { border: 0; background: none; color: var(--text-subtle); font: inherit; line-height: 1; padding: 1px 4px; border-radius: 4px; cursor: pointer; }
+.nx-gw-fx-tab-close:hover { background: var(--surface-3); color: var(--text); }

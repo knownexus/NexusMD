@@ -56,3 +56,12 @@ describe('samePlace', () => {
     expect(samePlace(repo, { ...repo, path: '/a' })).toBe(false)
   })
 })
+
+describe('historyAction and chip switches', () => {
+  const at = file => ({ repo: 'r1', branch: 'main', tab: 'files', path: '/src', file, sheet: null })
+  it('a chip switch between two files rewrites the entry; opening a file from a folder still adds one', () => {
+    expect(historyAction(at('/src/a.js'), at('/src/b.js'), { chipSwitch: true })).toBe('replace')
+    expect(historyAction(at('/src/a.js'), at('/src/b.js'))).toBe('push')
+    expect(historyAction(at(null), at('/src/b.js'), { chipSwitch: true })).toBe('push')
+  })
+})

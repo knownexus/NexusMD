@@ -33,8 +33,11 @@ function Zoomable({ rootRef, size, setSize, children }) {
  * `markedLines` ([1-based line, …]) are tinted as changed; `showStatus` adds the footer (language, lines,
  * size, line endings, encoding). `renderText(text)` draws the text some other way than the code view (rendered
  * Markdown).
+ * `keptState` ({ scrollTop, find }) is put back once the text shows (a tab coming back); `onKeep(patch, { user })` hears
+ * the scroll and the find as they change, `user` true only for what the user did (a scroll, find opened, text selected),
+ * never for the restore.
  */
-export function TextPreview({ path, load, loadKey, extra = null, markedLines = null, showStatus = false, renderText = null, line = null, findQuery = null, findToken = null }) {
+export function TextPreview({ path, load, loadKey, extra = null, markedLines = null, showStatus = false, renderText = null, line = null, findQuery = null, findToken = null, keptState = null, onKeep = null, onJumpApplied = null }) {
   const [state, setState] = React.useState({ status: 'loading' })
   const [textSize, setTextSize] = useMarkdownTextSize()
   const latest = React.useRef(load)
@@ -50,6 +53,9 @@ export function TextPreview({ path, load, loadKey, extra = null, markedLines = n
   }, [path, loadKey])
   const lineClasses = React.useMemo(() => (markedLines?.length ? markedLines.map(n => [n, 'nx-gw-changed-line']) : null), [markedLines])
 
+  const keepRef = React.useRef(onKeep)
+  keepRef.current = onKeep
+  const restoring = React.useRef({ scroll: null, find: false })
   // Find in the file. The code view (CodeMirror) marks matches itself; rendered Markdown is searched in the page.
   const find = useFind()
   const rootRef = React.useRef(null)
@@ -72,8 +78,11 @@ export function TextPreview({ path, load, loadKey, extra = null, markedLines = n
   const goToMatch = find.goTo
   React.useEffect(() => {
     if (!findQuery || !ready) return
+    // The find bar a search result opens is not the user's: it keeps no tab.
+    restoring.current.find = true
     setFindText(findQuery)
     openFind(true)
+    onJumpApplied?.()
     if (typeof lineNo === 'number' && state.text != null) {
       const rows = state.text.split('\n')
       let offset = 0
@@ -82,6 +91,44 @@ export function TextPreview({ path, load, loadKey, extra = null, markedLines = n
       if (at >= 0) goToMatch(at)
     }
   }, [findQuery, findToken, ready, setFindText, openFind, goToMatch]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A tab's place and find, put back once the text shows; what changes after that is the user's.
+  const scrollerOf = () => rootRef.current?.parentElement?.querySelector('.nx-gw-fx-code, .nx-gw-fx-md') ?? null
+  React.useLayoutEffect(() => {
+    if (!ready || !keptState) return
+    const el = scrollerOf()
+    if (el && keptState.scrollTop) { restoring.current.scroll = keptState.scrollTop; el.scrollTop = keptState.scrollTop }
+    const f = keptState.find
+    if (f && (f.query || f.open)) {
+      restoring.current.find = true
+      if (f.query) setFindText(f.query)
+      if (f.open) openFind(true)
+    }
+  }, [ready, path]) // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    if (!ready) return undefined
+    const el = scrollerOf()
+    if (!el) return undefined
+    let timer = null
+    const onScroll = () => {
+      const want = restoring.current.scroll
+      if (want != null && Math.abs(el.scrollTop - want) < 2) { restoring.current.scroll = null; return }
+      restoring.current.scroll = null
+      clearTimeout(timer)
+      timer = setTimeout(() => keepRef.current?.({ scrollTop: el.scrollTop }, { user: true }), 0)
+    }
+    const onUp = () => { const sel = window.getSelection?.(); if (sel && String(sel).trim()) keepRef.current?.({}, { user: true }) }
+    el.addEventListener('scroll', onScroll)
+    el.addEventListener('mouseup', onUp)
+    return () => { clearTimeout(timer); el.removeEventListener('scroll', onScroll); el.removeEventListener('mouseup', onUp) }
+  }, [ready, path, renderText])
+  const findSeen = React.useRef(false)
+  React.useEffect(() => {
+    if (!findSeen.current) { findSeen.current = true; if (!findOpen && !findText) return }
+    const restored = restoring.current.find
+    restoring.current.find = false
+    keepRef.current?.({ find: { open: findOpen, query: findText, matchCase: findCase } }, { user: findOpen && !restored })
+  }, [findOpen, findText, findCase])
 
   if (state.status === 'loading') return <div className="nx-gw-fx-note nx-gw-fx-pad">Loading…</div>
   if (state.status === 'error') return <div role="alert" className="nx-alert bad nx-gw-fx-pad">{state.error}</div>

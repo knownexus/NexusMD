@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import { FileExplorer, forgetExplorerViews } from './file-explorer.jsx'
 
 afterEach(() => { cleanup(); forgetExplorerViews() })
@@ -74,11 +74,13 @@ describe('FileExplorer', () => {
     expect(screen.getByText('Pick a file to see it here.')).toBeTruthy()
   })
 
-  it('drops a pick whose file is gone', () => {
+  it('a pick whose file is gone keeps its tab, which says so (it is closed by hand)', () => {
     show()
     fireEvent.click(row('README.md'))
     cleanup()
     show({ files: ['src/app.jsx'] })
+    expect(screen.getByText('This file is no longer here.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Close README.md' }))
     expect(screen.getByText('Pick a file to see it here.')).toBeTruthy()
   })
 })
@@ -152,5 +154,141 @@ describe('FileExplorer rail', () => {
   it('has no rail unless given one', () => {
     show()
     expect(screen.queryByRole('complementary')).toBeNull()
+  })
+})
+
+describe('FileExplorer tabs', () => {
+  const tabs = () => screen.queryAllByRole('tab').map(t => t.textContent.replace('×', '').trim())
+  const tabEl = name => screen.getAllByRole('tab').find(t => t.textContent.includes(name))
+  const keepFile = name => fireEvent.doubleClick(row(name))
+  const openFolder = name => { if (row(name).getAttribute('aria-expanded') !== 'true') fireEvent.click(row(name)) }
+
+  it('picking opens a temporary tab that the next pick replaces', () => {
+    show()
+    fireEvent.click(row('README.md'))
+    openFolder('src')
+    fireEvent.click(row('util.js'))
+    expect(tabs()).toEqual(['util.js'])
+    expect(tabEl('util.js').hasAttribute('data-temporary')).toBe(true)
+    expect(screen.getByText('preview of src/util.js')).toBeTruthy()
+  })
+
+  it('double-click keeps a tab', () => {
+    show()
+    keepFile('README.md')
+    openFolder('src')
+    fireEvent.click(row('util.js'))
+    expect(tabs()).toEqual(['README.md', 'util.js'])
+    expect(tabEl('README.md').hasAttribute('data-temporary')).toBe(false)
+  })
+
+  it('an open file switches to its tab, and a tab click is not a pick', () => {
+    const onPick = vi.fn()
+    show({ onPick })
+    keepFile('README.md')
+    openFolder('src')
+    keepFile('util.js')
+    onPick.mockClear()
+    fireEvent.click(tabEl('README.md'))
+    expect(screen.getByText('preview of README.md')).toBeTruthy()
+    expect(row('README.md').getAttribute('aria-selected')).toBe('true')
+    expect(onPick).not.toHaveBeenCalled()
+    fireEvent.click(row('util.js'))
+    expect(tabs()).toEqual(['README.md', 'util.js'])
+  })
+
+  it('closing the current tab shows its right neighbour, then the left', () => {
+    show()
+    keepFile('README.md')
+    openFolder('src')
+    keepFile('app.jsx')
+    keepFile('util.js')
+    fireEvent.click(tabEl('app.jsx'))
+    fireEvent.click(screen.getByRole('button', { name: 'Close app.jsx' }))
+    expect(screen.getByText('preview of src/util.js')).toBeTruthy()
+    fireEvent.mouseUp(tabEl('util.js'), { button: 1 })
+    expect(screen.getByText('preview of README.md')).toBeTruthy()
+    expect(tabs()).toEqual(['README.md'])
+  })
+
+  it('Ctrl+Tab and Ctrl+Shift+Tab cycle; Ctrl+W closes', () => {
+    show()
+    keepFile('README.md')
+    openFolder('src')
+    keepFile('util.js')
+    const section = screen.getByRole('region', { name: 'Files' })
+    fireEvent.keyDown(section, { key: 'Tab', ctrlKey: true })
+    expect(screen.getByText('preview of README.md')).toBeTruthy()
+    fireEvent.keyDown(section, { key: 'Tab', ctrlKey: true, shiftKey: true })
+    expect(screen.getByText('preview of src/util.js')).toBeTruthy()
+    fireEvent.keyDown(section, { key: 'w', ctrlKey: true })
+    expect(tabs()).toEqual(['README.md'])
+  })
+
+  it('arrow keys do not open tabs', () => {
+    show()
+    const first = screen.getAllByRole('treeitem')[0]
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowDown' })
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowDown' })
+    expect(tabs()).toEqual([])
+  })
+
+  it('a seed opens its file in a tab, in place of the temporary one', async () => {
+    const { seedExplorerView } = await import('./file-explorer.jsx')
+    show()
+    fireEvent.click(row('README.md'))
+    act(() => seedExplorerView('k', { open: ['docs'], selected: 'docs/guide.md' }))
+    expect(tabs()).toEqual(['guide.md'])
+    expect(screen.getByText('preview of docs/guide.md')).toBeTruthy()
+  })
+
+  it('a tab whose file is gone says so, and the others still switch', () => {
+    const { rerender } = show()
+    keepFile('README.md')
+    openFolder('src')
+    keepFile('util.js')
+    rerender(<FileExplorer rootName="A" files={FILES.filter(f => f !== 'src/util.js')} viewKey="k" preview={p => <div>{`preview of ${p}`}</div>} />)
+    expect(screen.getByText('This file is no longer here.')).toBeTruthy()
+    fireEvent.click(tabEl('README.md'))
+    expect(screen.getByText('preview of README.md')).toBeTruthy()
+  })
+
+  it('tabs are remembered per view key', () => {
+    const props = { rootName: 'A', files: FILES, preview: p => <div>{`preview of ${p}`}</div> }
+    const { rerender } = render(<FileExplorer {...props} viewKey="k" />)
+    keepFile('README.md')
+    rerender(<FileExplorer {...props} viewKey="j" />)
+    expect(tabs()).toEqual([])
+    rerender(<FileExplorer {...props} viewKey="k" />)
+    expect(tabs()).toEqual(['README.md'])
+  })
+
+  it('labels name the folder when two tabs share a name', () => {
+    render(<FileExplorer rootName="A" files={['a/x.md', 'b/x.md']} viewKey="k" preview={p => <div>{p}</div>} />)
+    openFolder('a'); keepFile('x.md')
+    openFolder('b')
+    fireEvent.doubleClick(screen.getAllByRole('treeitem').filter(r => r.textContent === 'x.md')[1])
+    expect(tabs()).toEqual(['x.md — a/', 'x.md — b/'])
+  })
+
+  it('twelve tabs at most', () => {
+    const many = Array.from({ length: 14 }, (_, i) => `f${String(i).padStart(2, '0')}.txt`)
+    render(<FileExplorer rootName="A" files={many} viewKey="k" preview={p => <div>{p}</div>} />)
+    for (const f of many) keepFile(f)
+    expect(tabs()).toHaveLength(12)
+  })
+
+  it('the preview gets the tab and can keep it', () => {
+    show({ preview: (p, tab, update) => <button type="button" onClick={() => update({ scrollTop: 5 }, { user: true })}>{`${p} ${tab?.temporary ? 'temp' : 'kept'}`}</button> })
+    fireEvent.click(row('README.md'))
+    fireEvent.click(screen.getByText('README.md temp'))
+    expect(screen.getByText('README.md kept')).toBeTruthy()
+  })
+
+  it('a tab shows the mark tabMark gives it', () => {
+    show({ tabMark: p => (p === 'README.md' ? <i>M</i> : null) })
+    fireEvent.click(row('README.md'))
+    expect(tabEl('README.md').textContent).toContain('M')
   })
 })

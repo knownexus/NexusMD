@@ -48,6 +48,8 @@ const EXPECTED = [
   'plParseYmd', 'plSectionGroup', 'plTodayDate', 'qaParseDue', 'readAuditLog',
   'registerModule', 'remainingMs', 'resumeTimer', 'slugify', 'sortEventsByTime', 'startTimer', 'stateCategory', 'stopTimer', 'timeAgo',
   'validateProfile', 'weekKeyToOffset', 'weekStorageKey',
+  // file tabs (modules/git/file-tabs)
+  'emptyTabs', 'openTab', 'keepTab', 'switchTab', 'stepTab', 'closeTab', 'patchTab', 'markGone', 'tabLabels',
   // tasks (modules/tasks)
   'weekKey', 'weekKeyMonday', 'newTask', 'patchTask', 'nextDue', 'completeTask',
   'SMART_VIEWS', 'isOpen', 'smartView', 'listTasks', 'inWeek', 'earlierOpen', 'openTaskCount', 'sortTasks', 'weekList', 'searchTasks', 'parseQuickAdd',

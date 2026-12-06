@@ -158,9 +158,13 @@ function LocalRail({ path, change, d, worktreePath, version, onView, onWrite, on
 // The picked file: a path bar with its views (File, or Source and Preview for Markdown; Diff for a changed file)
 // and the file with its changed lines tinted and a status footer, the formatted Markdown, or the same diff as
 // Changes. `view` is the worktree's last pick; a file without that view shows its text.
-function LocalPreview({ path, change, d, worktreePath, version, repoName, view, onView, image, jump = null }) {
+function LocalPreview({ path, change, d, worktreePath, version, repoName, view, onView, image, jump = null, keptState = null, onKeep = null, onSetView = null, adoptView = false, onJumpUsed = null }) {
   const diff = useDiff({ adapter: d.adapter, repo: d.repo, worktreePath, registered: d.registered, change: image ? null : change, version })
   const marked = React.useMemo(() => addedLines(diff.files), [diff.files])
+  // A tab that has no view of its own takes the one it opened in, and keeps it whatever other tabs choose.
+  React.useEffect(() => { if (adoptView) onSetView?.(view) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // A search result shows the file's own text (with the term found): once per result, and not as the user's choice.
+  React.useEffect(() => { if (jump && view !== 'file') onSetView?.('file') }, [jump?.token]) // eslint-disable-line react-hooks/exhaustive-deps
   const markdown = isMarkdownPath(path)
   const hasDiff = !!change && !image
   const shown = markdown && view === 'preview' ? 'preview' : hasDiff && view === 'diff' ? 'diff' : 'file'
@@ -179,7 +183,7 @@ function LocalPreview({ path, change, d, worktreePath, version, repoName, view, 
         ? <div className="nx-gw-fx-pad"><ImageView name={path} loadKey={`${path}\0${version}`} load={() => d.adapter.readImage(d.repo, worktreePath, d.registered, path, 'working')} emptyText="This file isn’t there any more." /></div>
         : shown === 'diff'
           ? <div className="nx-gw-fx-diff"><DiffPane change={change} diff={diff} readOnly onHunk={() => {}} /></div>
-          : <TextPreview path={path} loadKey={version} markedLines={marked} showStatus renderText={shown === 'preview' ? renderMarkdown : null} line={jump?.line ?? null} findQuery={jump?.query ?? null} findToken={jump?.token ?? null} load={() => d.adapter.readFile(d.repo, worktreePath, d.registered, path)} />}
+          : <TextPreview path={path} loadKey={version} markedLines={marked} showStatus renderText={shown === 'preview' ? renderMarkdown : null} line={jump?.line ?? null} findQuery={jump?.query ?? null} findToken={jump?.token ?? null} load={() => d.adapter.readFile(d.repo, worktreePath, d.registered, path)} keptState={keptState} onKeep={onKeep} onJumpApplied={onJumpUsed} />}
     </>
   )
 }
@@ -307,16 +311,25 @@ export function FilesPane({ adapter, host = null, repo, worktreePath, registered
     { label: 'Show in Explorer', onSelect: () => reveal(row.path) },
     { label: 'Pin to Dashboard', onSelect: () => pin(row) },
   ]
-  const preview = path => (
-    <LocalPreview key={path} path={path} change={changeFor(changes, path)} d={deps.current} worktreePath={worktreePath} version={version}
-      repoName={repo?.name || 'Repository'} view={viewOf()} onView={setView} image={isImagePath(path)} jump={jump?.path === path ? jump : null} />
-  )
-  const detailsFor = path => {
+  // Each open file keeps its own view; a new one starts in the view last chosen here. Choosing a view keeps a temporary tab.
+  // A search result is applied once per tab (its token is kept on the tab), not each time the tab comes back.
+  const preview = (path, tab, update) => {
+    const fresh = jump?.path === path && tab?.jump !== jump.token ? jump : null
+    return (
+      <LocalPreview key={path} path={path} change={changeFor(changes, path)} d={deps.current} worktreePath={worktreePath} version={version}
+        repoName={repo?.name || 'Repository'} view={tab?.view ?? viewOf()} image={isImagePath(path)} jump={fresh}
+        onView={v => { setView(v); update?.({ view: v }, { user: true }) }}
+        onSetView={v => update?.({ view: v })} adoptView={!!tab && tab.view == null}
+        onJumpUsed={fresh ? () => update?.({ jump: fresh.token }) : null}
+        keptState={tab ? { scrollTop: tab.scrollTop, find: tab.find } : null} onKeep={update ?? null} />
+    )
+  }
+  const detailsFor = (path, tab, update) => {
     if (!path) return <div className="nx-gw-crail"><div className="nx-gw-rail-note">Pick a file to see its details.</div></div>
     const other = elsewhere()
     return (
       <LocalRail key={path} path={path} change={changeFor(changes, path)} d={deps.current} worktreePath={worktreePath} version={version}
-        onView={() => setView('diff')} onWrite={onWrite} onAction={onAction} onOpenCommit={onOpenCommit}
+        onView={() => { setView('diff'); update?.({ view: 'diff' }, { user: true }) }} onWrite={onWrite} onAction={onAction} onOpenCommit={onOpenCommit}
         onEdit={onOpenFile ? () => onOpenFile(path) : null} elsewhere={other} onElsewhere={() => attempt(() => other.run(path))}
         onReveal={() => reveal(path)} onNewWindow={() => inWindow(path)} />
     )

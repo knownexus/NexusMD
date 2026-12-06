@@ -589,8 +589,10 @@ describe('FilesPane: Pin to Dashboard', () => {
 describe('FilesPane Markdown preview', () => {
   const change = (area, path, xy) => ({ id: `${area}\0${path}`, path, originalPath: null, area, xy, sub: 'N...' })
   const changed = [change('unstaged', 'README.md', '.M'), change('unstaged', 'src/app.jsx', '.M')]
-  const tabs = () => screen.queryAllByRole('tab').map(t => t.textContent)
-  const selected = () => screen.queryAllByRole('tab').filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.textContent)
+  // The view switch's tabs (Source / Preview / Diff), not the open files' tab row.
+  const viewTabs = () => screen.queryAllByRole('tab').filter(t => !t.closest('[aria-label="Open files"]'))
+  const tabs = () => viewTabs().map(t => t.textContent)
+  const selected = () => viewTabs().filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.textContent)
   const tab = name => fireEvent.click(screen.getByRole('tab', { name }))
   const open = async (text, options) => {
     const s = setup(options)
@@ -599,6 +601,53 @@ describe('FilesPane Markdown preview', () => {
     await screen.findByLabelText('Preview of README.md')
     return s
   }
+
+  const fileTab = name => screen.getAllByRole('tab').find(t => t.closest('[aria-label="Open files"]') && t.textContent.includes(name))
+
+  it('each open file keeps its own view', async () => {
+    await open('# Title', { changes: changed })
+    fireEvent.doubleClick(await row('README.md'))
+    tab('Preview')
+    await screen.findByRole('heading', { name: 'Title' })
+    fireEvent.click(await row('src'))
+    fireEvent.doubleClick(await row('app.jsx'))
+    tab('Diff')
+    expect(selected()).toEqual(['Diff'])
+    fireEvent.click(fileTab('README.md'))
+    expect(selected()).toEqual(['Preview'])
+    fireEvent.click(fileTab('app.jsx'))
+    expect(selected()).toEqual(['Diff'])
+  })
+
+  it('changing the view keeps a temporary tab', async () => {
+    await open('# Title')
+    expect(fileTab('README.md').hasAttribute('data-temporary')).toBe(true)
+    tab('Preview')
+    await waitFor(() => expect(fileTab('README.md').hasAttribute('data-temporary')).toBe(false))
+  })
+
+  it('restoring the scroll keeps a temporary tab temporary', async () => {
+    await open('# Title')
+    fireEvent.doubleClick(await row('README.md'))
+    fireEvent.click(await row('src'))
+    fireEvent.click(await row('app.jsx'))
+    await screen.findByLabelText('Preview of src/app.jsx')
+    const code = document.querySelector('.nx-gw-fx-code')
+    code.scrollTop = 40
+    fireEvent.scroll(code)
+    await waitFor(() => expect(fileTab('app.jsx').hasAttribute('data-temporary')).toBe(false))
+    // A temporary tab beside it; coming back to app.jsx puts its scroll back, which keeps nothing.
+    fireEvent.click(await row('docs'))
+    fireEvent.click(await row('guide.md'))
+    await screen.findByLabelText('Preview of docs/guide.md')
+    fireEvent.click(fileTab('app.jsx'))
+    await screen.findByLabelText('Preview of src/app.jsx')
+    await waitFor(() => expect(document.querySelector('.nx-gw-fx-code').scrollTop).toBe(40))
+    fireEvent.scroll(document.querySelector('.nx-gw-fx-code'))
+    fireEvent.click(fileTab('guide.md'))
+    await screen.findByLabelText('Preview of docs/guide.md')
+    expect(fileTab('guide.md').hasAttribute('data-temporary')).toBe(true)
+  })
 
   it('opens a Markdown file as Source, and shows it formatted in Preview', async () => {
     await open('# Title\n\nhello')
@@ -668,6 +717,51 @@ describe('FilesPane Markdown preview', () => {
     await open('[guide](docs/guide.md)')
     tab('Preview')
     expect(fireEvent.click(await screen.findByRole('link', { name: 'guide' }))).toBe(false)
+  })
+
+  const searchFor = async (adapter, results) => {
+    adapter.grep = vi.fn(async () => ({ results, capped: false }))
+    fireEvent.click(screen.getByRole('button', { name: /search in files/i }))
+    fireEvent.change(screen.getByLabelText('Search text'), { target: { value: 'two' } })
+    fireEvent.keyDown(screen.getByLabelText('Search text'), { key: 'Enter' })
+  }
+  const openResult = async name => fireEvent.click((await screen.findByText(t => t.endsWith(name), { selector: '.nx-gw-search-file' })).closest('[role="group"]').querySelector('button'))
+  const fileTabs = () => screen.queryAllByRole('tab').filter(t => t.closest('[aria-label="Open files"]'))
+
+  it('search results open in the temporary tab: they do not pile up', async () => {
+    const s = await open('one\ntwo\n')
+    const hit = { matches: [{ line: 2, text: 'two', start: 0, end: 3 }] }
+    await searchFor(s.adapter, [{ path: 'README.md', ...hit }, { path: 'src/app.jsx', ...hit }])
+    await openResult('README.md')
+    await waitFor(() => expect(screen.getByLabelText('Find in file').value).toBe('two'))
+    await openResult('app.jsx')
+    await screen.findByLabelText('Preview of src/app.jsx')
+    await waitFor(() => expect(fileTabs().map(t => t.textContent.replace('×', ''))).toEqual(['app.jsx']))
+    expect(fileTabs()[0].hasAttribute('data-temporary')).toBe(true)
+  })
+
+  it('coming back to a tab that had a search result keeps the view chosen since', async () => {
+    const s = await open('one\ntwo\n')
+    await searchFor(s.adapter, [{ path: 'README.md', matches: [{ line: 2, text: 'two', start: 0, end: 3 }] }])
+    await openResult('README.md')
+    await waitFor(() => expect(selected()).toEqual(['Source']))
+    tab('Preview')
+    fireEvent.click(await row('src'))
+    fireEvent.doubleClick(await row('app.jsx'))
+    await screen.findByLabelText('Preview of src/app.jsx')
+    fireEvent.click(fileTabs().find(t => t.textContent.includes('README.md')))
+    await waitFor(() => expect(selected()).toEqual(['Preview']))
+  })
+
+  it('a tab keeps the view it started in when another tab chooses a different one', async () => {
+    await open('# Title', { changes: changed })
+    fireEvent.doubleClick(await row('README.md'))
+    expect(selected()).toEqual(['Source'])
+    fireEvent.click(await row('src'))
+    fireEvent.doubleClick(await row('app.jsx'))
+    tab('Diff')
+    fireEvent.click(fileTabs().find(t => t.textContent.includes('README.md')))
+    expect(selected()).toEqual(['Source'])
   })
 
   it('switches to Source, with the term in the find bar, when a search result is opened', async () => {
