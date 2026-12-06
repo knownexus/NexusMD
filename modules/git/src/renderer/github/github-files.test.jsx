@@ -255,3 +255,23 @@ describe('GithubFiles search', () => {
     expect(screen.queryByRole('button', { name: /Search in files/ })).toBeNull()
   })
 })
+
+describe('GithubFiles tabs', () => {
+  const MD = { tree: [{ path: 'a.md', type: 'blob' }, { path: 'b.md', type: 'blob' }], truncated: false }
+  const fileTab = name => screen.getAllByRole('tab').find(t => t.closest('[aria-label="Open files"]') && t.textContent.includes(name))
+  const viewOn = () => screen.getAllByRole('tab').filter(t => !t.closest('[aria-label="Open files"]') && t.getAttribute('aria-selected') === 'true').map(t => t.textContent)
+
+  it('each open Markdown file keeps Source or Preview, and choosing one keeps the tab', async () => {
+    getGithubFile.mockResolvedValue({ text: '# Hi', reason: null })
+    render(<GithubFiles repo="acme/web" client={clientWith(MD)} branch="main" sha="abc" />)
+    fireEvent.click(await row('a.md'))
+    await screen.findByRole('textbox', { name: 'Preview of a.md' })
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }))
+    expect(fileTab('a.md').hasAttribute('data-temporary')).toBe(false)
+    fireEvent.click(await row('b.md'))
+    await screen.findByRole('textbox', { name: 'Preview of b.md' })
+    expect(viewOn()).toEqual(['Source'])
+    fireEvent.click(fileTab('a.md'))
+    expect(viewOn()).toEqual(['Preview'])
+  })
+})

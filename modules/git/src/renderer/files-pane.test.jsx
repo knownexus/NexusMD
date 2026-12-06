@@ -602,6 +602,53 @@ describe('FilesPane Markdown preview', () => {
     return s
   }
 
+  const fileTab = name => screen.getAllByRole('tab').find(t => t.closest('[aria-label="Open files"]') && t.textContent.includes(name))
+
+  it('each open file keeps its own view', async () => {
+    await open('# Title', { changes: changed })
+    fireEvent.doubleClick(await row('README.md'))
+    tab('Preview')
+    await screen.findByRole('heading', { name: 'Title' })
+    fireEvent.click(await row('src'))
+    fireEvent.doubleClick(await row('app.jsx'))
+    tab('Diff')
+    expect(selected()).toEqual(['Diff'])
+    fireEvent.click(fileTab('README.md'))
+    expect(selected()).toEqual(['Preview'])
+    fireEvent.click(fileTab('app.jsx'))
+    expect(selected()).toEqual(['Diff'])
+  })
+
+  it('changing the view keeps a temporary tab', async () => {
+    await open('# Title')
+    expect(fileTab('README.md').hasAttribute('data-temporary')).toBe(true)
+    tab('Preview')
+    await waitFor(() => expect(fileTab('README.md').hasAttribute('data-temporary')).toBe(false))
+  })
+
+  it('restoring the scroll keeps a temporary tab temporary', async () => {
+    await open('# Title')
+    fireEvent.doubleClick(await row('README.md'))
+    fireEvent.click(await row('src'))
+    fireEvent.click(await row('app.jsx'))
+    await screen.findByLabelText('Preview of src/app.jsx')
+    const code = document.querySelector('.nx-gw-fx-code')
+    code.scrollTop = 40
+    fireEvent.scroll(code)
+    await waitFor(() => expect(fileTab('app.jsx').hasAttribute('data-temporary')).toBe(false))
+    // A temporary tab beside it; coming back to app.jsx puts its scroll back, which keeps nothing.
+    fireEvent.click(await row('docs'))
+    fireEvent.click(await row('guide.md'))
+    await screen.findByLabelText('Preview of docs/guide.md')
+    fireEvent.click(fileTab('app.jsx'))
+    await screen.findByLabelText('Preview of src/app.jsx')
+    await waitFor(() => expect(document.querySelector('.nx-gw-fx-code').scrollTop).toBe(40))
+    fireEvent.scroll(document.querySelector('.nx-gw-fx-code'))
+    fireEvent.click(fileTab('guide.md'))
+    await screen.findByLabelText('Preview of docs/guide.md')
+    expect(fileTab('guide.md').hasAttribute('data-temporary')).toBe(true)
+  })
+
   it('opens a Markdown file as Source, and shows it formatted in Preview', async () => {
     await open('# Title\n\nhello')
     expect(screen.getByRole('tablist', { name: 'Source or preview' })).toBeTruthy()

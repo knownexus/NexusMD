@@ -248,7 +248,7 @@ export function FileExplorer({
             onShow={path => showTab(switchTab(tabs, path))} onKeep={path => setTabs(t => keepTab(t, path))}
             onClose={path => showTab(closeTab(tabs, path))} />
         )}
-        {previewHead?.(picked)}
+        {previewHead?.(picked, currentTab, picked ? updateTab(picked) : null)}
         {currentTab?.gone ? (
           <div className="nx-gw-fx-empty"><Icon name="doc" size={22} /><span>This file is no longer here.</span></div>
         ) : picked ? preview(picked, currentTab, updateTab(picked)) : (

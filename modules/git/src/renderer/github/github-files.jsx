@@ -58,8 +58,6 @@ export function GithubFiles({
   const [note, setNote] = React.useState(null)
   const rootRef = React.useRef(null)
   const rail = useRail('github-files', { rootRef })
-  // Source or Preview for a Markdown file; another file starts at Source.
-  const [md, setMd] = React.useState({ path: null, view: 'source' })
   const key = `${repo}@${sha || branch}#${refreshKey}`
   React.useEffect(() => {
     let live = true
@@ -78,23 +76,25 @@ export function GithubFiles({
   }
   const actions = path => fileActions(path).map(a => ({ ...a, onSelect: attempt(a) }))
   const rootName = repo.split('/').pop() || repo
-  const mdView = path => (md.path === path ? md.view : 'source')
-  const preview = path => (
+  // Source or Preview for a Markdown file, kept by its tab; a file starts at Source. Choosing one keeps a temporary tab.
+  const mdView = tab => (tab?.view === 'preview' ? 'preview' : 'source')
+  const preview = (path, tab, update) => (
     <TextPreview path={path} loadKey={key}
       line={jump?.path === path ? { line: jump.line } : null} findQuery={jump?.path === path ? jump.query : null} findToken={jump?.path === path ? jump.token : null}
       load={() => getGithubFile(client, repo, { path, ref: branch }).then(f => (f.text == null ? { text: null, note: REASONS[f.reason] ?? REASONS.binary } : { text: f.text }))}
-      renderText={isMarkdownPath(path) && mdView(path) === 'preview' ? renderMarkdown : null}
+      renderText={isMarkdownPath(path) && mdView(tab) === 'preview' ? renderMarkdown : null}
+      keptState={tab ? { scrollTop: tab.scrollTop, find: tab.find } : null} onKeep={update ?? null}
       extra={<a href={githubBlobUrl(repo, branch, path)} target="_blank" rel="noopener noreferrer">Open on GitHub</a>} />
   )
   // The branch picker comes first in the path bar, which shows even before a file is picked.
-  const head = picked => (
+  const head = (picked, tab, update) => (
     <PathBar segments={[rootName, ...(picked ? picked.split('/') : [])]}
       lead={branches.length > 0 && onBranch ? (
         <PopoverMenu label={`⑂ ${branch} ▾`} menuLabel="Branches" align="left" buttonClassName="btn sm" buttonProps={{ title: 'Branch' }}
           items={branches.map(b => ({ label: b.name, checked: b.name === branch, onSelect: () => onBranch(b.name) }))} />
       ) : null}>
       {picked && isMarkdownPath(picked) && (
-        <Segmented size="sm" ariaLabel="Source or preview" value={mdView(picked)} onChange={view => setMd({ path: picked, view })}
+        <Segmented size="sm" ariaLabel="Source or preview" value={mdView(tab)} onChange={view => update?.({ view }, { user: true })}
           options={[{ id: 'source', label: 'Source' }, { id: 'preview', label: 'Preview' }]} />
       )}
       {picked && !isImagePath(picked) && <PreviewTextSize />}
