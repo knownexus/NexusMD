@@ -128,6 +128,11 @@ function FileViewer({ repo, branch, path, onBack, onFlash, onPin, line = null, f
   }, [plain, line, jumpToken]); // eslint-disable-line react-hooks/exhaustive-deps
   // After useDomFind's effect, which reports 0 while the code view is showing.
   useEffect(() => { if (!rendered) reportFind(plain ? plain.total : 0); }, [rendered, plain, reportFind]);
+  // The place is kept when the file is left (a chip switch, Back), not on every scroll: that would redraw the screen each frame.
+  const scrollAt = useRef(kept?.scrollTop || 0);
+  const keepLater = useRef(onKeep);
+  keepLater.current = onKeep;
+  useEffect(() => () => keepLater.current?.({ scrollTop: scrollAt.current }), []);
   // The chip's place and find, put back once the text shows; kept as they change.
   useEffect(() => {
     if (text === null || !kept) return;
@@ -153,7 +158,7 @@ function FileViewer({ repo, branch, path, onBack, onFlash, onPin, line = null, f
         </div>
       </div>
       {openFiles}
-      <div className="m-screen" ref={screenRef} onScroll={e => onKeep?.({ scrollTop: e.currentTarget.scrollTop })}>
+      <div className="m-screen" ref={screenRef} onScroll={e => { scrollAt.current = e.currentTarget.scrollTop; }}>
         <FindBar find={find} style={FIND_BAR_STYLE}/>
         {md && (
           <div className="m-seg" style={{ marginBottom: 12 }}>
@@ -300,6 +305,16 @@ export function GitView({ onFlash }) {
   }, [placed, layerKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const applyLayer = (g, list) => {
     const r = g.repo && (list || []).find(x => x.id === g.repo);
+    // Leaving a file for a folder entry of the same repo: the folder is the file's own (after a chip switch the entry
+    // below may be the folder another file was opened from). Not for the search sheet, or leaving the repo.
+    const was = latest.current.shown;
+    if (!g.file && !g.sheet && was?.file && g.repo === was.repo) {
+      const own = was.file.slice(0, was.file.lastIndexOf('/')) || '/';
+      if (own !== g.path) {
+        g = { ...g, path: own };
+        window.history.replaceState({ git: g, depth: readDepth(window.history.state) }, '', window.location.href);
+      }
+    }
     // An entry for a file whose chip was closed shows its folder instead.
     const set = g.file && latest.current.openSets ? latest.current.openSets.get(`${g.repo}|${g.branch || ''}`) : null;
     if (set && !set.tabs.some(t => t.path === g.file)) {
@@ -318,7 +333,7 @@ export function GitView({ onFlash }) {
     setCommitSheet(commitId ? (commits || []).find(c => c.id === commitId) ?? null : null);
   };
   const latest = useRef({});
-  latest.current = { applyLayer, repos, openSets };
+  latest.current = { applyLayer, repos, openSets, shown: repo && openFile ? { repo: repo.id, file: openFile } : null };
   // A branch picked in the sheet: the sheet's entry is stepped back over first (so it is not left to swipe
   // back to), then the branch is applied, from the root folder, on the screen that comes back.
   const pickedBranch = useRef(null);
@@ -339,20 +354,31 @@ export function GitView({ onFlash }) {
   const updateSet = (fn) => setOpenSets(m => { const next = new Map(m); next.set(setKey, fn(m.get(setKey) || emptyTabs())); return next; });
   useEffect(() => {
     if (!repo || !openFile) return;
-    updateSet(s => (s.current === openFile && s.tabs.some(t => t.path === openFile) ? s : openTab(s, openFile, { temporary: false, limit: 8 })));
+    updateSet(s => {
+      if (s.current === openFile && s.tabs.some(t => t.path === openFile)) return s;
+      const next = openTab(s, openFile, { temporary: false, limit: 8 });
+      // A chip dropped by the limit drops what was read for it too.
+      for (const t of s.tabs) if (!next.tabs.some(n => n.path === t.path)) textCache.current.delete(`${setKey}|${t.path}`);
+      return next;
+    });
   }, [setKey, openFile]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What was read is used only when switching chips; a file opened any other way (a folder, search, a shortcut) is read
+  // afresh, so it shows what the branch holds now.
+  const chipLoad = useRef(null);
   const loadText = (p) => {
     const k = `${setKey}|${p}`;
-    if (textCache.current.has(k)) return Promise.resolve(textCache.current.get(k));
+    const fromChip = chipLoad.current === p;
+    chipLoad.current = null;
+    if (fromChip && textCache.current.has(k)) return Promise.resolve(textCache.current.get(k));
     return backend.getFile(repo, branch, p).then(t => { textCache.current.set(k, t); return t; });
   };
-  const switchChip = (p) => { if (p !== openFile) chipSwitching.current = true; updateSet(s => switchTab(s, p)); setOpenFile(p); };
+  const switchChip = (p) => { if (p !== openFile) { chipSwitching.current = true; chipLoad.current = p; } updateSet(s => switchTab(s, p)); setOpenFile(p); };
   const closeChip = (p) => {
     const next = closeTab(openSet, p);
     updateSet(() => next);
     textCache.current.delete(`${setKey}|${p}`);
     if (p !== openFile) return;
-    if (next.current) { chipSwitching.current = true; setOpenFile(next.current); }
+    if (next.current) { chipSwitching.current = true; chipLoad.current = next.current; setOpenFile(next.current); }
     else back();
   };
   // "Back to repositories" from however deep: as many entries back as the screen has layers.

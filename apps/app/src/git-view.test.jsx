@@ -354,8 +354,49 @@ describe('GitView open files and the back gesture', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close c.js' }))
     await screen.findByText('contents of /src/b.js')
     await swipeBack()
-    expect(await screen.findByText('c.js')).toBeTruthy()
+    // b.js's own folder, /src (Back goes to the folder of the file showing), and never c.js again.
+    expect(await screen.findByText('deep')).toBeTruthy()
     expect(screen.queryByText('contents of /src/deep/c.js')).toBeNull()
   })
 
+})
+
+describe('GitView open files: review fixes', () => {
+  const chip = name => [...document.querySelectorAll('[aria-label="Open files"] [role="tab"]')].find(t => t.textContent.includes(name))
+
+  it('Back after switching to a file in another folder lands in that file\'s folder', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await click('deep'); await click('c.js'); await screen.findByText('contents of /src/deep/c.js')
+    fireEvent.click(chip('b.js'))
+    await screen.findByText('contents of /src/b.js')
+    await swipeBack()
+    // /src: its own folder, which lists deep and b.js (not /src/deep, which lists c.js).
+    expect(await screen.findByText('deep')).toBeTruthy()
+    expect(screen.queryByText('c.js')).toBeNull()
+  })
+
+  it('scrolling a file does not redraw the screen', async () => {
+    let commits = 0
+    render(<React.Profiler id="g" onRender={() => { commits++ }}><GitView /></React.Profiler>)
+    await openFileB()
+    const screenEl = document.querySelector('.m-screen')
+    await wait(20)
+    const before = commits
+    for (let i = 1; i <= 5; i++) { screenEl.scrollTop = i * 40; fireEvent.scroll(screenEl) }
+    await wait(20)
+    expect(commits).toBe(before)
+  })
+
+  it('a file tapped in its folder is read afresh; only a chip switch uses what was read', async () => {
+    const get = vi.spyOn(fake.backend, 'getFile')
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await click('b.js')
+    await screen.findByText('contents of /src/b.js')
+    expect(get.mock.calls.filter(c => c[2] === '/src/b.js')).toHaveLength(2)
+    get.mockRestore()
+  })
 })
