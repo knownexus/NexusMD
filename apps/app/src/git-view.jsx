@@ -198,6 +198,8 @@ export function GitView({ onFlash }) {
   // The files open in each repo and branch (chips over the viewer), and their text, for the session.
   const [openSets, setOpenSets] = useState(() => new Map());
   const textCache = useRef(new Map());
+  // Set while the screen moves from one open file to another, so the history entry is rewritten (see git-layers.js).
+  const chipSwitching = useRef(false);
   const [searching, setSearching] = useState(false);
   const [jump, setJump] = useState(null);
   const [commits, setCommits] = useState(null);
@@ -288,7 +290,8 @@ export function GitView({ onFlash }) {
   const layerKey = JSON.stringify(layer);
   useEffect(() => {
     if (!placed) return;
-    const action = historyAction(readLayer(window.history.state), layer);
+    const action = historyAction(readLayer(window.history.state), layer, { chipSwitch: chipSwitching.current });
+    chipSwitching.current = false;
     if (action === 'none') return;
     const depth = readDepth(window.history.state);
     const state = { git: layer, depth: action === 'push' ? depth + 1 : depth };
@@ -297,6 +300,12 @@ export function GitView({ onFlash }) {
   }, [placed, layerKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const applyLayer = (g, list) => {
     const r = g.repo && (list || []).find(x => x.id === g.repo);
+    // An entry for a file whose chip was closed shows its folder instead.
+    const set = g.file && latest.current.openSets ? latest.current.openSets.get(`${g.repo}|${g.branch || ''}`) : null;
+    if (set && !set.tabs.some(t => t.path === g.file)) {
+      g = { ...g, file: null };
+      window.history.replaceState({ git: g, depth: readDepth(window.history.state) }, '', window.location.href);
+    }
     setBranchQuery('');
     if (!r) { if (repo) forgetRepoSearch(repo.id); setRepo(null); setOpenFile(null); setBranchSheet(false); setCommitSheet(null); setSearching(false); return; }
     // The branch is a setting, not a place: going back within a repo keeps the one now chosen.
@@ -309,7 +318,7 @@ export function GitView({ onFlash }) {
     setCommitSheet(commitId ? (commits || []).find(c => c.id === commitId) ?? null : null);
   };
   const latest = useRef({});
-  latest.current = { applyLayer, repos };
+  latest.current = { applyLayer, repos, openSets };
   // A branch picked in the sheet: the sheet's entry is stepped back over first (so it is not left to swipe
   // back to), then the branch is applied, from the root folder, on the screen that comes back.
   const pickedBranch = useRef(null);
@@ -337,13 +346,13 @@ export function GitView({ onFlash }) {
     if (textCache.current.has(k)) return Promise.resolve(textCache.current.get(k));
     return backend.getFile(repo, branch, p).then(t => { textCache.current.set(k, t); return t; });
   };
-  const switchChip = (p) => { updateSet(s => switchTab(s, p)); setOpenFile(p); };
+  const switchChip = (p) => { if (p !== openFile) chipSwitching.current = true; updateSet(s => switchTab(s, p)); setOpenFile(p); };
   const closeChip = (p) => {
     const next = closeTab(openSet, p);
     updateSet(() => next);
     textCache.current.delete(`${setKey}|${p}`);
     if (p !== openFile) return;
-    if (next.current) setOpenFile(next.current);
+    if (next.current) { chipSwitching.current = true; setOpenFile(next.current); }
     else back();
   };
   // "Back to repositories" from however deep: as many entries back as the screen has layers.

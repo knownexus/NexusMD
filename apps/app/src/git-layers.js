@@ -39,7 +39,9 @@ export const samePlace = (a, b) => a.repo === b.repo && a.path === b.path && a.f
 // 'none' (already it), 'replace' (the entry is rewritten, nothing added), or 'push' (a new place).
 // A sheet that the screen itself dropped (a branch was picked in it) rewrites its entry, so the sheet
 // is not left behind to be swiped back to.
-export function historyAction(entry, next) {
+// A chip switch (one open file to another over the viewer) rewrites the entry too: Back leaves the viewer in one step.
+export function historyAction(entry, next, { chipSwitch = false } = {}) {
   if (samePlace(entry, next)) return entry.tab === next.tab && entry.branch === next.branch ? 'none' : 'replace';
+  if (chipSwitch && entry.file && next.file && entry.repo === next.repo) return 'replace';
   return entry.sheet && !next.sheet ? 'replace' : 'push';
 }

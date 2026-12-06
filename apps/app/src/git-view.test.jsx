@@ -318,3 +318,44 @@ describe('GitView open files', () => {
     list.mockRestore()
   })
 })
+
+describe('GitView open files and the back gesture', () => {
+  const chip = name => [...document.querySelectorAll('[aria-label="Open files"] [role="tab"]')].find(t => t.textContent.includes(name))
+
+  it('back after switching chips goes to the folder', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await click('deep'); await click('c.js'); await screen.findByText('contents of /src/deep/c.js')
+    const depth = window.history.length
+    fireEvent.click(chip('b.js'))
+    await screen.findByText('contents of /src/b.js')
+    fireEvent.click(chip('c.js'))
+    await screen.findByText('contents of /src/deep/c.js')
+    expect(window.history.length).toBe(depth)
+    await swipeBack()
+    expect(await screen.findByText('c.js')).toBeTruthy()
+    expect(screen.queryByText('contents of /src/deep/c.js')).toBeNull()
+  })
+
+  it('closing the last chip goes back', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByRole('button', { name: 'Close b.js' }))
+    expect(await screen.findByText('deep')).toBeTruthy()
+    expect(screen.queryByText('contents of /src/b.js')).toBeNull()
+  })
+
+  it('closing the current chip shows its neighbour, and Back does not bring the closed file back', async () => {
+    render(<GitView />)
+    await openFileB()
+    fireEvent.click(screen.getByLabelText('Back'))
+    await click('deep'); await click('c.js'); await screen.findByText('contents of /src/deep/c.js')
+    fireEvent.click(screen.getByRole('button', { name: 'Close c.js' }))
+    await screen.findByText('contents of /src/b.js')
+    await swipeBack()
+    expect(await screen.findByText('c.js')).toBeTruthy()
+    expect(screen.queryByText('contents of /src/deep/c.js')).toBeNull()
+  })
+
+})
