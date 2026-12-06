@@ -37,7 +37,7 @@ function Zoomable({ rootRef, size, setSize, children }) {
  * the scroll and the find as they change, `user` true only for what the user did (a scroll, find opened, text selected),
  * never for the restore.
  */
-export function TextPreview({ path, load, loadKey, extra = null, markedLines = null, showStatus = false, renderText = null, line = null, findQuery = null, findToken = null, keptState = null, onKeep = null }) {
+export function TextPreview({ path, load, loadKey, extra = null, markedLines = null, showStatus = false, renderText = null, line = null, findQuery = null, findToken = null, keptState = null, onKeep = null, onJumpApplied = null }) {
   const [state, setState] = React.useState({ status: 'loading' })
   const [textSize, setTextSize] = useMarkdownTextSize()
   const latest = React.useRef(load)
@@ -53,6 +53,9 @@ export function TextPreview({ path, load, loadKey, extra = null, markedLines = n
   }, [path, loadKey])
   const lineClasses = React.useMemo(() => (markedLines?.length ? markedLines.map(n => [n, 'nx-gw-changed-line']) : null), [markedLines])
 
+  const keepRef = React.useRef(onKeep)
+  keepRef.current = onKeep
+  const restoring = React.useRef({ scroll: null, find: false })
   // Find in the file. The code view (CodeMirror) marks matches itself; rendered Markdown is searched in the page.
   const find = useFind()
   const rootRef = React.useRef(null)
@@ -75,8 +78,11 @@ export function TextPreview({ path, load, loadKey, extra = null, markedLines = n
   const goToMatch = find.goTo
   React.useEffect(() => {
     if (!findQuery || !ready) return
+    // The find bar a search result opens is not the user's: it keeps no tab.
+    restoring.current.find = true
     setFindText(findQuery)
     openFind(true)
+    onJumpApplied?.()
     if (typeof lineNo === 'number' && state.text != null) {
       const rows = state.text.split('\n')
       let offset = 0
@@ -87,9 +93,6 @@ export function TextPreview({ path, load, loadKey, extra = null, markedLines = n
   }, [findQuery, findToken, ready, setFindText, openFind, goToMatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A tab's place and find, put back once the text shows; what changes after that is the user's.
-  const keepRef = React.useRef(onKeep)
-  keepRef.current = onKeep
-  const restoring = React.useRef({ scroll: null, find: false })
   const scrollerOf = () => rootRef.current?.parentElement?.querySelector('.nx-gw-fx-code, .nx-gw-fx-md') ?? null
   React.useLayoutEffect(() => {
     if (!ready || !keptState) return

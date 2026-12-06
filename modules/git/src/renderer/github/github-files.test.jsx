@@ -274,4 +274,17 @@ describe('GithubFiles tabs', () => {
     fireEvent.click(fileTab('a.md'))
     expect(viewOn()).toEqual(['Preview'])
   })
+
+  it('the find bar belongs to its tab, not the next file', async () => {
+    getGithubFile.mockResolvedValue({ text: 'foo bar', reason: null })
+    render(<GithubFiles repo="acme/web" client={clientWith()} branch="main" sha="abc" />)
+    fireEvent.doubleClick(await row('a.js'))
+    const code = await screen.findByRole('textbox', { name: 'Preview of a.js' })
+    fireEvent.keyDown(code, { key: 'f', ctrlKey: true })
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Find in file' }), { target: { value: 'foo' } })
+    fireEvent.click(await row('src'))
+    fireEvent.click(await row('b.js'))
+    await screen.findByRole('textbox', { name: 'Preview of src/b.js' })
+    expect(screen.queryByRole('textbox', { name: 'Find in file' })).toBeNull()
+  })
 })

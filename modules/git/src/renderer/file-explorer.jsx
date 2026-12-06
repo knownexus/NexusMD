@@ -260,7 +260,7 @@ export function FileExplorer({
           </div>
         )}
       </div>
-      {rail && <CollapsibleRail open={railOpen} onToggle={onRailToggle} label={railLabel}>{rail(picked)}</CollapsibleRail>}
+      {rail && <CollapsibleRail open={railOpen} onToggle={onRailToggle} label={railLabel}>{rail(picked, currentTab, picked ? updateTab(picked) : null)}</CollapsibleRail>}
       <ContextMenu menu={menu} onClose={closeMenu} />
     </section>
   )

@@ -78,14 +78,18 @@ export function GithubFiles({
   const rootName = repo.split('/').pop() || repo
   // Source or Preview for a Markdown file, kept by its tab; a file starts at Source. Choosing one keeps a temporary tab.
   const mdView = tab => (tab?.view === 'preview' ? 'preview' : 'source')
-  const preview = (path, tab, update) => (
-    <TextPreview path={path} loadKey={key}
-      line={jump?.path === path ? { line: jump.line } : null} findQuery={jump?.path === path ? jump.query : null} findToken={jump?.path === path ? jump.token : null}
+  // A search result is applied once per tab; the preview is keyed by file, so one file's find bar is not the next one's.
+  const preview = (path, tab, update) => {
+    const fresh = jump?.path === path && tab?.jump !== jump.token ? jump : null
+    return (
+    <TextPreview key={path} path={path} loadKey={key} onJumpApplied={fresh ? () => update?.({ jump: fresh.token }) : null}
+      line={fresh ? { line: fresh.line } : null} findQuery={fresh ? fresh.query : null} findToken={fresh ? fresh.token : null}
       load={() => getGithubFile(client, repo, { path, ref: branch }).then(f => (f.text == null ? { text: null, note: REASONS[f.reason] ?? REASONS.binary } : { text: f.text }))}
       renderText={isMarkdownPath(path) && mdView(tab) === 'preview' ? renderMarkdown : null}
       keptState={tab ? { scrollTop: tab.scrollTop, find: tab.find } : null} onKeep={update ?? null}
       extra={<a href={githubBlobUrl(repo, branch, path)} target="_blank" rel="noopener noreferrer">Open on GitHub</a>} />
-  )
+    )
+  }
   // The branch picker comes first in the path bar, which shows even before a file is picked.
   const head = (picked, tab, update) => (
     <PathBar segments={[rootName, ...(picked ? picked.split('/') : [])]}
