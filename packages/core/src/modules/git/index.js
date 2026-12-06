@@ -17,6 +17,7 @@ export {
 
 export { GroupDraft } from './group-draft.js'
 export { parseDiff, diffSides } from './diff.js'
+export { emptyTabs, openTab, keepTab, switchTab, stepTab, closeTab, patchTab, markGone, tabLabels } from './file-tabs.js'
 export {
   changePaths, isSubmodule, isNestedRepo, FILE_ACTIONS, actionsFor, groupChanges, toggleSelection, rangeSelection, pruneSelection,
 } from './selection.js'

@@ -157,4 +157,5 @@ export {
   wordMatch, filterByWords, filterFilesByWords,
   BRANCH_FILTERS, branchState, matchesFilter, filterCounts, branchMeta, commitsOff, repoPills, primaryAction,
   rewordProblem, squashPreviousProblem, squashSelectedProblem, editPlan, squashMessage,
+  emptyTabs, openTab, keepTab, switchTab, stepTab, closeTab, patchTab, markGone, tabLabels,
 } from './modules/git/index.js'
