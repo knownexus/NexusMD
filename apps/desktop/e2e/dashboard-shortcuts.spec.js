@@ -74,6 +74,14 @@ test('a shortcut opens the exact file, folder, document or Editor file it names'
       const guide = win.getByRole('treeitem', { name: /guide\.md/ })
       await expect(guide).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
       await expect(win.getByRole('treeitem', { name: /^docs/ }).first()).toBeVisible()
+      // It shows in a tab; picking another file and coming back through the shortcut shows guide.md again.
+      await expect(win.getByRole('tab', { name: /guide\.md/ })).toHaveAttribute('aria-selected', 'true')
+      await win.getByRole('treeitem', { name: /README\.md/ }).first().click()
+      await expect(win.getByRole('tab', { name: /README\.md/ })).toHaveAttribute('aria-selected', 'true')
+      await goTo(win, 'Dashboard')
+      await tile('guide.md').click()
+      await expect(win.getByRole('tab', { name: /guide\.md/ })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
+      await expect(win.getByText('the guide').first()).toBeVisible()
 
       // A repository folder: opened, nothing picked.
       await goTo(win, 'Dashboard')
