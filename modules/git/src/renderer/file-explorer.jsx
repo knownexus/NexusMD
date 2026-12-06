@@ -1,15 +1,16 @@
 import React from 'react'
 import { Icon, CollapsibleRail, railColumns } from '@nexusmd/ui'
-import { wordMatch } from '@nexusmd/core'
+import { wordMatch, emptyTabs, openTab, keepTab, switchTab, stepTab, closeTab, patchTab, markGone, tabLabels } from '@nexusmd/core'
 import { matchSegments } from './match-segments.js'
 import { buildFileTree } from './file-tree.js'
 import { ContextMenu, menuPoint } from './context-menu.jsx'
 import { PaneResizer, usePaneWidth, EXPLORER_WIDTH } from './pane-resizer.jsx'
 
-// What each explorer was showing (open folders, the file picked, the filter, the scroll), per
+// What each explorer was showing (open folders, the file picked, the filter, the scroll, the open files' tabs), per
 // `viewKey`, for the rest of the session: the tab is drawn afresh each time it is opened.
 const views = new Map()
-const viewOf = key => views.get(key) ?? { open: [], selected: null, filter: '', scrollTop: 0 }
+const TAB_LIMIT = 12
+const viewOf = key => views.get(key) ?? { open: [], selected: null, filter: '', scrollTop: 0, tabs: emptyTabs() }
 const keep = (key, patch) => views.set(key, { ...viewOf(key), ...patch })
 /** Forgets every remembered explorer (open folders, picked file, filter, scroll). */
 export function forgetExplorerViews() { views.clear() }
@@ -18,7 +19,9 @@ export const EXPLORER_SEED_EVENT = 'nexusmd:explorer-seed'
 /** Sets what the explorer remembered under `viewKey` shows: these folders open and this file picked (the filter
  *  cleared). An explorer already showing that view takes it at once; one drawn later starts from it. */
 export function seedExplorerView(viewKey, { open = [], selected = null } = {}) {
-  keep(viewKey, { open, selected, filter: '' })
+  const v = viewOf(viewKey)
+  const tabs = selected ? openTab(v.tabs ?? emptyTabs(), selected, { temporary: true, limit: TAB_LIMIT }) : v.tabs
+  keep(viewKey, { open, selected, filter: '', tabs })
   window.dispatchEvent(new CustomEvent(EXPLORER_SEED_EVENT, { detail: viewKey }))
 }
 
@@ -86,9 +89,12 @@ export function FileExplorer({
   renderName = null, menuItems = () => [], onOpen = null, preview,
   notes = null, footer = null, emptyNote = null, rowProps = () => ({}), treeProps = {}, pins = null, onPick = null, highlightMatches = false,
   rail = null, railLabel = 'Details', railOpen = true, onRailToggle = () => {}, previewHead = null,
+  tabLimit = TAB_LIMIT, tabMark = null,
 }) {
   const [open, setOpen] = React.useState(() => new Set(viewOf(viewKey).open))
-  const [selected, setSelected] = React.useState(() => viewOf(viewKey).selected)
+  // The open files: the current tab is the file shown, and the tree's selection.
+  const [tabs, setTabs] = React.useState(() => viewOf(viewKey).tabs ?? emptyTabs())
+  const selected = tabs.current
   const [filter, setFilter] = React.useState(() => viewOf(viewKey).filter)
   const [focused, setFocused] = React.useState(null)
   const [menu, setMenu] = React.useState(null)
@@ -99,14 +105,14 @@ export function FileExplorer({
     if (shownFor.current === viewKey) return
     shownFor.current = viewKey
     const v = viewOf(viewKey)
-    setOpen(new Set(v.open)); setSelected(v.selected); setFilter(v.filter)
+    setOpen(new Set(v.open)); setTabs(v.tabs ?? emptyTabs()); setFilter(v.filter)
   }, [viewKey])
-  React.useEffect(() => { if (shownFor.current === viewKey) keep(viewKey, { open: [...open], selected, filter }) }, [open, selected, filter, viewKey])
+  React.useEffect(() => { if (shownFor.current === viewKey) keep(viewKey, { open: [...open], selected, filter, tabs }) }, [open, tabs, filter, viewKey]) // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     const seeded = e => {
       if (e.detail !== viewKey) return
       const v = viewOf(viewKey)
-      setOpen(new Set(v.open)); setSelected(v.selected); setFilter(v.filter)
+      setOpen(new Set(v.open)); setTabs(v.tabs ?? emptyTabs()); setFilter(v.filter)
     }
     window.addEventListener(EXPLORER_SEED_EVENT, seeded)
     return () => window.removeEventListener(EXPLORER_SEED_EVENT, seeded)
@@ -117,17 +123,38 @@ export function FileExplorer({
   const rows = React.useMemo(() => visibleRows(root, open, 0, [], match), [root, open, match])
   const known = React.useMemo(() => new Set(files ?? []), [files])
   const picked = selected && known.has(selected) ? selected : null
+  // A file that left the list (deleted, another branch) keeps its tab, which says so.
+  React.useEffect(() => { if (files) setTabs(t => markGone(t, known)) }, [known]) // eslint-disable-line react-hooks/exhaustive-deps
+  const currentTab = tabs.tabs.find(t => t.path === tabs.current) ?? null
+  const labels = React.useMemo(() => tabLabels(tabs.tabs), [tabs.tabs])
 
   const treeBox = React.useRef(null)
   useKeptScroll(treeBox, viewKey, !!files)
 
   const toggle = path => setOpen(prev => { const next = new Set(prev); if (!next.delete(path)) next.add(path); return next })
   const collapseAll = () => setOpen(new Set())
-  // Picking a file opens every folder above it, so it shows when the filter is cleared.
+  const openAbove = path => setOpen(prev => { const next = new Set(prev); for (let d = parentOf(path); d; d = parentOf(d)) next.add(d); return next })
+  // Picking a file shows it in the temporary tab (or its own) and opens every folder above it, so it shows when the filter is cleared.
   const pick = path => {
     onPick?.(path)
-    setSelected(path)
-    setOpen(prev => { const next = new Set(prev); for (let d = parentOf(path); d; d = parentOf(d)) next.add(d); return next })
+    setTabs(t => openTab(t, path, { temporary: true, limit: tabLimit }))
+    openAbove(path)
+  }
+  // Keeping a file: its tab stays when the next file is picked.
+  const keepFile = path => {
+    setTabs(t => keepTab(openTab(t, path, { temporary: true, limit: tabLimit }), path))
+    openAbove(path)
+  }
+  // A tab switch is not a pick: Recent is not told; the tree follows.
+  const showTab = next => { setTabs(next); if (next.current) openAbove(next.current) }
+  const updateTab = path => (patch, { user = false } = {}) => setTabs(t => {
+    const n = patchTab(t, path, patch)
+    return user ? keepTab(n, path) : n
+  })
+  const onTabKeys = e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+    if (e.key === 'Tab') { e.preventDefault(); showTab(stepTab(tabs, e.shiftKey ? -1 : 1)) }
+    else if ((e.key === 'w' || e.key === 'W') && tabs.current) { e.preventDefault(); showTab(closeTab(tabs, tabs.current)) }
   }
   const focusRow = path => {
     setFocused(path)
@@ -156,7 +183,7 @@ export function FileExplorer({
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
       if (row.kind === 'dir') toggle(row.path)
-      else if (e.key === 'Enter' && picked === row.path && onOpen) onOpen(row.path)
+      else if (e.key === 'Enter' && picked === row.path) { keepFile(row.path); onOpen?.(row.path) }
       else pick(row.path)
     } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) openMenu(e, row)
   }
@@ -174,7 +201,7 @@ export function FileExplorer({
     </span>
   ))
   return (
-    <section aria-label={label} className="nx-gw-fx" ref={box} data-rail={rail ? '' : undefined}
+    <section aria-label={label} className="nx-gw-fx" ref={box} data-rail={rail ? '' : undefined} onKeyDown={onTabKeys}
       style={{ '--gw-fx': `${side.width}px`, ...(rail ? { '--gw-rail': railColumns(railOpen, 290) } : null) }}>
       <div className="nx-gw-fx-side">
         <div className="nx-gw-fx-tools">
@@ -199,7 +226,7 @@ export function FileExplorer({
                   aria-selected={r.kind === 'file' ? picked === r.path : undefined} tabIndex={r.path === tabStop ? 0 : -1}
                   data-row={r.path} data-kind={r.kind} className="nx-gw-tree-row" style={{ paddingLeft: 6 + r.depth * 12 }}
                   onClick={() => (r.kind === 'dir' ? toggle(r.path) : pick(r.path))} onFocus={() => setFocused(r.path)}
-                  onDoubleClick={r.kind === 'file' && onOpen ? () => onOpen(r.path) : undefined}
+                  onDoubleClick={r.kind === 'file' ? () => { keepFile(r.path); onOpen?.(r.path) } : undefined}
                   onContextMenu={e => openMenu(e, r)} onKeyDown={e => onRowKey(e, r, i)} {...rowProps(r)}>
                   <span className="nx-gw-tree-twist" aria-hidden="true">{r.kind === 'dir' && <Icon name={r.expanded ? "chevron-down" : "chevron-right"} size={9} />}</span>
                   <Icon name={r.kind === 'dir' ? 'folder' : 'doc'} size={13} className="nx-gw-tree-icon" />
@@ -216,8 +243,15 @@ export function FileExplorer({
       </div>
       <PaneResizer label="Resize file tree" width={side.width} fallback={EXPLORER_WIDTH} boxRef={box} onDrag={side.onDrag} onDone={side.onDone} className="nx-gw-fx-resizer" />
       <div className="nx-gw-fx-preview">
+        {tabs.tabs.length > 0 && (
+          <FileTabs tabs={tabs.tabs} current={tabs.current} labels={labels} mark={tabMark}
+            onShow={path => showTab(switchTab(tabs, path))} onKeep={path => setTabs(t => keepTab(t, path))}
+            onClose={path => showTab(closeTab(tabs, path))} />
+        )}
         {previewHead?.(picked)}
-        {picked ? preview(picked) : (
+        {currentTab?.gone ? (
+          <div className="nx-gw-fx-empty"><Icon name="doc" size={22} /><span>This file is no longer here.</span></div>
+        ) : picked ? preview(picked, currentTab, updateTab(picked)) : (
           <div className="nx-gw-fx-empty">
             <Icon name="doc" size={22} />
             <span>Pick a file to see it here.</span>
@@ -229,6 +263,28 @@ export function FileExplorer({
       {rail && <CollapsibleRail open={railOpen} onToggle={onRailToggle} label={railLabel}>{rail(picked)}</CollapsibleRail>}
       <ContextMenu menu={menu} onClose={closeMenu} />
     </section>
+  )
+}
+
+/** The open files over the preview: click to show, double-click to keep, middle-click or × to close. */
+function FileTabs({ tabs, current, labels, mark, onShow, onKeep, onClose }) {
+  return (
+    <div role="tablist" aria-label="Open files" className="nx-gw-fx-tabs">
+      {tabs.map(t => {
+        const label = labels.get(t.path) ?? t.path
+        return (
+          <div key={t.path} role="tab" aria-selected={t.path === current} tabIndex={t.path === current ? 0 : -1} title={t.path}
+            className="nx-gw-fx-tab" data-temporary={t.temporary ? '' : undefined} data-gone={t.gone ? '' : undefined}
+            onClick={() => onShow(t.path)} onDoubleClick={() => onKeep(t.path)}
+            onMouseUp={e => { if (e.button === 1) { e.preventDefault(); onClose(t.path) } }}>
+            <span className="nx-gw-fx-tab-name">{label}</span>
+            {mark?.(t.path)}
+            <button type="button" className="nx-gw-fx-tab-close" aria-label={`Close ${label}`}
+              onClick={e => { e.stopPropagation(); onClose(t.path) }}>×</button>
+          </div>
+        )
+      })}
+    </div>
   )
 }
 

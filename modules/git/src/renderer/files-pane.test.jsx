@@ -589,8 +589,10 @@ describe('FilesPane: Pin to Dashboard', () => {
 describe('FilesPane Markdown preview', () => {
   const change = (area, path, xy) => ({ id: `${area}\0${path}`, path, originalPath: null, area, xy, sub: 'N...' })
   const changed = [change('unstaged', 'README.md', '.M'), change('unstaged', 'src/app.jsx', '.M')]
-  const tabs = () => screen.queryAllByRole('tab').map(t => t.textContent)
-  const selected = () => screen.queryAllByRole('tab').filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.textContent)
+  // The view switch's tabs (Source / Preview / Diff), not the open files' tab row.
+  const viewTabs = () => screen.queryAllByRole('tab').filter(t => !t.closest('[aria-label="Open files"]'))
+  const tabs = () => viewTabs().map(t => t.textContent)
+  const selected = () => viewTabs().filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.textContent)
   const tab = name => fireEvent.click(screen.getByRole('tab', { name }))
   const open = async (text, options) => {
     const s = setup(options)
