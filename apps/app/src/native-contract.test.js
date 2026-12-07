@@ -321,6 +321,13 @@ describe('Home-screen widgets can be read', () => {
     expect(java).toMatch(/c\.counted\.contains\(/)
   })
 
+  it('keeps the quick sheet above the keyboard (Android 15+ draws edge to edge, so adjustResize no longer moves it)', () => {
+    const sheet = fs.readFileSync(path.join(javaDir, 'TaskSheetActivity.java'), 'utf8')
+    expect(sheet).toMatch(/setOnApplyWindowInsetsListener/)
+    expect(sheet).toMatch(/WindowInsets\.Type\.ime\(\)/)
+    expect(sheet).toMatch(/WindowInsets\.Type\.navigationBars\(\)/)
+  })
+
   it('opens a quick sheet over the home screen from a task row and from +', () => {
     const sheet = fs.readFileSync(path.join(javaDir, 'TaskSheetActivity.java'), 'utf8')
     const layout = read('android', 'app', 'src', 'main', 'res', 'layout', 'task_sheet.xml')
