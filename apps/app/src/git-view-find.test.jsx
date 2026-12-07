@@ -19,9 +19,9 @@ const fake = vi.hoisted(() => {
 })
 vi.mock('./git-backend.js', async orig => ({ ...(await orig()), makeGitBackend: () => fake.backend }))
 
-import { GitView } from './git-view.jsx'
+import { GitView, forgetOpenFiles } from './git-view.jsx'
 
-beforeEach(() => { localStorage.clear(); window.history.replaceState(null, '', '/git') })
+beforeEach(() => { localStorage.clear(); forgetOpenFiles(); window.history.replaceState(null, '', '/git') })
 afterEach(cleanup)
 
 const openFile = async name => {
