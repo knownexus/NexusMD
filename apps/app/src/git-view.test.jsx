@@ -22,9 +22,9 @@ const fake = vi.hoisted(() => {
 })
 vi.mock('./git-backend.js', async orig => ({ ...(await orig()), makeGitBackend: () => fake.backend }))
 
-import { GitView } from './git-view.jsx'
+import { GitView, forgetOpenFiles } from './git-view.jsx'
 
-beforeEach(() => { localStorage.clear(); window.history.replaceState(null, '', '/git') })
+beforeEach(() => { localStorage.clear(); forgetOpenFiles(); window.history.replaceState(null, '', '/git') })
 afterEach(cleanup)
 
 const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -299,6 +299,16 @@ describe('GitView open files', () => {
     fireEvent.click(screen.getByLabelText('Back'))
     fireEvent.click(await screen.findByLabelText('Back to repositories'))
     await waitFor(() => expect(repoList()).toBeTruthy())
+    fireEvent.click((await screen.findAllByText('alpha'))[0])
+    expect(await screen.findByText('Open files (1)')).toBeTruthy()
+  })
+
+  it('the open files survive leaving the Repos screen and coming back', async () => {
+    const first = render(<GitView />)
+    await openFileB()
+    first.unmount()
+    window.history.replaceState(null, '', '/git')
+    render(<GitView />)
     fireEvent.click((await screen.findAllByText('alpha'))[0])
     expect(await screen.findByText('Open files (1)')).toBeTruthy()
   })

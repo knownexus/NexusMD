@@ -35,6 +35,15 @@ const dropOn = (el, names) => fireEvent.drop(el, { dataTransfer: { types: ['File
 const row = async name => (await screen.findAllByRole('treeitem')).find(r => r.textContent.includes(name))
 
 describe('FilesPane', () => {
+  it('tabs survive leaving the pane and coming back', async () => {
+    setup()
+    fireEvent.doubleClick(await row('README.md'))
+    fireEvent.click(await row('src')); fireEvent.doubleClick(await row('app.jsx'))
+    await screen.findByLabelText('Preview of src/app.jsx')
+    cleanup()
+    setup()
+    await waitFor(() => expect(screen.queryAllByRole('tab').filter(t => t.closest('[aria-label="Open files"]')).length).toBe(2))
+  })
   it('lists folders first and opens one on click', async () => {
     setup()
     await row('docs')

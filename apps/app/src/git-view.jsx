@@ -60,6 +60,12 @@ function RepoRow({ repo, onOpen }) {
 }
 
 // `line`, `findQuery` and `jumpToken` come from a search result: open on that line, with the term in the find bar.
+// The files open in each repo and branch, and their text, for the session: kept outside the screen, so leaving Repos
+// for another part of the app and coming back finds them again.
+let rememberedSets = new Map();
+const rememberedText = new Map();
+export function forgetOpenFiles() { rememberedSets = new Map(); rememberedText.clear(); }
+
 // The open files over the viewer: tap to show, × to close.
 function OpenFiles({ tabs, current, onSwitch, onClose }) {
   if (!tabs || tabs.length === 0) return null;
@@ -200,9 +206,9 @@ export function GitView({ onFlash }) {
   const [items, setItems] = useState(null);
   const [readme, setReadme] = useState(null);
   const [openFile, setOpenFile] = useState(null);
-  // The files open in each repo and branch (chips over the viewer), and their text, for the session.
-  const [openSets, setOpenSets] = useState(() => new Map());
-  const textCache = useRef(new Map());
+  const [openSets, setOpenSets] = useState(() => rememberedSets);
+  useEffect(() => { rememberedSets = openSets; }, [openSets]);
+  const textCache = useRef(rememberedText);
   // Set while the screen moves from one open file to another, so the history entry is rewritten (see git-layers.js).
   const chipSwitching = useRef(false);
   const [searching, setSearching] = useState(false);
