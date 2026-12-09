@@ -213,5 +213,20 @@ Var NxDir
     ; The installer removes the old shortcuts by this name when it is updated or uninstalled.
     WriteRegStr SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" ShortcutName "$NxOneName"
     StrCpy $launchLink "$SMPROGRAMS\$NxOneName.lnk"
+    ; Settings -> Apps lists it by the name it has everywhere else, so it can be found to uninstall.
+    WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayName "$NxOneName"
+  ${Else}
+    WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayName "${PRODUCT_NAME}"
+  ${EndIf}
+!macroend
+
+; Uninstalling (not updating) also takes away "Start NexusMD when I sign in", which the app itself
+; set with app.setLoginItemSettings, so Windows does not try to start an exe that is gone.
+!macro customUnInstall
+  ${IfNot} ${isUpdated}
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.${PRODUCT_NAME}"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_ID}"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "electron.app.${PRODUCT_NAME}"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${APP_ID}"
   ${EndIf}
 !macroend
