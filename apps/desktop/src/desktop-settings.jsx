@@ -72,6 +72,74 @@ export function DesktopProfileCard() {
   )
 }
 
+const UNINSTALL_DESC = {
+  rpm: "Removes the NexusMD package. You'll be asked for your password.",
+  appimage: 'Deletes this AppImage and its menu entry.',
+  nsis: 'Opens the Windows uninstaller.',
+  portable: 'Deletes this portable copy when NexusMD closes.',
+}
+
+// "Uninstall NexusMD…": shown only when this copy knows how it was installed (not in dev or on macOS).
+function UninstallRow() {
+  const [kind, setKind] = React.useState(null)
+  const [asking, setAsking] = React.useState(false)
+  const [deleteData, setDeleteData] = React.useState(false)
+  const [busy, setBusy] = React.useState(false)
+  const [note, setNote] = React.useState('')
+
+  React.useEffect(() => {
+    Promise.resolve(appPrefsAdapter.getUninstallKind()).then(k => setKind(k || null))
+      .catch(ignored(log, 'could not tell how NexusMD was installed, so Uninstall is not offered', 'warn'))
+  }, [])
+
+  if (!kind) return null
+
+  const run = async () => {
+    // An uninstall that worked quits NexusMD, and unsaved edits would stop that quit and leave it running
+    // uninstalled. Ask the same question closing the window asks (the editors' beforeunload guards) first.
+    const unload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(unload)
+    if (unload.defaultPrevented) {
+      setNote('You have unsaved changes. Save or discard them, then uninstall.')
+      return
+    }
+    setBusy(true)
+    setNote('')
+    try {
+      const r = await appPrefsAdapter.uninstall(deleteData)
+      if (r?.ok) return // NexusMD quits, or the Windows uninstaller takes over
+      setNote(r?.reason === 'cancelled' ? 'Uninstall cancelled. NexusMD is still installed.' : `Uninstall failed: ${r?.message || 'unknown error'}`)
+    } catch (err) {
+      log.warn('uninstall failed', err)
+      setNote(`Uninstall failed: ${err?.message || err}`)
+    }
+    setBusy(false)
+  }
+
+  return (
+    <>
+      <VsRow title="Uninstall NexusMD" desc={UNINSTALL_DESC[kind]}>
+        {!asking && <button className="btn sm ghost danger" onClick={() => { setAsking(true); setNote('') }}>Uninstall…</button>}
+      </VsRow>
+      {asking && (
+        <VsFullRow>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <input type="checkbox" checked={deleteData} disabled={busy} onChange={e => setDeleteData(e.target.checked)} />
+              Also delete my settings and data
+            </label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn sm danger" disabled={busy} onClick={run}>{busy ? 'Uninstalling…' : 'Uninstall'}</button>
+              <button className="btn sm ghost" disabled={busy} onClick={() => { setAsking(false); setDeleteData(false); setNote('') }}>Cancel</button>
+            </div>
+            {note && <div role="status">{note}</div>}
+          </div>
+        </VsFullRow>
+      )}
+    </>
+  )
+}
+
 export function DesktopAppCard() {
   const [loginItem, setLoginItem] = React.useState(false)
   const [closeToTray, setCloseToTray] = React.useState(true)
@@ -129,6 +197,7 @@ export function DesktopAppCard() {
           )}
         </div>
       </VsRow>
+      <UninstallRow />
     </VsCard>
   )
 }

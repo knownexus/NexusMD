@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shipped in the RPM (/usr/share/metainfo) so GNOME Software lists NexusMD under Installed, with an Uninstall button. -->
+<component type="desktop-application">
+  <id>com.knownexus.nexusmd</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>NexusMD</name>
+  <summary>Markdown editor, Git workspace and work tools in one app</summary>
+  <description>
+    <p>NexusMD brings a Markdown editor, a Git workspace, notes, tasks, a planner and your team&apos;s work items together in one desktop app.</p>
+  </description>
+  <developer id="com.knownexus">
+    <name>Knownexus</name>
+  </developer>
+  <launchable type="desktop-id">nexusmd.desktop</launchable>
+  <url type="homepage">https://github.com/knownexus/NexusMD</url>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>nexusmd</binary>
+  </provides>
+</component>
