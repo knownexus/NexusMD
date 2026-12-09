@@ -128,6 +128,7 @@ const trayIpc        = require('./ipc/tray-ipc.cjs');
 const logsIpc        = require('./ipc/logs.cjs');
 const oauthIpc       = require('./ipc/oauth.cjs');
 const loginItemIpc   = require('./ipc/login-item.cjs');
+const uninstallIpc   = require('./ipc/uninstall.cjs');
 const displayIpc     = require('./ipc/display.cjs');
 const linkWindow     = require('./link-window/manager.cjs');
 const { createOpenFileQueue } = require('./open-file-queue.cjs');
@@ -539,6 +540,7 @@ app.whenReady().then(async () => {
     loadRenderer,
   }, process.env, appTable, log.scope('apps'), disabledApps, { hub: logHub });
   loginItemIpc.register(ipcMain, { app });
+  uninstallIpc.register(ipcMain, { app });
   // Start-on-login keeps the exe that turned it on; a packaged build takes it over from an older
   // copy (which may open only to the tray). Not in dev, where execPath is electron.exe itself.
   if (app.isPackaged && process.platform === 'win32') {
