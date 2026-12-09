@@ -159,6 +159,19 @@ describe('DesktopAppCard: Uninstall NexusMD', () => {
     expect(await screen.findByText('Uninstall failed: Error: no package matched')).toBeTruthy()
   })
 
+  it('does not uninstall while there are unsaved changes', async () => {
+    const run = withKind('rpm')
+    const guard = e => { e.preventDefault() }
+    window.addEventListener('beforeunload', guard)
+    try {
+      render(<DesktopAppCard />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Uninstall…' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Uninstall' }))
+      expect(await screen.findByText('You have unsaved changes. Save or discard them, then uninstall.')).toBeTruthy()
+      expect(run).not.toHaveBeenCalled()
+    } finally { window.removeEventListener('beforeunload', guard) }
+  })
+
   it('shows it is working while it runs', async () => {
     let finish
     withKind('rpm', vi.fn(() => new Promise(r => { finish = r })))

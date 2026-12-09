@@ -94,7 +94,7 @@ function makeDeps(over = {}) {
   return {
     files,
     execFile: vi.fn(async () => ({ code: 0, stderr: '' })),
-    spawnDetached: vi.fn(),
+    spawnDetached: vi.fn(async () => {}),
     rm: vi.fn(async () => {}),
     readFile: vi.fn(async p => { if (p in files) return files[p]; const e = new Error('ENOENT'); e.code = 'ENOENT'; throw e }),
     writeFile: vi.fn(async (p, t) => { files[p] = t }),
@@ -103,6 +103,7 @@ function makeDeps(over = {}) {
     home: '/home/me',
     dataDirs: ['/home/me/.config/NexusMD', '/home/me/.config/nexusmd'],
     pid: 4242,
+    ppid: 4241,
     app: { setLoginItemSettings: vi.fn(), removeAsDefaultProtocolClient: vi.fn() },
     ...over,
   }
@@ -185,21 +186,49 @@ describe('uninstall: AppImage', () => {
 describe('uninstall: Windows installer', () => {
   const nsis = { kind: 'nsis', target: 'C:\\Program Files\\NexusMD\\Uninstall NexusMD.exe' }
 
-  it('starts the uninstaller, the path as one argument', async () => {
+  it('starts the uninstaller with its window showing, the path as one argument', async () => {
     const deps = makeDeps()
     expect(await uninstall(nsis, { deleteData: false }, deps)).toEqual({ ok: true })
-    expect(deps.spawnDetached).toHaveBeenCalledWith('C:\\Program Files\\NexusMD\\Uninstall NexusMD.exe', [])
+    expect(deps.spawnDetached).toHaveBeenCalledWith('C:\\Program Files\\NexusMD\\Uninstall NexusMD.exe', [], { hide: false })
+  })
+
+  it('says failed, and does not quit, when the uninstaller cannot be started', async () => {
+    const deps = makeDeps({ spawnDetached: vi.fn(async () => { throw new Error('spawn EACCES') }) })
+    expect(await uninstall(nsis, { deleteData: false }, deps)).toEqual({ ok: false, reason: 'failed', message: 'spawn EACCES' })
   })
 
   it('asks the uninstaller to delete data when ticked', async () => {
     const deps = makeDeps()
     await uninstall(nsis, { deleteData: true }, deps)
-    expect(deps.spawnDetached).toHaveBeenCalledWith('C:\\Program Files\\NexusMD\\Uninstall NexusMD.exe', ['--delete-app-data'])
+    expect(deps.spawnDetached).toHaveBeenCalledWith('C:\\Program Files\\NexusMD\\Uninstall NexusMD.exe', ['--delete-app-data'], { hide: false })
   })
 })
 
 describe('uninstall: Windows portable', () => {
   const portable = { kind: 'portable', target: "D:\\Tools\\Phil's\\NexusMD 1.2.56.exe" }
+
+  it('waits for the portable launcher too, and keeps trying to delete the exe until it is gone', async () => {
+    const deps = makeDeps({ dataDirs: [] })
+    await uninstall(portable, { deleteData: false }, deps)
+    const [cmd, args, opts] = deps.spawnDetached.mock.calls[0]
+    expect(cmd).toBe('powershell.exe')
+    expect(opts).toEqual({ hide: true })
+    const script = args.at(-1)
+    expect(script).toContain('Wait-Process -Id 4242,4241')
+    expect(script).toMatch(/for \(\$i = 0; \$i -lt 60; \$i\+\+\)/)
+    expect(script).toContain("Test-Path -LiteralPath 'D:\\Tools\\Phil''s\\NexusMD 1.2.56.exe'")
+  })
+
+  it('quotes curly apostrophes, which PowerShell also reads as quotes', async () => {
+    const deps = makeDeps({ dataDirs: [] })
+    await uninstall({ kind: 'portable', target: 'C:\\Users\\O\u2019Brien\\NexusMD.exe' }, { deleteData: false }, deps)
+    expect(deps.spawnDetached.mock.calls[0][1].at(-1)).toContain("'C:\\Users\\O\u2019\u2019Brien\\NexusMD.exe'")
+  })
+
+  it('says failed, and does not quit, when PowerShell cannot be started', async () => {
+    const deps = makeDeps({ spawnDetached: vi.fn(async () => { throw new Error('spawn powershell.exe ENOENT') }) })
+    expect(await uninstall(portable, { deleteData: false }, deps)).toEqual({ ok: false, reason: 'failed', message: 'spawn powershell.exe ENOENT' })
+  })
 
   it('turns off sign-in start and the link, then deletes the exe (and data when asked) once NexusMD exits', async () => {
     const deps = makeDeps({ dataDirs: ['C:\\Users\\me\\AppData\\Roaming\\NexusMD'] })
@@ -209,7 +238,6 @@ describe('uninstall: Windows portable', () => {
     const [cmd, args] = deps.spawnDetached.mock.calls[0]
     expect(cmd).toBe('powershell.exe')
     const script = args[args.length - 1]
-    expect(script).toContain('Wait-Process -Id 4242')
     expect(script).toContain("Remove-Item -LiteralPath 'D:\\Tools\\Phil''s\\NexusMD 1.2.56.exe' -Force")
     expect(script).toContain("Remove-Item -LiteralPath 'C:\\Users\\me\\AppData\\Roaming\\NexusMD' -Recurse -Force")
   })

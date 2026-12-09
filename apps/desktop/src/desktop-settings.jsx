@@ -95,6 +95,14 @@ function UninstallRow() {
   if (!kind) return null
 
   const run = async () => {
+    // An uninstall that worked quits NexusMD, and unsaved edits would stop that quit and leave it running
+    // uninstalled. Ask the same question closing the window asks (the editors' beforeunload guards) first.
+    const unload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(unload)
+    if (unload.defaultPrevented) {
+      setNote('You have unsaved changes. Save or discard them, then uninstall.')
+      return
+    }
     setBusy(true)
     setNote('')
     try {

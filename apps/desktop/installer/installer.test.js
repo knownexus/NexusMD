@@ -166,4 +166,12 @@ describe("the Apps list entry", () => {
       }
     }
   })
+
+  it("also removes a standalone app's sign-in entry, named after its own app id", () => {
+    const un = nsh.slice(nsh.indexOf("!macro customUnInstall"))
+    expect(un).toContain("!insertmacro NexusForEachApp NxUnRun")
+    const macro = nsh.slice(nsh.indexOf("!macro NxUnRun"), nsh.indexOf("!macroend", nsh.indexOf("!macro NxUnRun")))
+    expect(macro).toContain('DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "${APP_ID}.${id}"')
+    expect(macro).toContain('DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run" "${APP_ID}.${id}"')
+  })
 })

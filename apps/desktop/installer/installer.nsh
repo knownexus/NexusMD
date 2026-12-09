@@ -220,6 +220,12 @@ Var NxDir
   ${EndIf}
 !macroend
 
+; A standalone app's sign-in entry is named after its own app id (main.cjs sets it per app).
+!macro NxUnRun i id label product
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_ID}.${id}"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${APP_ID}.${id}"
+!macroend
+
 ; Uninstalling (not updating) also takes away "Start NexusMD when I sign in", which the app itself
 ; set with app.setLoginItemSettings, so Windows does not try to start an exe that is gone.
 !macro customUnInstall
@@ -228,5 +234,6 @@ Var NxDir
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP_ID}"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "electron.app.${PRODUCT_NAME}"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${APP_ID}"
+    !insertmacro NexusForEachApp NxUnRun
   ${EndIf}
 !macroend

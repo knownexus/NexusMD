@@ -61,23 +61,28 @@ async function removeSchemeHandler(deps) {
   if (stripped !== text) await deps.writeFile(file, stripped);
 }
 
-// Waits for this process to exit, then deletes the paths.
-function afterExitLinux(deps, paths) {
+// Waits for this process to exit, then deletes the paths. The package is already gone by then, so a
+// helper that cannot start only leaves the data behind: logged, not a failed uninstall.
+async function afterExitLinux(deps, paths) {
   if (!paths.length) return;
   const script = 'pid=$1; shift; while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done; rm -rf -- "$@"';
-  deps.spawnDetached('/bin/sh', ['-c', script, 'sh', String(deps.pid), ...paths]);
+  await deps.spawnDetached('/bin/sh', ['-c', script, 'sh', String(deps.pid), ...paths], { hide: true })
+    .catch(err => modLog.warn('could not start deleting the data folder after exit', err));
 }
 
-const psQuote = s => `'${String(s).replace(/'/g, "''")}'`;
+// PowerShell reads the curly single quotes as quotes too, so each is doubled like '.
+const psQuote = s => `'${String(s).replace(/['\u2018\u2019\u201A\u201B]/g, m => m + m)}'`;
 
+// Waits for NexusMD and for the portable build's launcher (its parent, which then removes the unpacked
+// copy from %TEMP% and holds the exe until it has), then deletes; the exe is retried for up to 30 s.
 function afterExitWindows(deps, { files = [], dirs = [] }) {
+  const ids = [deps.pid, deps.ppid].filter(Boolean).join(',');
   const script = [
-    `Wait-Process -Id ${deps.pid} -ErrorAction SilentlyContinue`,
-    'Start-Sleep -Milliseconds 500',
-    ...files.map(f => `Remove-Item -LiteralPath ${psQuote(f)} -Force -ErrorAction SilentlyContinue`),
+    `Wait-Process -Id ${ids} -ErrorAction SilentlyContinue`,
+    ...files.map(f => `for ($i = 0; $i -lt 60; $i++) { if (-not (Test-Path -LiteralPath ${psQuote(f)})) { break }; Remove-Item -LiteralPath ${psQuote(f)} -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }`),
     ...dirs.map(d => `Remove-Item -LiteralPath ${psQuote(d)} -Recurse -Force -ErrorAction SilentlyContinue`),
   ].join('; ');
-  deps.spawnDetached('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script]);
+  return deps.spawnDetached('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script], { hide: true });
 }
 
 const failed = err => ({ ok: false, reason: 'failed', message: String(err?.message ?? err).trim() });
@@ -91,7 +96,7 @@ async function uninstall(install, { deleteData = false } = {}, deps) {
       if (code === 126 || code === 127) return { ok: false, reason: 'cancelled' };
       if (code !== 0) return failed(stderr || `dnf exited with ${code}`);
       await removeSchemeHandler(deps).catch(ignored(modLog, 'removing the nexusmd:// handler from mimeapps.list', 'warn'));
-      afterExitLinux(deps, data);
+      await afterExitLinux(deps, data);
       return { ok: true };
     }
     case 'appimage': {
@@ -104,16 +109,23 @@ async function uninstall(install, { deleteData = false } = {}, deps) {
         await deps.rm(path.join(apps, name), { force: true }).catch(ignored(modLog, `removing the menu entry ${name}`, 'warn'));
       }
       await removeSchemeHandler(deps).catch(ignored(modLog, 'removing the nexusmd:// handler from mimeapps.list', 'warn'));
-      afterExitLinux(deps, data);
+      await afterExitLinux(deps, data);
       return { ok: true };
     }
     case 'nsis':
-      deps.spawnDetached(install.target, deleteData ? ['--delete-app-data'] : []);
+      // Not hidden: Windows would apply a hidden show state to the uninstaller's first window.
+      try { await deps.spawnDetached(install.target, deleteData ? ['--delete-app-data'] : [], { hide: false }); } catch (err) {
+        modLog.warn('could not start the uninstaller', err);
+        return failed(err);
+      }
       return { ok: true };
     case 'portable':
       try { deps.app.setLoginItemSettings({ openAtLogin: false, path: install.target }); } catch (err) { ignore(modLog, 'turning off sign-in start', err, 'warn'); }
       try { deps.app.removeAsDefaultProtocolClient(SCHEME); } catch (err) { ignore(modLog, 'removing the nexusmd:// link', err, 'warn'); }
-      afterExitWindows(deps, { files: [install.target], dirs: data });
+      try { await afterExitWindows(deps, { files: [install.target], dirs: data }); } catch (err) {
+        modLog.warn('could not start deleting the portable copy', err);
+        return failed(err);
+      }
       return { ok: true };
     default:
       return { ok: false, reason: 'failed', message: NOT_INSTALLED };
@@ -130,7 +142,12 @@ function realDeps(app) {
         resolve({ code: typeof err.code === 'number' ? err.code : 1, stderr: String(stderr || err.message) });
       });
     }),
-    spawnDetached: (cmd, args) => spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref(),
+    // Resolves once the program has started, rejects when it cannot be (missing, blocked).
+    spawnDetached: (cmd, args, { hide = true } = {}) => new Promise((resolve, reject) => {
+      const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: hide });
+      child.once('error', reject);
+      child.once('spawn', () => { child.unref(); resolve(); });
+    }),
     rm: (p, opts) => fs.promises.rm(p, opts),
     readFile: (p, enc) => fs.promises.readFile(p, enc),
     writeFile: (p, text) => fs.promises.writeFile(p, text),
@@ -139,6 +156,7 @@ function realDeps(app) {
     home: app.getPath('home'),
     dataDirs: dataDirsFor({ platform: process.platform, userData: app.getPath('userData'), appData: app.getPath('appData') }),
     pid: process.pid,
+    ppid: process.ppid,
     app,
   };
 }
