@@ -660,6 +660,12 @@ ipcMain.handle('set-zoom-factor', (_e, factor) => {
 // ---------------------------------------------------------------------------
 ipcMain.handle('get-native-theme', () => nativeTheme.shouldUseDarkColors);
 
+// The user's home folder, read once by the preload (sendSync) for per-platform default paths such
+// as ~/repos. Synchronous so settings can build their defaults without waiting.
+rawIpcMain.on('app:home-dir', (event) => {
+  event.returnValue = require('os').homedir();
+});
+
 // ---------------------------------------------------------------------------
 // Custom window controls — renderer calls these instead of native overlay
 // ---------------------------------------------------------------------------

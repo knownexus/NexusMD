@@ -194,6 +194,8 @@ export const IGitAdapter = {
   branches:     async (repo, registered) => Promise.reject(new Error('IGitAdapter.branches not implemented')),
   discover:     async (roots, repos) => [],
   checkFolders: async (paths) => [],
+  // → [{ path, remote }]: each folder's remote URL ('' when none, null when not a repository).
+  origins:      async (paths) => [],
   // Stage 2. change = { area, paths } → { text, truncated, binary, size, gone?, stamp }
   diff:         async (repo, worktreePath, registered, change) => Promise.reject(new Error('IGitAdapter.diff not implemented')),
   // request = { kind: 'files', paths } | { kind: 'commit' } → stamp string for a write's `expected`

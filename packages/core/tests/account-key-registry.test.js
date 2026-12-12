@@ -54,7 +54,6 @@ describe('skip rules', () => {
     'helm.planner',
     'helm.p.1.planner',
     'helm.lists',
-    'helm.p.1.lists',
     'helm.account.meta',
     'helm.sec.account.keys',
     'helm.workitems.status.v1',
@@ -112,12 +111,12 @@ describe('profiles and active profile', () => {
     expect(reg.toStorageKey('activeProfileId')).toBe(`${ns}.activeProfileId`)
   })
 
-  it('task markers stay on the device; tasks never sync on helm', () => {
+  it('task markers stay on the device; tasks sync on both, but only inside a profile on helm', () => {
     for (const k of ['migrated', 'migrationLog', 'bannerDismissed', 'reminded']) {
       expect(desktop().classify(`nexusmd.p.A.tasks.${k}`)).toBeNull()
       expect(android().classify(`helm.p.1.tasks.${k}`)).toBeNull()
     }
-    expect(android().classify('helm.p.1.tasks')).toBeNull()
+    expect(android().classify('helm.p.1.tasks')).toMatchObject({ id: 'p.1.tasks', kind: 'collection' })
     expect(android().classify('helm.tasks')).toBeNull()
   })
 
@@ -229,7 +228,7 @@ describe('platform-private keys', () => {
     // the per-profile tweaks key is canonical on both apps (a field map)
     expect(a.toStorageKey('helm:p.1.tweaks')).toBe('helm.p.1.tweaks')
     expect(d.toStorageKey('nexusmd:p.1.tweaks')).toBe('nexusmd.p.1.tweaks')
-    expect(d.toStorageKey('nexusmd:p.1.lists#l1')).toBeNull()
+    expect(d.toStorageKey('p.1.lists#l1')).toBeNull()
     expect(d.toStorageKey('nexusmd:profiles')).toBeNull()
     expect(d.toStorageKey('nexusmd:activeProfileId')).toBeNull()
     expect(d.toStorageKey('nexusmd:p.1.ado.org')).toBeNull()
@@ -469,7 +468,7 @@ describe('public api', () => {
 describe('registry v2 (nexusmd): profile scope, collections, field maps, machine-written', () => {
   it('collection keys are record collections with the path of their record array', () => {
     expect(desktop().classify('nexusmd.p.A.planner.globalNotes')).toEqual({
-      id: 'nexusmd:p.A.planner.globalNotes', kind: 'collection', collection: { path: null }, level: 'account', auto: false,
+      id: 'p.A.planner.globalNotes', kind: 'collection', collection: { path: null }, level: 'account', auto: false, shared: true, content: true,
     })
     expect(desktop().classify('nexusmd.p.A.lists').collection.path).toBe('lists')
     expect(desktop().classify('nexusmd.p.A.timelog.v1').collection.path).toBe('entries')
@@ -493,7 +492,7 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
 
   it('formerly never-synced content now syncs under a profile', () => {
     expect(desktop().classify('nexusmd.p.A.planner.week.2026-W40')).toEqual({
-      id: 'nexusmd:p.A.planner.week.2026-W40', level: 'account', auto: false,
+      id: 'p.A.planner.week.2026-W40', level: 'account', auto: false, shared: true, content: true,
     })
     expect(desktop().classify('nexusmd.p.A.calendar.events').kind).toBe('collection')
     expect(desktop().classify('nexusmd.p.A.planner.versions').kind).toBe('collection')
@@ -564,7 +563,7 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
 
   it('profileOf names the profile an item belongs to', () => {
     const d = desktop()
-    expect(d.profileOf('nexusmd:p.A.lists#l1')).toBe('A')
+    expect(d.profileOf('p.A.lists#l1')).toBe('A')
     expect(d.profileOf('p.A.ado.pat')).toBe('A')
     expect(d.profileOf('sec:nexusmd:nexusmd.p.A.github.auth')).toBe('A')
     expect(d.profileOf('sec:nexusmd:p.B.x')).toBe('B')
@@ -587,13 +586,32 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
     expect(d.wasDeviceLevelInM1('nexusmd:p.A.builds.acknowledged')).toBe(false)
     expect(d.wasDeviceLevelInM1('nexusmd:p.A.team.custom')).toBe(false)
     expect(d.wasDeviceLevelInM1('p.A.ado.org')).toBe(false)
-    expect(d.wasDeviceLevelInM1('nexusmd:p.A.lists#l1')).toBe(false)
+    expect(d.wasDeviceLevelInM1('p.A.lists#l1')).toBe(false)
   })
 
   it('the global sidebar.width stays device level and synced (spec call 6)', () => {
     const d = desktop()
     expect(d.classify('nexusmd.sidebar.width')).toEqual({ id: 'nexusmd:sidebar.width', level: 'device', auto: false })
     expect(d.toStorageKey('nexusmd:sidebar.width')).toBe('nexusmd.sidebar.width')
+  })
+
+  it('the Git Workspace paths are device level (they differ per machine); groups and view sync', () => {
+    const d = desktop()
+    expect(d.classify('nexusmd.p.A.git.local').level).toBe('device')
+    expect(d.classify('nexusmd.p.A.git.config').level).toBe('account')
+    expect(d.classify('nexusmd.p.A.git.snapshot')).toBeNull()
+  })
+
+  it('any .local key, and the settings that hold this machine\'s paths, are device level', () => {
+    const d = desktop()
+    for (const name of ['dbManager.local', 'anything.new.local', 'devenv.config', 'outputPath', 'editor.recent']) {
+      expect(d.classify(`nexusmd.p.A.${name}`).level).toBe('device')
+    }
+    expect(d.classify('nexusmd.p.A.dbManager.connections').level).toBe('account')
+    expect(d.classify('nexusmd.p.A.localNotes').level).toBe('account')
+    // Outside a profile they are still not synced: only the window layout is.
+    expect(d.classify('nexusmd.outputPath')).toBeNull()
+    expect(d.classify('nexusmd.git.local')).toBeNull()
   })
 
   it('tokens (ado.pat, github.pat, jira.apiToken) sync only as secrets, never as plain keys', () => {
@@ -630,11 +648,54 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
 
   it('helm keeps the M1 rules (no auto, no collections, old device list)', () => {
     const a = android()
-    expect(a.classify('helm.p.1.lists')).toBeNull()
+    // The phone's old time-log key and the backups kept under that naming never sync.
+    expect(a.classify('helm.p.1.nexusmd.timelog.v1')).toBeNull()
+    expect(a.classify('helm.p.1.nexusmd.sync.quarantine.timelog.v1.data.123')).toBeNull()
     expect(a.classify('helm.theme')).toEqual({ id: 'helm:theme', level: 'account' })
     expect(a.classify('helm.p.1.refreshInterval')).toEqual({ id: 'helm:p.1.refreshInterval', level: 'device' })
     expect(a.classify('helm.p.1.google.auth')).toEqual({ id: 'helm:p.1.google.auth', level: 'account' })
     expect(a.secretId('helm.p.1.android.pat')).toBe('sec:helm:helm.p.1.android.pat')
+  })
+})
+
+describe('content shared between desktop and Android', () => {
+  const names = [['lists', 'lists'], ['planner.globalNotes', null], ['planner.versions', null], ['tasks', null], ['calendar.events', null], ['timelog.v1', 'entries']]
+
+  it.each(names)('%s is a record collection under the same neutral id on both platforms', (name, path) => {
+    const d = desktop().classify(`nexusmd.p.P1.${name}`)
+    const a = android().classify(`helm.p.P1.${name}`)
+    expect(d).toEqual({ id: `p.P1.${name}`, kind: 'collection', collection: { path }, level: 'account', auto: false, shared: true, content: true })
+    expect(a).toEqual(d)
+    expect(desktop().toStorageKey(`p.P1.${name}`)).toBe(`nexusmd.p.P1.${name}`)
+    expect(android().toStorageKey(`p.P1.${name}`)).toBe(`helm.p.P1.${name}`)
+  })
+
+  it('a planner week is one plain item under the same neutral id on both platforms', () => {
+    expect(desktop().classify('nexusmd.p.P1.planner.week.2026-W50')).toEqual({ id: 'p.P1.planner.week.2026-W50', level: 'account', auto: false, shared: true, content: true })
+    expect(android().classify('helm.p.P1.planner.week.2026-W50')).toEqual({ id: 'p.P1.planner.week.2026-W50', level: 'account', auto: false, shared: true, content: true })
+    expect(android().toStorageKey('p.P1.planner.week.2026-W50')).toBe('helm.p.P1.planner.week.2026-W50')
+  })
+
+  it('records resolve into the platform\'s own key, marked shared', () => {
+    expect(resolveTarget(android(), 'p.P1.lists#l1')).toEqual({ kind: 'record', key: 'helm.p.P1.lists', path: 'lists', recordId: 'l1', level: 'account', auto: false, shared: true, content: true })
+    expect(resolveTarget(desktop(), 'p.P1.tasks#t1')).toMatchObject({ kind: 'record', key: 'nexusmd.p.P1.tasks', shared: true })
+  })
+
+  it('the old desktop-only ids are no longer placed, and other neutral-looking ids are refused', () => {
+    expect(desktop().toStorageKey('nexusmd:p.P1.lists')).toBeNull()
+    expect(resolveTarget(desktop(), 'nexusmd:p.P1.lists#l1')).toBeNull()
+    expect(desktop().toStorageKey('p.P1.md_documents')).toBeNull()
+    expect(android().toStorageKey('p.P1.nexusmd.timelog.v1')).toBeNull()
+    expect(desktop().toStorageKey('p.P1.lists#l1')).toBeNull()
+  })
+
+  it('outside a profile the shared names never sync', () => {
+    for (const k of ['helm.lists', 'helm.tasks', 'helm.planner.week.2026-W50', 'helm.planner.globalNotes', 'helm.calendar.events', 'helm.timelog.v1']) expect(android().classify(k)).toBeNull()
+  })
+
+  it('both registries read the whole feed again after the move to neutral ids', () => {
+    expect(desktop().syncVersion).toBe(4)
+    expect(android().syncVersion).toBe(4)
   })
 })
 
@@ -649,7 +710,7 @@ describe('isLiveSafe: items a running app can take in without a reload', () => {
 
   it('is false for everything that is read when the app starts', () => {
     const r = desktop()
-    for (const id of ['profiles', 'p.P1.ado.org', 'nexusmd:p.P1.md_documents#d1', 'nexusmd:p.P1.tweaks', 'nexusmd:p.P1.planner.versions#v1',
+    for (const id of ['profiles', 'p.P1.ado.org', 'nexusmd:p.P1.md_documents#d1', 'nexusmd:p.P1.tweaks', 'p.P1.planner.versions#v1',
       'nexusmd:p.P1.work.screens.on', 'nexusmd:feature.x', 'device:prefs', '', null, undefined, 42]) {
       expect(r.isLiveSafe(id), String(id)).toBe(false)
     }

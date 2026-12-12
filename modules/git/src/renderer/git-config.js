@@ -1,18 +1,34 @@
-// Git Workspace settings (registered repos, groups, search roots, view state), per NexusMD profile.
+// Git Workspace settings, per NexusMD profile, in two stored keys:
+//   git.config  groups, view state and each repository's remote URL by name (`remotes`, which is how
+//               Locate finds a group's repository on another device): syncs to every device.
+//   git.local   registered repos, search roots and the DotFiles path: filesystem paths that only mean
+//               something on this machine, so account sync keeps them per device (key-registry.js).
+// getGitConfig() returns both merged; setGitConfig() splits a patch back across the two.
 import { ALL_PROJECTS, LEGACY_ALL_PROJECTS, rendererLog, ignore } from '@nexusmd/core'
-import { getProfileKey } from '@nexusmd/shell-sdk'
+import { getProfileKey, defaultReposFolder } from '@nexusmd/shell-sdk'
 
 const log = rendererLog('git', 'config')
 
 const KEY = () => getProfileKey('git.config')
+const LOCAL_KEY = () => getProfileKey('git.local')
+const LOCAL_FIELDS = ['repos', 'roots', 'dotfiles']
 export const GIT_CONFIG_EVENT = 'nexusmd:git-config'
+// The defaults suit this machine's platform: C:/repos on Windows, ~/repos on macOS and Linux.
 export const DEFAULT_ROOTS = Object.freeze(['C:/repos'])
+export function defaultRoots() {
+  const folder = defaultReposFolder()
+  return folder ? [folder] : []
+}
 // Where the DotFiles repository is, for its PowerShell git shortcuts; an empty string turns them off.
 export const DEFAULT_DOTFILES = 'C:/repos/DotFiles'
+export function defaultDotfiles() {
+  const folder = defaultReposFolder()
+  return folder ? `${folder}/DotFiles` : ''
+}
 // Which right-hand panels are open, per tab kind, and how a long list of changes is grouped.
 export const DEFAULT_RAIL_OPEN = Object.freeze({ changes: true, files: true, githubFiles: true })
 export const DEFAULT_GIT_CONFIG = Object.freeze({
-  version: 1, repos: [], groups: [], roots: null, dotfiles: null,
+  version: 1, repos: [], groups: [], roots: null, dotfiles: null, remotes: Object.freeze({}),
   view: Object.freeze({ group: ALL_PROJECTS, collapsed: [], selected: null, split: 0.45, panel: 'changes', list: 'shown', railOpen: DEFAULT_RAIL_OPEN, laneMode: 'folders' }),
 })
 
@@ -22,7 +38,7 @@ export const LIST_WIDTH = 272
 export const clampListWidth = w => Math.round(Math.min(720, Math.max(220, w)))
 
 const strings = v => Array.isArray(v) ? v.filter(x => typeof x === 'string') : []
-const fresh = () => ({ ...DEFAULT_GIT_CONFIG, repos: [], groups: [], view: { ...DEFAULT_GIT_CONFIG.view, collapsed: [] } })
+const fresh = () => ({ ...DEFAULT_GIT_CONFIG, repos: [], groups: [], remotes: {}, view: { ...DEFAULT_GIT_CONFIG.view, collapsed: [] } })
 
 function normalise(saved) {
   const view = saved.view && typeof saved.view === 'object' ? saved.view : {}
@@ -30,10 +46,16 @@ function normalise(saved) {
     version: 1,
     repos: (Array.isArray(saved.repos) ? saved.repos : []).filter(r => r && typeof r.name === 'string' && typeof r.path === 'string').map(r => ({ name: r.name, path: r.path })),
     groups: (Array.isArray(saved.groups) ? saved.groups : []).filter(g => g && typeof g.name === 'string').map(g => ({
-      name: g.name, repos: strings(g.repos), worktrees: strings(g.worktrees),
+      name: g.name, repos: strings(g.repos),
+      // Portable { repo, path } entries (path relative to the repository's root), or a legacy absolute path.
+      worktrees: (Array.isArray(g.worktrees) ? g.worktrees : [])
+        .filter(w => typeof w === 'string' || (w && typeof w.repo === 'string' && typeof w.path === 'string'))
+        .map(w => (typeof w === 'string' ? w : { repo: w.repo, path: w.path })),
       branches: (Array.isArray(g.branches) ? g.branches : []).filter(b => b && typeof b.repo === 'string' && typeof b.ref === 'string').map(b => ({ repo: b.repo, ref: b.ref })),
     })),
     roots: saved.roots == null ? null : strings(saved.roots),
+    remotes: Object.fromEntries(Object.entries(saved.remotes && typeof saved.remotes === 'object' && !Array.isArray(saved.remotes) ? saved.remotes : {})
+      .filter(([k, v]) => typeof v === 'string' && v && !['__proto__', 'constructor', 'prototype'].includes(k))),
     dotfiles: typeof saved.dotfiles === 'string' ? saved.dotfiles : null,
     view: {
       // The tab was called All projects before it was renamed.
@@ -61,13 +83,20 @@ function normalise(saved) {
   }
 }
 
+const readJson = key => {
+  const raw = localStorage.getItem(key)
+  const v = raw ? JSON.parse(raw) : null
+  return v && typeof v === 'object' ? v : null
+}
+
 export function getGitConfig() {
   try {
-    const raw = localStorage.getItem(KEY())
-    const saved = raw ? JSON.parse(raw) : {}
-    if (!saved || typeof saved !== 'object') return fresh()
+    const saved = readJson(KEY()) ?? {}
     if (saved.version != null && saved.version !== 1) return { ...fresh(), unsupported: saved.version }
-    return normalise(saved)
+    // Paths come only from this device's git.local; a git.config from before the split (or synced from
+    // another machine) may carry paths that mean nothing here, so they are ignored.
+    const local = readJson(LOCAL_KEY()) ?? {}
+    return normalise({ ...saved, ...Object.fromEntries(LOCAL_FIELDS.map(k => [k, local[k]])) })
   } catch {
     return fresh()
   }
@@ -78,13 +107,22 @@ export function setGitConfig(patch) {
   if (current.unsupported != null) return current
   const next = { ...current, ...patch }
   delete next.unsupported
-  try { localStorage.setItem(KEY(), JSON.stringify(next)) } catch (err) { ignore(log, 'the git config could not be saved (storage full or blocked)', err, 'warn') }
+  const shared = { ...next }
+  const local = {}
+  for (const k of LOCAL_FIELDS) { local[k] = shared[k]; delete shared[k] }
+  try {
+    // Each key is written only when it changed, so a view tweak doesn't touch the device-only paths.
+    for (const [key, value] of [[LOCAL_KEY(), local], [KEY(), shared]]) {
+      const text = JSON.stringify(value)
+      if (localStorage.getItem(key) !== text) localStorage.setItem(key, text)
+    }
+  } catch (err) { ignore(log, 'the git config could not be saved (storage full or blocked)', err, 'warn') }
   window.dispatchEvent(new Event(GIT_CONFIG_EVENT))
   return next
 }
 
 export function effectiveRoots(config) {
-  return config?.roots ?? [...DEFAULT_ROOTS]
+  return config?.roots ?? defaultRoots()
 }
 
 const ABSOLUTE = /^([A-Za-z]:[\\/]|\\\\|\/)/
@@ -107,5 +145,5 @@ export function parseRoots(text) {
 }
 
 export function effectiveDotfiles(config) {
-  return config?.dotfiles ?? DEFAULT_DOTFILES
+  return config?.dotfiles ?? defaultDotfiles()
 }

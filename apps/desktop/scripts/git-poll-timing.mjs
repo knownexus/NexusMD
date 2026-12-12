@@ -4,7 +4,7 @@
 import { launchApp } from '../e2e/launch.js'
 const names = process.argv.slice(2)
 const repos = names.map(n => ({ name: n, path: 'C:/repos/' + n }))
-const { app, win, close } = await launchApp({ seed: { 'profile:git.config': { version: 1, repos, groups: [], roots: [], dotfiles: '' } } })
+const { app, win, close } = await launchApp({ seed: { 'profile:git.local': { repos: repos, roots: [], dotfiles: '' }, 'profile:git.config': { version: 1, repos, groups: [], roots: [], dotfiles: '' } } })
 await app.evaluate(({ ipcMain }) => {
   globalThis.__log = []
   const t0 = Date.now()

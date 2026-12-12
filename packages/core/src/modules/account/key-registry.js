@@ -10,6 +10,8 @@
 //   tweaks.account / tweaks.device   the two halves of the tweaks object (helm only; see splitTweaks)
 //   [p.<pid>.]<alias id>             neutral ids for the ADO / GitHub / Jira connection fields,
 //                                    plain keys and (nexusmd) secrets named `nexusmd.p.<pid>.<alias>`
+//   p.<pid>.<content name>[#<rec>]   neutral ids for the content both apps keep under the same name
+//                                    and shape (SHARED_CONTENT: lists, planner, tasks, calendar, time log)
 //   <ns>:<rest>                      everything else (tokens included), private to a platform
 //   <ns>:<rest>#<recordId>           one record of a collection, or one field of a field map (nexusmd)
 //   sec:<ns>:<name>                  any other secure-storage entry, private to a platform
@@ -17,7 +19,8 @@
 // nexusmd (desktop, registry v2) differs from helm (Android, the Milestone 1 rules, unchanged):
 //   - user data lives only under `nexusmd.p.<pid>.`; outside it only `profiles`, `activeProfileId`
 //     and `feature.*` sync, every other global key is not synced;
-//   - only `sidebar.width` stays device level, everything else under a profile is account level;
+//   - device level: `sidebar.width`, any key ending in `.local`, and the settings that hold this
+//     machine's paths (MACHINE_PATHS); everything else under a profile is account level;
 //   - content keys (COLLECTIONS) are record collections (`kind: 'collection'`), the per-profile
 //     tweaks key is a field map (`kind: 'fields'`), and every result says whether the app writes
 //     the value on its own (`auto`, see MACHINE_WRITTEN).
@@ -49,16 +52,14 @@ export const SYNC_SKIP = [
 
 export const isSkippedKey = (key) => SYNC_SKIP.some(re => re.test(key))
 
-// Content (planner, calendar, lists, time log) that Milestone 1 does not carry. Still never
-// synced for helm; nexusmd syncs it, the record collections as one item per record.
+// helm keys that never sync, on top of NEVER_SYNC. The content Milestone 1 did not carry (lists,
+// planner, tasks, calendar, time log) has joined SHARED_CONTENT, which both apps sync inside a profile.
 const CONTENT_NEVER_SYNC = [
-  /\.planner\.week\./,
-  /\.planner\.globalNotes/,
-  /\.tasks$/,
-  /\.planner\.versions$/,
-  /\.calendar\.events(?:\.|$)/,
-  /\.lists(?:\.|$)/,
-  /\.timelog(?:\.|$)/,
+  // The shared content only syncs inside a profile; a copy outside one (from before profiles) stays put.
+  /^helm\.(?:lists|tasks|calendar\.events|timelog|planner\.(?:week|globalNotes|versions))(?:\.|$)/,
+  // The phone's time log under its old name (time-log-key.js moves it to timelog.v1), and the backup
+  // copies of a damaged log the Time view kept under that naming: private, never synced.
+  /^helm\.(?:p\.[^.]+\.)?nexusmd\.(?:timelog|sync\.quarantine)\./,
 ]
 
 // On top of the shared skip list, keys that account sync never carries: the account's own
@@ -119,9 +120,20 @@ const M1_DEVICE_LEVEL = [
   /^markdown\.textSize$/,
 ]
 
-// nexusmd: the only per-device preference left (the window layout of this machine). The app
-// writes it both globally and per profile; both forms sync, at device level.
-const DEVICE_LEVEL = [/^sidebar\.width$/]
+// nexusmd: settings that hold filesystem paths, which only mean something on the machine they
+// were set on (a Windows C:/ path on a Mac, a Mac /Users/ path on Linux). New ones should use a
+// `<area>.local` key instead, which is device level without being listed here.
+//   devenv.config          devenv's folder, PowerShell executable and profile
+//   outputPath             the output folder
+//   editor.recent          recently opened files and folders
+//   dbManager.local        SQLite file paths of saved connections (the rest of them sync)
+const MACHINE_PATHS = [/^devenv\.config$/, /^outputPath$/, /^editor\.recent$/]
+
+// nexusmd: the per-device preferences: the window layout of this machine, any `.local` key
+// (git.local, dbManager.local: Git Workspace repos and roots, SQLite paths), and MACHINE_PATHS.
+// The app writes sidebar.width both globally and per profile; both forms sync, at device level.
+const DEVICE_LEVEL = [/^sidebar\.width$/, /\.local$/, ...MACHINE_PATHS]
+const GLOBAL_DEVICE_LEVEL = /^sidebar\.width$/
 
 // nexusmd: connection fields that are credentials. They sync only as secrets (neutral id
 // `p.<pid>.<alias id>`, secure-storage name `nexusmd.p.<pid>.<alias name>`); a plaintext key
@@ -159,6 +171,37 @@ export const MACHINE_WRITTEN = Object.freeze([
 ])
 
 const isMachineWritten = (name) => MACHINE_WRITTEN.some(re => re.test(name))
+
+// Content both apps keep under the same name (after `<ns>.p.<pid>.`) and in the same shape: the
+// shared @nexusmd/ui planner, tasks, calendar and time log code and the core Lists model write it on desktop and
+// Android alike. It syncs under neutral ids, `p.<pid>.<name>` (records `p.<pid>.<name>#<id>`),
+// so a list, week, note or task edited on one platform reaches the other. `path` is as in
+// COLLECTIONS; planner weeks are one plain item per week. Desktop synced these under
+// `nexusmd:p.<pid>.<name>` before (registry v2): those items are no longer placed, and the
+// desktop's copy goes out again under the neutral id.
+export const SHARED_CONTENT = Object.freeze([
+  { name: /^lists$/, path: 'lists' },
+  // planner-storage.js weekKeyBare: `planner.week.<year>-W<two-digit week>`.
+  { name: /^planner\.week\.\d{4}-W\d{2}$/ },
+  { name: /^planner\.globalNotes$/, path: null },
+  { name: /^planner\.versions$/, path: null },
+  { name: /^tasks$/, path: null },
+  { name: /^calendar\.events$/, path: null },
+  // The phone's log was at `nexusmd.timelog.v1` under its profile until time-log-key.js moved it here.
+  { name: /^timelog\.v1$/, path: 'entries' },
+].map(Object.freeze))
+
+const sharedContentOf = (name) => SHARED_CONTENT.find(c => c.name.test(name)) ?? null
+
+// The classification of a shared content key, on either platform.
+function classifyShared(pid, name) {
+  const c = sharedContentOf(name)
+  if (!c) return null
+  // `shared`: edited on both platforms, so Android also asks about a clash rather than taking the newer copy.
+  // `content`: the person's own data, not a setting's default, so a device's first sync asks too (account-sync.js).
+  const base = { id: `p.${pid}.${name}`, level: 'account', auto: isMachineWritten(name), shared: true, content: true }
+  return 'path' in c ? { ...base, kind: 'collection', collection: { path: c.path } } : base
+}
 
 const TWEAKS_DEVICE_ID = 'tweaks.device'
 
@@ -199,7 +242,8 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
     if (!pid) {
       if (name === 'profiles') return { id: 'profiles', level: 'account', auto: false }
       if (name === 'activeProfileId') return { id: 'activeProfileId', level: 'device', auto: false }
-      if (/^feature\./.test(name) || DEVICE_LEVEL.some(re => re.test(name))) {
+      // Outside a profile only the window layout is a device preference; paths belong under a profile.
+      if (/^feature\./.test(name) || GLOBAL_DEVICE_LEVEL.test(name)) {
         return { id: `${namespace}:${rest}`, level: 'device', auto: false }
       }
       return null // global user data is not synced; it belongs under a profile
@@ -221,6 +265,10 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
     const parsed = parse(storageKey)
     const { pid, name, rest } = parsed
     if (!name) return null
+    if (pid && !rest.includes('#')) {
+      const shared = classifyShared(pid, name)
+      if (shared) return shared
+    }
     if (v2) return classifyV2(parsed)
 
     if (!pid && name === 'profiles') return { id: 'profiles', level: 'account' }
@@ -256,10 +304,15 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
     } else if (id === 'profiles' || id === 'activeProfileId') {
       key = `${prefix}${id}`
     } else {
-      const m = /^(?:p\.([^.]+)\.)?(.+)$/.exec(id)
-      const alias = m && byId.get(m[2])
-      if (!alias) return null
-      key = `${prefix}${m[1] ? `p.${m[1]}.` : ''}${alias[namespace]}`
+      const shared = /^p\.([^.#]+)\.([^#]+)$/.exec(id)
+      if (shared && sharedContentOf(shared[2])) {
+        key = `${prefix}p.${shared[1]}.${shared[2]}`
+      } else {
+        const m = /^(?:p\.([^.]+)\.)?(.+)$/.exec(id)
+        const alias = m && byId.get(m[2])
+        if (!alias) return null
+        key = `${prefix}${m[1] ? `p.${m[1]}.` : ''}${alias[namespace]}`
+      }
     }
 
     // Accept only the canonical id classify gives this key, so a remote id can neither name a
@@ -445,7 +498,9 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
     secPrefix,
     // Which ids this registry resolves. A device whose last pull ran with another version (an older app) may have passed
     // over items it could not place, so its next pull reads the whole feed again (account-sync.js pullItems).
-    syncVersion: 2,
+    // 3: lists, planner weeks and notes, and tasks moved to neutral ids shared with the other platform.
+    // 4: calendar events and the time log joined them.
+    syncVersion: 4,
     routeField,
     resolveShared,
     classify,

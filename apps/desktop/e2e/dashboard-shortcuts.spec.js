@@ -34,7 +34,7 @@ const tileIn = win => (title, sub = '') => win.getByRole('button', { name: new R
 
 function seedFor({ repo, notesFile, extra = [] }) {
   return {
-    'profile:git.config': { version: 1, repos: [{ name: 'Shortcut repo', path: repo }], groups: [], roots: null, dotfiles: null },
+    'profile:git.local': { repos: [{ name: 'Shortcut repo', path: repo }], roots: null, dotfiles: null }, 'profile:git.config': { version: 1, repos: [{ name: 'Shortcut repo', path: repo }], groups: [], roots: null, dotfiles: null },
     'profile:md_documents': {
       docs: [
         { id: 'm-plan', name: 'Plan', autoName: 'Plan', content: '# Plan\n\nthe plan text', createdAt: 1, updatedAt: 1 },
@@ -203,7 +203,7 @@ test('the picker browses a repository kept as a folder of worktrees, and the sho
   const { source, root, bare } = makeFolderOfWorktrees()
   try {
     const seed = {
-      'profile:git.config': { version: 1, repos: [{ name: 'Pathweave', path: bare }], groups: [], roots: null, dotfiles: null },
+      'profile:git.local': { repos: [{ name: 'Pathweave', path: bare }], roots: null, dotfiles: null }, 'profile:git.config': { version: 1, repos: [{ name: 'Pathweave', path: bare }], groups: [], roots: null, dotfiles: null },
       'nexusmd.tweaks': { homeWidgets: [] },
     }
     const { win, close } = await launchApp({ seed })

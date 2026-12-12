@@ -21,7 +21,7 @@ function makeRepo() {
   return dir
 }
 const seed = (dir, panel) => ({
-  'profile:git.config': {
+  'profile:git.local': { repos: [{ name: 'Work', path: dir }], roots: null, dotfiles: null }, 'profile:git.config': {
     version: 1, repos: [{ name: 'Work', path: dir }], groups: [], roots: null, dotfiles: null,
     view: { group: 'All projects', collapsed: [], selected: dir.replace(/\\/g, '/'), split: 0.45, panel, list: 'shown' },
   },

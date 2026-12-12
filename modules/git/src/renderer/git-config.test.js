@@ -61,14 +61,14 @@ describe('git config', () => {
     expect(effectiveDotfiles(getGitConfig())).toBe('D:/dots')
     setGitConfig({ dotfiles: '' })
     expect(effectiveDotfiles(getGitConfig())).toBe('')
+    localStorage.clear()
     localStorage.setItem(getProfileKey('git.config'), JSON.stringify({ dotfiles: 7 }))
     expect(getGitConfig().dotfiles).toBeNull()
   })
 
   it('fills in missing fields of older or partial settings', () => {
-    localStorage.setItem(getProfileKey('git.config'), JSON.stringify({
-      repos: [{ name: 'A', path: 'C:/repos/A' }, { name: 'bad' }], groups: [{ name: 'G', repos: ['A'] }, { nope: 1 }], extra: true,
-    }))
+    localStorage.setItem(getProfileKey('git.local'), JSON.stringify({ repos: [{ name: 'A', path: 'C:/repos/A' }, { name: 'bad' }] }))
+    localStorage.setItem(getProfileKey('git.config'), JSON.stringify({ groups: [{ name: 'G', repos: ['A'] }, { nope: 1 }], extra: true }))
     const cfg = getGitConfig()
     expect(cfg.repos).toEqual([{ name: 'A', path: 'C:/repos/A' }])
     expect(cfg.groups).toEqual([{ name: 'G', repos: ['A'], worktrees: [], branches: [] }])
@@ -128,5 +128,39 @@ describe('git config', () => {
     expect(getGitConfig().view.split).toBe(0.6)
     setGitConfig({ view: { ...getGitConfig().view, split: 5 } })
     expect(getGitConfig().view.split).toBe(0.45)
+  })
+
+  it('keeps repo paths in git.local and groups in git.config, and ignores paths in git.config', () => {
+    setGitConfig({ repos: [{ name: 'A', path: 'C:/A' }], roots: ['D:/r'], dotfiles: 'D:/d', groups: [{ name: 'G', repos: ['A'], worktrees: [], branches: [] }] })
+    const shared = JSON.parse(localStorage.getItem(getProfileKey('git.config')))
+    const local = JSON.parse(localStorage.getItem(getProfileKey('git.local')))
+    expect(shared.groups).toHaveLength(1)
+    expect(shared.repos).toBeUndefined()
+    expect(local).toEqual({ repos: [{ name: 'A', path: 'C:/A' }], roots: ['D:/r'], dotfiles: 'D:/d' })
+    expect(getGitConfig().repos).toEqual([{ name: 'A', path: 'C:/A' }])
+    localStorage.clear()
+    localStorage.setItem(getProfileKey('git.config'), JSON.stringify({ version: 1, repos: [{ name: 'Old', path: 'C:/Old' }] }))
+    expect(getGitConfig().repos).toEqual([])
+  })
+
+  it('defaults the roots and DotFiles to ~/repos on macOS and Linux', () => {
+    window.electronAPI = { platform: 'linux', homeDir: '/home/me' }
+    try {
+      expect(effectiveRoots(getGitConfig())).toEqual(['/home/me/repos'])
+      expect(effectiveDotfiles(getGitConfig())).toBe('/home/me/repos/DotFiles')
+    } finally { delete window.electronAPI }
+  })
+
+  it('keeps the remotes map in the synced git.config, dropping anything that is not a URL string', () => {
+    localStorage.setItem(getProfileKey('git.config'), JSON.stringify({ version: 1, remotes: { A: 'github.com/o/a', B: 3, C: '', __proto__x: 'x' } }))
+    expect(getGitConfig().remotes).toEqual({ A: 'github.com/o/a', __proto__x: 'x' })
+    setGitConfig({ remotes: { A: 'github.com/o/a' } })
+    expect(JSON.parse(localStorage.getItem(getProfileKey('git.config'))).remotes).toEqual({ A: 'github.com/o/a' })
+    expect(JSON.parse(localStorage.getItem(getProfileKey('git.local'))).remotes).toBeUndefined()
+  })
+
+  it('keeps portable { repo, path } worktree entries and legacy paths in groups, dropping malformed ones', () => {
+    localStorage.setItem(getProfileKey('git.config'), JSON.stringify({ version: 1, groups: [{ name: 'G', repos: [], worktrees: [{ repo: 'A', path: 'x', extra: 1 }, 'C:/legacy', { repo: 'A' }, 5], branches: [] }] }))
+    expect(getGitConfig().groups[0].worktrees).toEqual([{ repo: 'A', path: 'x' }, 'C:/legacy'])
   })
 })

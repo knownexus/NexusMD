@@ -8,6 +8,7 @@ import {
 import { readLists } from '@nexusmd/core';
 import { HelmData } from '../data.jsx';
 import { getProfileKey } from '../profile-keys.js';
+import { timeLogKey } from '../time-log-key.js';
 import { listRepoChoices } from '../git-view.jsx';
 import { mobileTimerStore, createBug, BuildArtifactsSheet } from './dashboard-interactive-widgets.jsx';
 import { openTarget, resolveTarget } from '../shortcut-host.js';
@@ -18,7 +19,7 @@ export { WIDGET_TYPES };
 const listsStore = () => ({ storage: localStorage, getProfileKey, namespace: 'helm' });
 
 /** What the widgets read, from the mobile app's globals and storage; the dashboard's own ctx wins. */
-export function mobileWidgetCtx(ctx = {}, timer = mobileTimerStore(getProfileKey('nexusmd.timelog.v1'))) {
+export function mobileWidgetCtx(ctx = {}, timer = mobileTimerStore(timeLogKey())) {
   return {
     prs: HelmData?.PRS || [],
     builds: HelmData?.BUILDS || [],
@@ -37,7 +38,7 @@ export function mobileWidgetCtx(ctx = {}, timer = mobileTimerStore(getProfileKey
 }
 
 export function WidgetHost({ ctx, ...props }) {
-  const timeKey = getProfileKey('nexusmd.timelog.v1');
+  const timeKey = timeLogKey();
   const timer = React.useMemo(() => mobileTimerStore(timeKey), [timeKey]);
   return <SharedWidgetHost {...props} ctx={mobileWidgetCtx(ctx, timer)}/>;
 }

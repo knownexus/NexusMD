@@ -275,7 +275,8 @@ export function createAccountSync({
     }
     // A device that has never finished a sync holds only what its app starts with: it takes the account's shared values
     // rather than asking about defaults nobody chose. A device that synced before (an upgrade) is asked.
-    const fresh = !!target.shared && meta.lastSyncAt == null
+    // Not for content (lists, tasks, planner): a copy already on this device is someone's work, not a default.
+    const fresh = !!target.shared && !target.content && meta.lastSyncAt == null
     const take = m ? !localChanged(m, local) : (!local || fresh || !!(registry.wasDeviceLevelInM1 && registry.wasDeviceLevelInM1(id)))
     if (take) {
       if (!(await unchangedSince(ctx, target, state.rawOf(id)))) return 'held'

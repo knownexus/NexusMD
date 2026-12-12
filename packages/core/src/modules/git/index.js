@@ -7,12 +7,14 @@ import { registerModule } from '../../features/module-registry.js'
 
 export {
   GIT_AREAS, parseStatus, parseWorktrees, parseBranches, statusCode,
-  worktreeId, worktreeName, activeBranchRef, branchLabel, checkoutName,
+  worktreeId, worktreeName, worktreeRelPath, activeBranchRef, branchLabel, checkoutName,
 } from './parse.js'
 export { loadSnapshot, refreshRepos, applyStatus, worktreeSummary, sourceName } from './snapshot.js'
 export {
   ALL_PROJECTS, LEGACY_ALL_PROJECTS, findGroup, groupIncludesWorktree, groupIncludesBranch, scopeSnapshot, changeCount,
   uniqueName, groupNameError, renameGroup, duplicateGroup, deleteGroup, registerRepo, unregisterRepo,
+  unregisteredGroupRepos, locateRepo, normaliseRemote, recordRemotes,
+  worktreeEntry, entryMatchesWorktree, worktreeEntryKey, portableGroups,
 } from './groups.js'
 
 export { GroupDraft } from './group-draft.js'

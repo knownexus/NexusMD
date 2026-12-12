@@ -1240,7 +1240,7 @@ describe('records and fields (registry v2)', () => {
     const ck = await generateContainerKey()
     const a = device({ srv, ck, init: { [L]: JSON.stringify({ lists: [{ id: 'l1', n: 1 }, { id: 'l2', n: 2 }] }) } })
     expect((await a.sync.push()).pushed).toBe(2)
-    expect(Object.keys(await decryptAll(srv, ck)).sort()).toEqual(['nexusmd:p.A.lists#l1', 'nexusmd:p.A.lists#l2'])
+    expect(Object.keys(await decryptAll(srv, ck)).sort()).toEqual(['p.A.lists#l1', 'p.A.lists#l2'])
     const b = device({ srv, ck, deviceId: 'dev-b', init: { [L]: JSON.stringify({ lists: [{ id: 'mine' }] }) } })
     const r = await b.sync.pull()
     expect(r.applied).toBe(2)
@@ -1265,8 +1265,8 @@ describe('records and fields (registry v2)', () => {
     const b = device({ srv, ck, deviceId: 'dev-b', init: { [L]: '{hand edited' } })
     await b.sync.syncNow()
     expect(b.storage.getItem(L)).toBe('{hand edited') // never overwritten
-    expect(metaOf(b).entries['nexusmd:p.A.lists#l1']).toBeUndefined() // held: seen again next pull
-    expect((await decryptAll(srv, ck))['nexusmd:p.A.lists#l1'].deleted).toBeUndefined()
+    expect(metaOf(b).entries['p.A.lists#l1']).toBeUndefined() // held: seen again next pull
+    expect((await decryptAll(srv, ck))['p.A.lists#l1'].deleted).toBeUndefined()
     // once repaired, the record arrives
     b.storage.setItem(L, JSON.stringify({ lists: [] }))
     await b.sync.syncNow()
@@ -1275,7 +1275,7 @@ describe('records and fields (registry v2)', () => {
     a.storage.setItem(L, 'not json')
     const pushed = await a.sync.push()
     expect(pushed.pushed).toBe(0)
-    expect((await decryptAll(srv, ck))['nexusmd:p.A.lists#l1'].deleted).toBeUndefined()
+    expect((await decryptAll(srv, ck))['p.A.lists#l1'].deleted).toBeUndefined()
   })
 
   it('tweaks sync field by field; a field the remote never touches is kept', async () => {
@@ -1322,7 +1322,7 @@ describe('per-profile sync status', () => {
     })
     await a.sync.syncNow()
     const s = a.sync.status()
-    expect(s.profiles.W.tooLarge).toEqual(['nexusmd:p.W.planner.versions#v1'])
+    expect(s.profiles.W.tooLarge).toEqual(['p.W.planner.versions#v1'])
     expect(s.profiles.H.tooLarge).toEqual([])
     expect(s.profiles.W.lastSyncAt).toEqual(expect.any(Number))
   })
@@ -1375,7 +1375,7 @@ describe('unreadable items are reported', () => {
     const a = await deviceWith({ [LISTS_W]: '{ torn' })
     await a.sync.syncNow()
     const s = a.sync.status()
-    expect(s.profiles.W.unreadable).toEqual(['nexusmd:p.W.lists'])
+    expect(s.profiles.W.unreadable).toEqual(['p.W.lists'])
     expect(s.profiles.H).not.toHaveProperty('unreadable')
     expect(s).not.toHaveProperty('unreadable')
     expect(a.storage.getItem(LISTS_W)).toBe('{ torn') // and the value itself is untouched
@@ -1397,7 +1397,7 @@ describe('unreadable items are reported', () => {
     const mine = () => warn.mock.calls.filter((c) => String(c[0]).includes('could not be read on this device'))
     expect(mine()).toHaveLength(1)
     expect(mine()[0][0]).toBe('[sync:account] an item could not be read on this device and was left alone')
-    expect(mine()[0][1]).toEqual({ id: 'nexusmd:p.W.lists' })
+    expect(mine()[0][1]).toEqual({ id: 'p.W.lists' })
     expect(JSON.stringify(warn.mock.calls)).not.toContain('torn') // never the stored text
 
     a.storage.setItem(LISTS_W, JSON.stringify({ lists: [] }))

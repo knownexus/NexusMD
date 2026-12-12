@@ -56,6 +56,7 @@ import { SettingsView } from './views/view-settings.jsx';
 import { ListsView } from './views/view-lists.jsx';
 import { WorkItemDetail } from './work-item-detail.jsx';
 import { ToastHost } from './toast.jsx';
+import { timeLogKey } from './time-log-key.js';
 // app.jsx — Shell: sidebar, topbar, view switcher, theme/density, tweaks, settings modal
 
 const { useState, useEffect, useMemo, useRef, useCallback } = React;
@@ -1335,7 +1336,7 @@ function AppShell() {
       case 'planner': return <PlannerView data={plannerData} setData={setPlannerData}
         themes={themes} setThemes={setThemes} onExportDocx={plannerExportDocx} device={device} onFlash={showFlash}
         showGlobalNotesTab={device !== 'phone'}/>;
-      case 'time': return withBar('Time', <TimeView storageKey={getProfileKey('nexusmd.timelog.v1')} getProfileKey={getProfileKey} namespace="nexusmd" getTickets={getTimeTickets}/>);
+      case 'time': return withBar('Time', <TimeView storageKey={timeLogKey()} getProfileKey={getProfileKey} namespace="helm" getTickets={getTimeTickets}/>);
       case 'notes': return <NotesView onAddTask={addTaskFromNote} onFlash={showFlash}/>;
       case 'tasks': return <TasksView/>;
       case 'lists': return <ListsView device={device}/>;

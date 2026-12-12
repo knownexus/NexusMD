@@ -66,6 +66,18 @@ describe('GroupDraft', () => {
     expect(d.rows().map(m => m.value)).toEqual(expect.arrayContaining(['C:/elsewhere/missing']))
     const { config: next } = d.commit(cfg, 'Old', existing)
     expect(next.groups.map(g => g.name)).toEqual(['First', 'Old'])
-    expect(next.groups[1].worktrees).toEqual(['C:/repos/Joiners', 'C:/elsewhere/missing'])
+    // A legacy path that matches a worktree here is saved in the portable form; one that doesn't is kept.
+    expect(next.groups[1].worktrees).toEqual([{ repo: 'Joiners', path: '.' }, 'C:/elsewhere/missing'])
+  })
+
+  it('saves worktrees as { repo, path } relative to the repository root, and reopens them on another machine', () => {
+    const d = new GroupDraft(config, snapshot)
+    d.toggle(d.members.find(m => m.kind === 'worktree' && m.label.startsWith('qr')))
+    const { group } = d.commit(config, 'QR', null)
+    expect(group.worktrees).toEqual([{ repo: 'AccessControl', path: 'qr' }])
+    // The same repository at another path on another device: the entry still names its worktree.
+    const elsewhere = { ...snapshot, worktrees: snapshot.worktrees.map(t => ({ ...t, repoRoot: t.repoRoot.replace('C:/repos', '/home/me/src'), path: t.path.replace('C:/repos', '/home/me/src') })) }
+    const reopened = new GroupDraft(config, elsewhere, group)
+    expect(reopened.members.filter(m => reopened.checked.has(m.id)).map(m => m.label)).toEqual(['qr → feature/qr'])
   })
 })

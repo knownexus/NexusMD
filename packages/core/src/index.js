@@ -144,10 +144,10 @@ export {
 } from './modules/devenv/index.js'
 export {
   getGitAdapter, GIT_AREAS, parseStatus, parseWorktrees, parseBranches, statusCode,
-  worktreeId, worktreeName, activeBranchRef, branchLabel, checkoutName,
+  worktreeId, worktreeName, worktreeRelPath, activeBranchRef, branchLabel, checkoutName,
   loadSnapshot, refreshRepos, applyStatus, worktreeSummary, sourceName,
   ALL_PROJECTS, LEGACY_ALL_PROJECTS, findGroup, groupIncludesWorktree, groupIncludesBranch, scopeSnapshot, changeCount,
-  uniqueName, groupNameError, renameGroup, duplicateGroup, deleteGroup, registerRepo, unregisterRepo,
+  uniqueName, groupNameError, renameGroup, duplicateGroup, deleteGroup, registerRepo, unregisterRepo, unregisteredGroupRepos, locateRepo, normaliseRemote, recordRemotes, worktreeEntry, entryMatchesWorktree, worktreeEntryKey, portableGroups,
   GroupDraft,
   parseDiff, diffSides, changePaths, isSubmodule, FILE_ACTIONS, actionsFor, groupChanges, toggleSelection, rangeSelection, pruneSelection,
   fileReview, commitTargets, commitReview, COMMIT_NOTE,

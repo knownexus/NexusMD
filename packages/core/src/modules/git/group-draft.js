@@ -2,12 +2,15 @@
 // branches of registered repositories can be mixed; saving is all-or-nothing. Repositories are
 // registered in Settings only, so saving a group never changes the registered list.
 
-import { worktreeId, worktreeName, branchLabel } from './parse.js'
-import { groupNameError } from './groups.js'
+import { worktreeName, worktreeRelPath, branchLabel } from './parse.js'
+import { groupNameError, entryMatchesWorktree, worktreeEntryKey } from './groups.js'
 import { wordMatch } from './word-match.js'
 
 const memberId = (kind, repo, value) => `${kind}\x00${repo}\x00${value}`
 const member = (kind, repo, value, label) => ({ kind, repo, value, label, id: memberId(kind, repo, value) })
+// A worktree is identified by its repository and its path relative to the repository's root, so a
+// saved group names it the same way on every device (see worktreeEntry in groups.js).
+const worktreeMember = (repo, rel, label) => member('worktree', repo, rel.toLowerCase(), label)
 const isEntry = m => m.kind === 'worktree' || m.kind === 'branch'
 
 export class GroupDraft {
@@ -20,15 +23,23 @@ export class GroupDraft {
     for (const repo of config.repos) {
       this.members.push(member('repo', repo.name, repo.name, repo.name))
       for (const t of worktrees.filter(t => t.repo === repo.name)) {
-        this.members.push(member('worktree', repo.name, worktreeId(t), `${worktreeName(t)} → ${branchLabel(t)}${t.error ? ' (unavailable)' : ''}`))
+        this.members.push({ ...worktreeMember(repo.name, worktreeRelPath(t), `${worktreeName(t)} → ${branchLabel(t)}${t.error ? ' (unavailable)' : ''}`), path: worktreeRelPath(t) })
       }
       for (const b of branches.filter(b => b.repo === repo.name)) this.members.push(member('branch', repo.name, b.ref, `Branch · ${b.name}`))
     }
     if (!existing) return
     // Missing entries stay selected so a temporarily unavailable disk or ref doesn't shrink the group.
     for (const name of existing.repos) this.#selectOrAdd(member('repo', name, name, `${name} (unavailable)`))
-    for (const path of existing.worktrees) {
-      this.#selectOrAdd(this.members.find(m => m.kind === 'worktree' && m.value === path) ?? member('worktree', '(unavailable)', path, `${path} (unavailable)`))
+    for (const e of existing.worktrees) {
+      if (typeof e === 'string') {
+        // A legacy absolute path: the worktree it names here, if any, else kept as it was saved.
+        const t = worktrees.find(t => entryMatchesWorktree(e, t))
+        const found = t && this.members.find(m => m.kind === 'worktree' && m.repo === t.repo && m.value === worktreeRelPath(t).toLowerCase())
+        this.#selectOrAdd(found ?? { ...member('worktree', '(unavailable)', e, `${e} (unavailable)`), legacy: true })
+      } else {
+        const found = this.members.find(m => m.kind === 'worktree' && m.repo === e.repo && m.value === e.path.toLowerCase())
+        this.#selectOrAdd(found ?? { ...worktreeMember(e.repo, e.path, `${e.path} (unavailable)`), path: e.path })
+      }
     }
     for (const b of existing.branches) this.#selectOrAdd(member('branch', b.repo, b.ref, `Branch · ${b.ref.replace(/^refs\/heads\//, '')} (unavailable)`))
   }
@@ -87,7 +98,13 @@ export class GroupDraft {
     const groupName = String(name).trim()
     const ticked = this.members.filter(m => this.checked.has(m.id))
     const repos = [...new Set(ticked.filter(m => m.kind === 'repo').map(m => m.value))]
-    const worktrees = [...new Set(ticked.filter(m => m.kind === 'worktree').map(m => m.value))]
+    const worktrees = []
+    const seen = new Set()
+    for (const m of ticked.filter(m => m.kind === 'worktree')) {
+      const entry = m.legacy ? m.value : { repo: m.repo, path: m.path }
+      const key = worktreeEntryKey(entry)
+      if (!seen.has(key)) { seen.add(key); worktrees.push(entry) }
+    }
     const branches = ticked.filter(m => m.kind === 'branch').map(m => ({ repo: m.repo, ref: m.value }))
     if (!repos.length && !worktrees.length && !branches.length) throw new Error('Select at least one repository, worktree or branch.')
     const group = { name: groupName, repos, worktrees, branches }

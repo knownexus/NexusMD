@@ -141,3 +141,94 @@ describe('cross-platform tweaks sync', () => {
     expect(tw(b, 'nexusmd').homeWidgets.map((x) => x.id)).toEqual(['a1'])
   })
 })
+
+describe('cross-platform lists, planner and tasks', () => {
+  const lists = (...ls) => JSON.stringify({ lists: ls })
+  const read = (d, key) => JSON.parse(d.storage.getItem(key) || 'null')
+
+  async function both(phoneInit = {}, deskInit = {}) {
+    const srv = fakeServer()
+    const ck = await generateContainerKey()
+    const phone = device({ srv, ck, ns: 'helm', deviceId: 'phone', getActiveProfileId: () => 'P1', init: { 'helm.profiles': PROFILES, 'helm.activeProfileId': 'P1', ...phoneInit } })
+    const desk = device({ srv, ck, ns: 'nexusmd', deviceId: 'desk', init: { 'nexusmd.profiles': PROFILES, 'nexusmd.activeProfileId': 'P1', ...deskInit } })
+    return { srv, ck, phone, desk }
+  }
+
+  it('a list made on either app reaches the other, and both keep both lists', async () => {
+    const { phone, desk } = await both(
+      { 'helm.p.P1.lists': lists({ id: 'phone-list', name: 'Groceries', items: [] }) },
+      { 'nexusmd.p.P1.lists': lists({ id: 'desk-list', name: 'Release', items: [] }) },
+    )
+    await phone.sync.syncNow()
+    await desk.sync.syncNow()
+    await phone.sync.syncNow()
+    expect(read(desk, 'nexusmd.p.P1.lists').lists.map((l) => l.id)).toEqual(['desk-list', 'phone-list'])
+    expect(read(phone, 'helm.p.P1.lists').lists.map((l) => l.id)).toEqual(['phone-list', 'desk-list'])
+    expect(desk.sync.conflicts()).toEqual([])
+    expect(phone.sync.conflicts()).toEqual([])
+  })
+
+  it('tasks, planner notes and weeks cross over into the other app\'s own keys', async () => {
+    const week = JSON.stringify({ focus: 'Ship sync', items: [{ id: 'i1', text: 'PR review' }] })
+    const { phone, desk } = await both({}, {
+      'nexusmd.p.P1.tasks': JSON.stringify([{ id: 't1', title: 'Write tests' }]),
+      'nexusmd.p.P1.planner.globalNotes': JSON.stringify([{ id: 'n1', text: 'Remember' }]),
+      'nexusmd.p.P1.planner.week.2026-W50': week,
+    })
+    await desk.sync.syncNow()
+    await phone.sync.syncNow()
+    expect(read(phone, 'helm.p.P1.tasks')).toEqual([{ id: 't1', title: 'Write tests' }])
+    expect(read(phone, 'helm.p.P1.planner.globalNotes')).toEqual([{ id: 'n1', text: 'Remember' }])
+    expect(phone.storage.getItem('helm.p.P1.planner.week.2026-W50')).toBe(week)
+    // A task ticked on the phone goes back to the desktop.
+    phone.storage.setItem('helm.p.P1.tasks', JSON.stringify([{ id: 't1', title: 'Write tests', done: true }]))
+    await phone.sync.syncNow()
+    await desk.sync.syncNow()
+    expect(read(desk, 'nexusmd.p.P1.tasks')).toEqual([{ id: 't1', title: 'Write tests', done: true }])
+  })
+
+  it('the same record changed differently on both apps is asked about on Android too', async () => {
+    const { phone, desk } = await both(
+      { 'helm.p.P1.tasks': JSON.stringify([{ id: 't1', title: 'Phone title' }]) },
+      { 'nexusmd.p.P1.tasks': JSON.stringify([{ id: 't1', title: 'Desk title' }]) },
+    )
+    await desk.sync.syncNow()
+    await phone.sync.syncNow()
+    expect(read(phone, 'helm.p.P1.tasks')).toEqual([{ id: 't1', title: 'Phone title' }])
+    expect(phone.sync.conflicts().map((c) => c.id)).toEqual(['p.P1.tasks#t1'])
+  })
+
+  it('a desktop that synced lists under the old desktop-only ids sends them again under the shared ones, deleting nothing', async () => {
+    const srv = fakeServer()
+    const ck = await generateContainerKey()
+    // What an older desktop left on the server.
+    await seed(srv, ck, 'nexusmd:p.P1.lists#old', { id: 'old', name: 'From before', items: [] })
+    const desk = device({ srv, ck, ns: 'nexusmd', deviceId: 'desk', init: {
+      'nexusmd.profiles': PROFILES, 'nexusmd.activeProfileId': 'P1', 'nexusmd.p.P1.lists': lists({ id: 'mine', name: 'Mine', items: [] }),
+    } })
+    await desk.sync.syncNow()
+    const phone = device({ srv, ck, ns: 'helm', deviceId: 'phone', getActiveProfileId: () => 'P1', init: { 'helm.profiles': PROFILES, 'helm.activeProfileId': 'P1' } })
+    await phone.sync.syncNow()
+    expect(read(phone, 'helm.p.P1.lists').lists.map((l) => l.id)).toEqual(['mine'])
+    expect(read(desk, 'nexusmd.p.P1.lists').lists.map((l) => l.id)).toEqual(['mine'])
+    const onServer = await decryptAll(srv, ck)
+    expect(Object.values(onServer).filter((i) => i.deleted).map((i) => i.id)).toEqual([])
+    // The old item is left alone; the list is on the server under its shared id.
+    expect(onServer['nexusmd:p.P1.lists#old'].deleted).toBeFalsy()
+    expect(JSON.parse(onServer['p.P1.lists#mine'].value)).toMatchObject({ name: 'Mine' })
+  })
+
+  it('calendar events and time entries cross over both ways, each into the other app\'s own key', async () => {
+    const { phone, desk } = await both(
+      { 'helm.p.P1.calendar.events': JSON.stringify([{ id: 'e-phone', title: 'Dentist', start: '2026-12-14T09:00', end: '2026-12-14T10:00' }]) },
+      { 'nexusmd.p.P1.timelog.v1': JSON.stringify({ entries: [{ id: 't-desk', start: 1, end: 2, note: 'Review' }] }) },
+    )
+    await phone.sync.syncNow()
+    await desk.sync.syncNow()
+    await phone.sync.syncNow()
+    expect(read(desk, 'nexusmd.p.P1.calendar.events').map((e) => e.id)).toEqual(['e-phone'])
+    expect(read(phone, 'helm.p.P1.timelog.v1').entries.map((e) => e.id)).toEqual(['t-desk'])
+    expect(desk.sync.conflicts()).toEqual([])
+    expect(phone.sync.conflicts()).toEqual([])
+  })
+})

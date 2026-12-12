@@ -22,7 +22,7 @@ right after "app ready". With a clean profile the window renders and Playwright 
 
 - `npx vite build` first, then `npx playwright test e2e/smoke.spec.js` (5 tests, ~15s). The window stays hidden (NEXUSMD_HIDDEN=1); set HEADED=1 or `launchApp({ headed: true })` to watch it.
 - `seed` writes localStorage before first render; a key starting with `profile:` goes under the
-  active profile (e.g. `'profile:git.config'` to register repos for the Git Workspace).
+  active profile (e.g. `'profile:git.local'` to register repos for the Git Workspace).
 - `scripts/git-click-timing.mjs <repo> <file>` and `scripts/git-poll-timing.mjs <repo...>` time the
   Git Workspace in the real app (read-only; repos are looked up under C:/repos).
 - Main-process IPC can be wrapped for timing via `app.evaluate(({ ipcMain }) => ipcMain._invokeHandlers)`.

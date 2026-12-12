@@ -84,15 +84,16 @@ describe('android account wiring', () => {
     expect(snap.get(desktop.id).value).toBe('contoso')
   })
 
-  it('does not sync planner weeks or the account keys themselves', async () => {
+  it('syncs a profile\'s planner weeks under the id the desktop uses, and never the account keys themselves', async () => {
     const { account } = await load({ name: 'Pixel 8' })
     localStorage.setItem('helm.p.abc.planner.week.2026-W01', '{"x":1}')
+    localStorage.setItem('helm.planner.week.2026-W02', '{"x":2}') // outside a profile: stays put
     localStorage.setItem('helm.account.deviceId', 'dev1')
     localStorage.setItem('helm.account.meta', '{}')
     localStorage.setItem('helm.account.optOut', '1')
-    const text = JSON.stringify([...(await account.createSync(await makeKey(), 'dev1').snapshot()).keys()])
-    expect(text).not.toContain('planner')
-    expect(text).not.toContain('account')
+    const ids = [...(await account.createSync(await makeKey(), 'dev1').snapshot()).keys()]
+    expect(ids.filter(id => id.includes('planner'))).toEqual(['p.abc.planner.week.2026-W01'])
+    expect(JSON.stringify(ids)).not.toContain('account')
   })
 
   it('an existing local profile plus a remote list ends as the union by id', async () => {

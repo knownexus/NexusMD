@@ -109,6 +109,23 @@ export function worktreeId(tree) {
   return slashes(tree.path)
 }
 
+/**
+ * Where a worktree sits relative to its repository's root, with forward slashes: '.' for the root
+ * itself, 'feature' for a folder inside it, '../topic' for one beside it. The same on every machine
+ * that lays the repository out alike, wherever the root is, so groups can name worktrees portably.
+ */
+export function worktreeRelPath(tree) {
+  const from = slashes(tree.repoRoot).split('/').filter(Boolean)
+  const to = slashes(tree.path).split('/').filter(Boolean)
+  // Drive letters and folder names compare case-insensitively: a path typed C:/Repos matches c:/repos.
+  let i = 0
+  while (i < from.length && i < to.length && from[i].toLowerCase() === to[i].toLowerCase()) i++
+  // Nothing shared (another drive): the absolute path is all there is.
+  if (i === 0 && from.length && to.length) return slashes(tree.path)
+  const rel = [...Array(from.length - i).fill('..'), ...to.slice(i)].join('/')
+  return rel || '.'
+}
+
 export function worktreeName(tree) {
   const path = slashes(tree.path)
   const root = slashes(tree.repoRoot)
