@@ -596,6 +596,12 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
     expect(d.toStorageKey('nexusmd:sidebar.width')).toBe('nexusmd.sidebar.width')
   })
 
+  it('the Git Workspace config is device level: repository paths differ per machine', () => {
+    const d = desktop()
+    expect(d.classify('nexusmd.p.A.git.config').level).toBe('device')
+    expect(d.classify('nexusmd.p.A.git.snapshot')).toBeNull()
+  })
+
   it('tokens (ado.pat, github.pat, jira.apiToken) sync only as secrets, never as plain keys', () => {
     const d = desktop()
     for (const name of ['ado.pat', 'github.pat', 'jira.apiToken']) {

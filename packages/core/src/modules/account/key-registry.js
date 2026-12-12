@@ -17,7 +17,8 @@
 // nexusmd (desktop, registry v2) differs from helm (Android, the Milestone 1 rules, unchanged):
 //   - user data lives only under `nexusmd.p.<pid>.`; outside it only `profiles`, `activeProfileId`
 //     and `feature.*` sync, every other global key is not synced;
-//   - only `sidebar.width` stays device level, everything else under a profile is account level;
+//   - only `sidebar.width` and `git.config` (repository paths differ per machine) stay device level,
+//     everything else under a profile is account level;
 //   - content keys (COLLECTIONS) are record collections (`kind: 'collection'`), the per-profile
 //     tweaks key is a field map (`kind: 'fields'`), and every result says whether the app writes
 //     the value on its own (`auto`, see MACHINE_WRITTEN).
@@ -119,9 +120,11 @@ const M1_DEVICE_LEVEL = [
   /^markdown\.textSize$/,
 ]
 
-// nexusmd: the only per-device preference left (the window layout of this machine). The app
-// writes it both globally and per profile; both forms sync, at device level.
-const DEVICE_LEVEL = [/^sidebar\.width$/]
+// nexusmd: the per-device preferences: the window layout of this machine, and the Git Workspace
+// config (registered repositories, search roots and DotFiles are filesystem paths that only mean
+// something on the machine they were set on). The app writes sidebar.width both globally and per
+// profile; both forms sync, at device level.
+const DEVICE_LEVEL = [/^sidebar\.width$/, /^git\.config$/]
 
 // nexusmd: connection fields that are credentials. They sync only as secrets (neutral id
 // `p.<pid>.<alias id>`, secure-storage name `nexusmd.p.<pid>.<alias name>`); a plaintext key
