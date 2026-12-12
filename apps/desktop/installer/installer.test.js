@@ -149,3 +149,29 @@ describe('offering NexusMD as an app to open files with', () => {
     expect(winConfig(true).fileAssociations).toBeUndefined()
   })
 })
+
+describe("the Apps list entry", () => {
+  it("is named after the app for a standalone install, and NexusMD for a combined one", () => {
+    const standalone = nsh.slice(nsh.indexOf("${If} $NxCount == 1"))
+    expect(standalone).toMatch(/WriteRegStr SHELL_CONTEXT "\$\{UNINSTALL_REGISTRY_KEY\}" DisplayName "\$NxOneName"/)
+    expect(nsh).toMatch(/WriteRegStr SHELL_CONTEXT "\$\{UNINSTALL_REGISTRY_KEY\}" DisplayName "\$\{PRODUCT_NAME\}"/)
+  })
+
+  it("has the uninstaller remove the sign-in start entry, but not on an update", () => {
+    const un = nsh.slice(nsh.indexOf("!macro customUnInstall"))
+    expect(un).toContain("${IfNot} ${isUpdated}")
+    for (const key of ["Software\\Microsoft\\Windows\\CurrentVersion\\Run", "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run"]) {
+      for (const name of ["electron.app.${PRODUCT_NAME}", "${APP_ID}"]) {
+        expect(un).toContain(`DeleteRegValue HKCU "${key}" "${name}"`)
+      }
+    }
+  })
+
+  it("also removes a standalone app's sign-in entry, named after its own app id", () => {
+    const un = nsh.slice(nsh.indexOf("!macro customUnInstall"))
+    expect(un).toContain("!insertmacro NexusForEachApp NxUnRun")
+    const macro = nsh.slice(nsh.indexOf("!macro NxUnRun"), nsh.indexOf("!macroend", nsh.indexOf("!macro NxUnRun")))
+    expect(macro).toContain('DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "${APP_ID}.${id}"')
+    expect(macro).toContain('DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run" "${APP_ID}.${id}"')
+  })
+})

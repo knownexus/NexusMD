@@ -37,3 +37,19 @@ leaves the real data alone, and remove it with its `Uninstall ... .exe /S _?=<fo
 
 Icons: `node scripts/create-app-icons.cjs` regenerates the placeholder per-app icons (the NexusMD
 mark in a hue per app); replace a module's `assets/icon.*` with real artwork when there is some.
+
+## Uninstalling
+
+- **Any install:** Settings → Desktop → Uninstall NexusMD…. "Also delete my settings and data" is off by
+  default; when ticked the data folder is deleted after NexusMD has exited.
+- **Windows installer:** Settings → Apps, under the name it was installed as (one app on its own is listed by
+  that app's name, e.g. "NexusMD Git Workspace"). Silent: `"Uninstall NexusMD.exe" /S`, add `--delete-app-data`
+  to remove `%APPDATA%\NexusMD` too. Uninstalling also removes "Start NexusMD when I sign in".
+- **Windows portable:** delete the exe (or use the Settings button, which does it when NexusMD closes).
+- **Fedora (RPM):** GNOME Software → Installed → NexusMD → Uninstall (the RPM ships AppStream metainfo,
+  `assets/linux/com.knownexus.nexusmd.metainfo.xml`), or `sudo dnf remove NexusMD`. Data stays in
+  `~/.config/NexusMD` (and older `~/.config/nexusmd`) unless deleted.
+- **AppImage:** the Settings button, or delete the file.
+
+Building the RPM locally on Fedora: electron-builder's bundled fpm needs `libcrypt.so.1`
+(`sudo dnf install libxcrypt-compat`).

@@ -18,5 +18,8 @@ export const appPrefsAdapter = {
   // Installed apps switched off in Settings; a change applies when the app restarts.
   getDisabledApps() { return api()?.registry?.getDisabled?.() },
   setDisabledApps(ids) { return api()?.registry?.setDisabled?.(ids) },
+  // How this copy was installed ('rpm' | 'appimage' | 'nsis' | 'portable'), or null when it cannot uninstall itself.
+  getUninstallKind() { return api()?.getUninstallKind?.() },
+  uninstall(deleteData) { return api()?.uninstall?.(deleteData) },
   restartApp(disabledIds) { return api()?.registry?.setDisabled?.(disabledIds, { restart: true }) },
 }

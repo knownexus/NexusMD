@@ -104,6 +104,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setLoginItemEnabled: (enabled) => invoke('set-login-item-enabled', enabled),
 
   /**
+   * How this copy was installed, if it can uninstall itself: 'rpm' | 'appimage' | 'nsis' | 'portable' | null.
+   * @returns {Promise<string|null>}
+   */
+  getUninstallKind: () => invoke('uninstall:kind'),
+
+  /**
+   * Uninstall NexusMD; it quits when this works. Data is deleted only when deleteData is true.
+   * @param {boolean} deleteData
+   * @returns {Promise<{ok: true} | {ok: false, reason: 'cancelled'|'failed', message?: string}>}
+   */
+  uninstall: (deleteData) => invoke('uninstall:run', { deleteData: !!deleteData }),
+
+  /**
    * Get whether the app should hide to tray on close (vs. quit fully).
    * @returns {Promise<boolean>}
    */
