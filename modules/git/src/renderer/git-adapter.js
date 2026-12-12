@@ -12,6 +12,8 @@ export const gitAdapter = {
   branches(repo, registered) { return api().branches(repo, registered) },
   discover(roots, repos) { return api().discover(roots, repos) },
   checkFolders(paths) { return api().checkFolders(paths) },
+  // → [{ path, remote }]: each folder's remote URL ('' when none, null when not a repository).
+  origins(paths) { return api().origins ? api().origins(paths) : Promise.resolve(paths.map(path => ({ path, remote: null }))) },
   diff(repo, worktreePath, registered, change) { return api().diff(repo, worktreePath, registered, change) },
   stamp(repo, worktreePath, registered, request) { return api().stamp(repo, worktreePath, registered, request) },
   stage(repo, worktreePath, registered, paths, expected) { return api().stage(repo, worktreePath, registered, paths, expected) },

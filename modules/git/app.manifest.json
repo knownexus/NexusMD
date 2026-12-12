@@ -30,6 +30,7 @@
         "branches": { "invoke": "git:branches" },
         "discover": { "invoke": "git:discover" },
         "checkFolders": { "invoke": "git:checkFolders" },
+        "origins": { "invoke": "git:origins" },
         "diff": { "invoke": "git:diff" },
         "stamp": { "invoke": "git:stamp" },
         "stage": { "invoke": "git:stage" },

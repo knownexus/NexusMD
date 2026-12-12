@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   ALL_PROJECTS, findGroup, groupIncludesWorktree, groupIncludesBranch, scopeSnapshot, changeCount,
   uniqueName, groupNameError, renameGroup, duplicateGroup, deleteGroup, registerRepo, unregisterRepo,
-  unregisteredGroupRepos, locateRepo,
+  unregisteredGroupRepos, locateRepo, normaliseRemote, recordRemotes,
 } from './groups.js'
 
 const tree = (repo, path, branch, changes = []) => ({ repo, repoRoot: `C:/repos/${repo}`, path, branch, rebasingBranch: null, changes })
@@ -96,6 +96,38 @@ describe('repo registration', () => {
     const group = { name: 'G', repos: ['A', 'Gone', 'gone'], worktrees: [], branches: [{ repo: 'B', ref: 'refs/heads/x' }, { repo: 'Other', ref: 'refs/heads/y' }] }
     expect(unregisteredGroupRepos(config, group)).toEqual(['Gone', 'Other'])
     expect(unregisteredGroupRepos(config, null)).toEqual([])
+  })
+
+  it('normalises remote URLs so https, ssh and scp-style forms of one repository compare equal', () => {
+    const forms = [
+      'https://github.com/Owner/Repo.git', 'https://user@GitHub.com/Owner/Repo/', 'ssh://git@github.com:22/Owner/Repo.git',
+      'git@github.com:Owner/Repo.git', 'github.com:Owner/Repo',
+    ]
+    for (const url of forms) expect(normaliseRemote(url)).toBe('github.com/Owner/Repo')
+    expect(normaliseRemote('C:\\repos\\Normal')).toBe('C:/repos/Normal')
+    expect(normaliseRemote('/srv/git/normal.git')).toBe('/srv/git/normal')
+    expect(normaliseRemote('')).toBe('')
+    expect(normaliseRemote(null)).toBe('')
+  })
+
+  it('locates a repository by its remote, whatever its folder is called', () => {
+    const found = [
+      { name: 'Api', path: '/r/Api', registeredAs: null, remote: 'https://github.com/o/other.git' },
+      { name: 'service', path: '/r/service', registeredAs: null, remote: 'git@github.com:o/api.git' },
+    ]
+    expect(locateRepo(found, 'Api', 'https://github.com/o/api')).toEqual(found[1])
+    expect(locateRepo(found, 'Api', 'github.com/o/missing')).toBeNull()
+    // With no recorded remote, the folder name decides.
+    expect(locateRepo(found, 'api', '')).toEqual(found[0])
+  })
+
+  it('records the remotes of registered repositories by name, keeping other devices\' entries', () => {
+    const repos = [{ name: 'A', path: '/a' }, { name: 'B', path: '/b' }, { name: 'C', path: '/c' }]
+    const remotes = { A: 'github.com/o/a', Other: 'github.com/o/other' }
+    const origins = [{ path: '/a', remote: 'git@github.com:o/a.git' }, { path: '/b', remote: 'https://github.com/o/b' }, { path: '/c', remote: null }]
+    expect(recordRemotes(remotes, repos, origins)).toEqual({ A: 'github.com/o/a', B: 'github.com/o/b', Other: 'github.com/o/other' })
+    expect(recordRemotes(remotes, repos.slice(0, 1), origins)).toBe(remotes)
+    expect(recordRemotes(undefined, repos, [])).toEqual({})
   })
 
   it('locates a repository by folder name among the unregistered ones found', () => {

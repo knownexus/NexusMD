@@ -110,6 +110,19 @@ describe('git workspace against real repositories', () => {
     expect(found.find(f => f.name === 'Normal').registeredAs).toBe('Normal')
   })
 
+  it('reads each repository\'s remote URL: origin, from the common dir of any layout', async () => {
+    const found = await adapter.discover([path.join(base, 'repos')], [])
+    const layout = found.find(f => f.name === 'Layout')
+    const normal = found.find(f => f.name === 'Normal')
+    // Layout is a bare clone of Normal, so its origin is Normal's folder; Normal has no remote.
+    expect(layout.remote.replace(/\\/g, '/')).toMatch(/\/Normal\/?$/)
+    expect(normal.remote).toBe('')
+    run(normal.path, 'remote', 'add', 'upstream', 'https://example.com/team/normal.git')
+    const origins = await handlers['git:origins'](null, [normal.path, layout.path, path.join(base, 'missing'), 'relative/dir'])
+    expect(origins.map(o => o.remote)).toEqual(['https://example.com/team/normal.git', layout.remote, null, null])
+    run(normal.path, 'remote', 'remove', 'upstream')
+  })
+
   it('reports a deleted worktree folder as missing rather than clean', async () => {
     fs.rmSync(path.join(base, 'external topic'), { recursive: true, force: true })
     const s = await loadSnapshot(adapter, registered())

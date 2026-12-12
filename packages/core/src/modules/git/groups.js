@@ -115,12 +115,55 @@ export function unregisteredGroupRepos(config, group) {
 }
 
 /**
- * Where to register a repository a group names: the folder found in the search folders whose
- * name matches (ignoring case) and that isn't registered yet, or null.
- * `found` is the git adapter's discover() result.
+ * A remote URL in one comparable form, `host/path`: scheme, user, port, a trailing `.git` and
+ * slashes dropped, the host lowercased, and scp-style `git@host:owner/repo` read as `host/owner/repo`.
+ * The same repository cloned over https on one machine and ssh on another compares equal.
+ * Local paths (a remote that is a folder) are kept as given, with forward slashes. '' when empty.
  */
-export function locateRepo(found, name) {
-  return (found || []).find(r => !r.registeredAs && lower(r.name) === lower(name)) ?? null
+export function normaliseRemote(url) {
+  let s = String(url ?? '').trim()
+  if (!s) return ''
+  s = s.replace(/\\/g, '/').replace(/\/+$/, '').replace(/\.git$/i, '').replace(/\/+$/, '')
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\/(?:[^@/]*@)?([^/:]+)(?::\d+)?(\/.*)?$/i.exec(s)
+  if (scheme) {
+    if (scheme[1].toLowerCase() === 'file') return s
+    return `${scheme[2].toLowerCase()}${(scheme[3] || '').replace(/\/{2,}/g, '/')}`
+  }
+  // scp-like: [user@]host:path, but not a Windows drive (C:/...).
+  const scp = /^(?:[^@/]+@)?([^/:]+):(?!\/)(.+)$/.exec(s)
+  if (scp && scp[1].length > 1) return `${scp[1].toLowerCase()}/${scp[2].replace(/^\/+/, '')}`
+  return s
+}
+
+/**
+ * Where to register a repository a group names: the folder found in the search folders, not yet
+ * registered, whose remote matches `remote` (the URL recorded for the group's repository). With no
+ * recorded remote (a group saved before remotes were recorded), a folder of the same name, ignoring
+ * case. Null when none. `found` is the git adapter's discover() result.
+ */
+export function locateRepo(found, name, remote = '') {
+  const want = normaliseRemote(remote)
+  const free = (found || []).filter(r => !r.registeredAs)
+  if (want) return free.find(r => normaliseRemote(r.remote) === want) ?? null
+  return free.find(r => lower(r.name) === lower(name)) ?? null
+}
+
+/**
+ * The remote URL of each registered repository, by name, merged into `remotes` (the map that syncs
+ * with the groups). `origins` is the git adapter's origins() result for the registered paths. A repo
+ * whose remote couldn't be read keeps what was recorded; names not registered here are left alone,
+ * since another device may have recorded them. Returns `remotes` itself when nothing changed.
+ */
+export function recordRemotes(remotes, repos, origins) {
+  const byPath = new Map((origins || []).map(o => [o.path, o.remote]))
+  let next = remotes
+  for (const r of repos) {
+    const url = normaliseRemote(byPath.get(r.path))
+    if (!url || remotes?.[r.name] === url) continue
+    if (next === remotes) next = { ...remotes }
+    next[r.name] = url
+  }
+  return next ?? {}
 }
 
 /** Removes a registration only; repository files and saved group entries are untouched. */

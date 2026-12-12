@@ -6,9 +6,10 @@ import { getGitConfig, setGitConfig } from './git-config.js'
 afterEach(cleanup)
 beforeEach(() => localStorage.clear())
 
-const adapter = (found = []) => ({
+const adapter = (found = [], origins = {}) => ({
   resolve: vi.fn(async dir => ({ commonDir: `${dir}/.git` })),
   discover: vi.fn(async () => found),
+  origins: vi.fn(async paths => paths.map(path => ({ path, remote: origins[path] ?? '' }))),
 })
 
 describe('MissingReposNotice', () => {
@@ -53,5 +54,33 @@ describe('MissingReposNotice', () => {
     render(<MissingReposNotice names={['Api']} adapter={adapter([])} picker={picker} roots={['/r']} />)
     fireEvent.click(screen.getByRole('button', { name: 'Locate Api' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('That repository is already registered as api-old'))
+  })
+
+  it('finds the repository by its recorded remote, whatever its folder is called here', async () => {
+    const a = adapter([
+      { name: 'Api', path: '/r/Api', registeredAs: null, remote: 'https://github.com/o/other.git' },
+      { name: 'service', path: '/r/service', registeredAs: null, remote: 'git@github.com:o/api.git' },
+    ])
+    render(<MissingReposNotice names={['Api']} remotes={{ Api: 'github.com/o/api' }} adapter={a} picker={{ pickDirectory: vi.fn() }} roots={['/r']} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Locate Api' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Added Api from /r/service'))
+    expect(getGitConfig().repos).toEqual([{ name: 'Api', path: '/r/service' }])
+  })
+
+  it('refuses a chosen folder whose remote is a different repository', async () => {
+    const picker = { pickDirectory: vi.fn(async () => '/x/api') }
+    const a = adapter([], { '/x/api': 'https://github.com/o/fork.git' })
+    render(<MissingReposNotice names={['Api']} remotes={{ Api: 'github.com/o/api' }} adapter={a} picker={picker} roots={['/r']} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Locate Api' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe("That folder's remote is github.com/o/fork, not github.com/o/api."))
+    expect(getGitConfig().repos).toEqual([])
+  })
+
+  it('accepts a chosen folder with the same remote over another protocol', async () => {
+    const picker = { pickDirectory: vi.fn(async () => '/x/api') }
+    const a = adapter([], { '/x/api': 'git@github.com:o/api.git' })
+    render(<MissingReposNotice names={['Api']} remotes={{ Api: 'github.com/o/api' }} adapter={a} picker={picker} roots={['/r']} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Locate Api' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Added Api from the folder you chose'))
   })
 })

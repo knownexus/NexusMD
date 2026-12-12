@@ -150,4 +150,12 @@ describe('git config', () => {
       expect(effectiveDotfiles(getGitConfig())).toBe('/home/me/repos/DotFiles')
     } finally { delete window.electronAPI }
   })
+
+  it('keeps the remotes map in the synced git.config, dropping anything that is not a URL string', () => {
+    localStorage.setItem(getProfileKey('git.config'), JSON.stringify({ version: 1, remotes: { A: 'github.com/o/a', B: 3, C: '', __proto__x: 'x' } }))
+    expect(getGitConfig().remotes).toEqual({ A: 'github.com/o/a', __proto__x: 'x' })
+    setGitConfig({ remotes: { A: 'github.com/o/a' } })
+    expect(JSON.parse(localStorage.getItem(getProfileKey('git.config'))).remotes).toEqual({ A: 'github.com/o/a' })
+    expect(JSON.parse(localStorage.getItem(getProfileKey('git.local'))).remotes).toBeUndefined()
+  })
 })

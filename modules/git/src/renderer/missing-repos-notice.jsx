@@ -1,10 +1,12 @@
 // The repositories the open group names that aren't registered on this device. Groups sync between
 // devices and registrations don't (repository paths differ per machine), so a group made elsewhere
-// can name repositories this machine hasn't added yet. Locate finds each one: a folder of the same
-// name in the search folders, else one the user picks. It's registered under the group's name for
-// it, so the group shows it straight away.
+// can name repositories this machine hasn't added yet. Locate finds each one by the remote URL
+// recorded for it (useRecordRemotes, on the device that registered it): a repository in the search
+// folders with that remote, else one the user picks, which must have it too. A repository with no
+// recorded remote (from before remotes were recorded) is matched by folder name instead. It's
+// registered under the group's name for it, so the group shows it straight away.
 import React from 'react'
-import { registerRepo, locateRepo, rendererLog, ignore } from '@nexusmd/core'
+import { registerRepo, locateRepo, normaliseRemote, rendererLog, ignore } from '@nexusmd/core'
 import { getGitConfig, setGitConfig } from './git-config.js'
 
 const log = rendererLog('git', 'locate')
@@ -13,7 +15,7 @@ const IPC_PREFIX = /^Error invoking remote method '[^']*': (Error: )?/
 const cleanError = e => String(e?.message ?? e).replace(IPC_PREFIX, '')
 const sameRepos = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-export function MissingReposNotice({ names, adapter, picker, roots }) {
+export function MissingReposNotice({ names, remotes = {}, adapter, picker, roots }) {
   // The repository being located, so one runs at a time; and the last outcome.
   const [busy, setBusy] = React.useState(null)
   const [message, setMessage] = React.useState(null)
@@ -26,14 +28,25 @@ export function MissingReposNotice({ names, adapter, picker, roots }) {
     setBusy(name)
     setMessage(null)
     try {
+      const remote = normaliseRemote(remotes[name])
       const found = roots.length ? await adapter.discover(roots, getGitConfig().repos) : []
-      let dir = locateRepo(found, name)?.path ?? null
+      let dir = locateRepo(found, name, remote)?.path ?? null
       let picked = false
       if (!dir) {
-        if (!picker?.pickDirectory) { setMessage({ ok: false, text: `No folder named ${name} in ${roots.join('; ') || 'the search folders'}.` }); return }
+        const what = remote ? `with the remote ${remote}` : `named ${name}`
+        if (!picker?.pickDirectory) { setMessage({ ok: false, text: `No repository ${what} in ${roots.join('; ') || 'the search folders'}.` }); return }
         dir = await picker.pickDirectory()
         if (!dir) return
         picked = true
+        // A chosen folder must be the same repository: its remote has to match the recorded one.
+        if (remote) {
+          const [origin] = await adapter.origins([dir])
+          const theirs = normaliseRemote(origin?.remote)
+          if (theirs !== remote) {
+            setMessage({ ok: false, text: theirs ? `That folder's remote is ${theirs}, not ${remote}.` : `That folder has no remote; ${name} is ${remote}.` })
+            return
+          }
+        }
       }
       // registerRepo awaits git; register against settings that changed meanwhile, not a stale copy.
       let next
@@ -57,7 +70,7 @@ export function MissingReposNotice({ names, adapter, picker, roots }) {
     <section className="card nx-gw-missing" aria-label="Repositories not on this device" style={{ padding: 12, display: 'grid', gap: 8 }}>
       <div>
         This group includes {names.length === 1 ? 'a repository' : `${names.length} repositories`} not registered on this device.
-        Locate looks for a folder of the same name in your search folders, or asks you to choose one.
+        Locate looks in your search folders for a repository with the same remote, or asks you to choose one.
       </div>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 4 }}>
         {names.map(name => (

@@ -874,6 +874,16 @@ function register(ipcMain, deps = {}) {
     return r.stdout;
   });
 
+  // A repository's remote URL (origin, else its first remote), as git config has it; '' if none.
+  // Read in the common dir, so every worktree layout (.git, .git-main, .bare) gives the same answer.
+  async function remoteUrl(commonDir) {
+    const origin = await git(commonDir, ['config', '--get', 'remote.origin.url']);
+    if (origin.code === 0 && origin.stdout.trim()) return origin.stdout.trim();
+    const any = await git(commonDir, ['config', '--get-regexp', '^remote\\..*\\.url$']);
+    const first = any.code === 0 ? any.stdout.split(/\r?\n/).find(Boolean) : '';
+    return first ? first.slice(first.indexOf(' ') + 1).trim() : '';
+  }
+
   handle('git:discover', async (_e, roots, repos) => {
     const known = new Map();
     for (const repo of Array.isArray(repos) ? repos : []) {
@@ -895,7 +905,7 @@ function register(ipcMain, deps = {}) {
           const key = normalise(commonDir);
           if (seen.has(key)) continue;
           seen.add(key);
-          found.push({ name, path: dir.replace(/\\/g, '/'), commonDir, registeredAs: known.get(key) ?? null });
+          found.push({ name, path: dir.replace(/\\/g, '/'), commonDir, registeredAs: known.get(key) ?? null, remote: await remoteUrl(commonDir) });
         } catch (err) { ignore(modLog, 'a folder that is not a readable repository', err) }
       }
     }
@@ -1103,6 +1113,19 @@ function register(ipcMain, deps = {}) {
       } catch (e) { last = e; }
     }
     throw new Error(`Couldn't open a terminal: ${last?.message ?? 'none found'}`);
+  });
+
+  // The remote URL of each folder's repository: { path, remote } with remote '' when it has none and
+  // null when the folder isn't a readable repository. Read-only; any absolute local folder is allowed,
+  // as with discover, since it is how a folder is matched to a repository before it is registered.
+  handle('git:origins', async (_e, paths) => {
+    const out = [];
+    for (const p of Array.isArray(paths) ? paths : []) {
+      if (typeof p !== 'string' || !path.isAbsolute(p) || isRemoteOrDevicePath(p) || !probe.isDirectory(p)) { out.push({ path: p, remote: null }); continue; }
+      try { out.push({ path: p, remote: await remoteUrl(await resolveCommon(p)) }); }
+      catch (err) { ignore(modLog, 'a folder that is not a readable repository has no remote', err); out.push({ path: p, remote: null }); }
+    }
+    return out;
   });
 
   handle('git:checkFolders', async (_e, paths) =>

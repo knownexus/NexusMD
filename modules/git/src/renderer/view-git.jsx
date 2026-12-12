@@ -16,6 +16,7 @@ import { useGitShortcuts } from './use-git-shortcuts.js'
 import { BranchSwitcher } from './branch-switcher.jsx'
 import { AttentionOverview } from './attention-overview.jsx'
 import { MissingReposNotice } from './missing-repos-notice.jsx'
+import { useRecordRemotes } from './use-record-remotes.js'
 import { allFetchedText } from './fetched-ago.js'
 import { WorktreeDetail } from './worktree-detail.jsx'
 import { WorktreePanel } from './worktree-panel.jsx'
@@ -66,6 +67,7 @@ function GitWorkspace({ adapter, host, active }) {
   const config = useGitConfig()
   const missing = usePathsMissing(config.repos.map(r => r.path))
   const registered = React.useMemo(() => config.repos.map(r => r.path), [config.repos])
+  useRecordRemotes(adapter, config.repos)
   const [gitVersion, setGitVersion] = React.useState(undefined)
   // A group dialog from the ⋯ menu: { name, mode: rename | duplicate | delete }.
   const [menuFor, setMenuFor] = React.useState(null)
@@ -350,7 +352,7 @@ function GitWorkspace({ adapter, host, active }) {
         {!config.repos.length && card(roots.length
           ? `No repositories registered yet. Pick them in Settings → Desktop → Git Workspace, which lists the repositories found in ${roots.join('; ')}.`
           : 'No repositories registered yet. Add them in Settings → Desktop → Git Workspace.')}
-        <MissingReposNotice names={unregisteredGroupRepos(config, group)} adapter={adapter} picker={host?.adapters?.picker} roots={roots} />
+        <MissingReposNotice names={unregisteredGroupRepos(config, group)} remotes={config.remotes} adapter={adapter} picker={host?.adapters?.picker} roots={roots} />
       </div>
 
       <div className="nx-gw-body" data-list={listHidden ? 'hidden' : 'shown'} ref={bodyRef} style={{ '--gw-list': `${listWidth}px` }}>

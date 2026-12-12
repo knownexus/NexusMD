@@ -1,5 +1,6 @@
 // Git Workspace settings, per NexusMD profile, in two stored keys:
-//   git.config  groups and view state: syncs to every device on the account.
+//   git.config  groups, view state and each repository's remote URL by name (`remotes`, which is how
+//               Locate finds a group's repository on another device): syncs to every device.
 //   git.local   registered repos, search roots and the DotFiles path: filesystem paths that only mean
 //               something on this machine, so account sync keeps them per device (key-registry.js).
 // getGitConfig() returns both merged; setGitConfig() splits a patch back across the two.
@@ -27,7 +28,7 @@ export function defaultDotfiles() {
 // Which right-hand panels are open, per tab kind, and how a long list of changes is grouped.
 export const DEFAULT_RAIL_OPEN = Object.freeze({ changes: true, files: true, githubFiles: true })
 export const DEFAULT_GIT_CONFIG = Object.freeze({
-  version: 1, repos: [], groups: [], roots: null, dotfiles: null,
+  version: 1, repos: [], groups: [], roots: null, dotfiles: null, remotes: Object.freeze({}),
   view: Object.freeze({ group: ALL_PROJECTS, collapsed: [], selected: null, split: 0.45, panel: 'changes', list: 'shown', railOpen: DEFAULT_RAIL_OPEN, laneMode: 'folders' }),
 })
 
@@ -37,7 +38,7 @@ export const LIST_WIDTH = 272
 export const clampListWidth = w => Math.round(Math.min(720, Math.max(220, w)))
 
 const strings = v => Array.isArray(v) ? v.filter(x => typeof x === 'string') : []
-const fresh = () => ({ ...DEFAULT_GIT_CONFIG, repos: [], groups: [], view: { ...DEFAULT_GIT_CONFIG.view, collapsed: [] } })
+const fresh = () => ({ ...DEFAULT_GIT_CONFIG, repos: [], groups: [], remotes: {}, view: { ...DEFAULT_GIT_CONFIG.view, collapsed: [] } })
 
 function normalise(saved) {
   const view = saved.view && typeof saved.view === 'object' ? saved.view : {}
@@ -49,6 +50,8 @@ function normalise(saved) {
       branches: (Array.isArray(g.branches) ? g.branches : []).filter(b => b && typeof b.repo === 'string' && typeof b.ref === 'string').map(b => ({ repo: b.repo, ref: b.ref })),
     })),
     roots: saved.roots == null ? null : strings(saved.roots),
+    remotes: Object.fromEntries(Object.entries(saved.remotes && typeof saved.remotes === 'object' && !Array.isArray(saved.remotes) ? saved.remotes : {})
+      .filter(([k, v]) => typeof v === 'string' && v && !['__proto__', 'constructor', 'prototype'].includes(k))),
     dotfiles: typeof saved.dotfiles === 'string' ? saved.dotfiles : null,
     view: {
       // The tab was called All projects before it was renamed.
