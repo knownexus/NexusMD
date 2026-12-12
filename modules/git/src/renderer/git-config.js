@@ -1,10 +1,16 @@
-// Git Workspace settings (registered repos, groups, search roots, view state), per NexusMD profile.
+// Git Workspace settings, per NexusMD profile, in two stored keys:
+//   git.config  groups and view state: syncs to every device on the account.
+//   git.local   registered repos, search roots and the DotFiles path: filesystem paths that only mean
+//               something on this machine, so account sync keeps them per device (key-registry.js).
+// getGitConfig() returns both merged; setGitConfig() splits a patch back across the two.
 import { ALL_PROJECTS, LEGACY_ALL_PROJECTS, rendererLog, ignore } from '@nexusmd/core'
 import { getProfileKey } from '@nexusmd/shell-sdk'
 
 const log = rendererLog('git', 'config')
 
 const KEY = () => getProfileKey('git.config')
+const LOCAL_KEY = () => getProfileKey('git.local')
+const LOCAL_FIELDS = ['repos', 'roots', 'dotfiles']
 export const GIT_CONFIG_EVENT = 'nexusmd:git-config'
 export const DEFAULT_ROOTS = Object.freeze(['C:/repos'])
 // Where the DotFiles repository is, for its PowerShell git shortcuts; an empty string turns them off.
@@ -61,13 +67,20 @@ function normalise(saved) {
   }
 }
 
+const readJson = key => {
+  const raw = localStorage.getItem(key)
+  const v = raw ? JSON.parse(raw) : null
+  return v && typeof v === 'object' ? v : null
+}
+
 export function getGitConfig() {
   try {
-    const raw = localStorage.getItem(KEY())
-    const saved = raw ? JSON.parse(raw) : {}
-    if (!saved || typeof saved !== 'object') return fresh()
+    const saved = readJson(KEY()) ?? {}
     if (saved.version != null && saved.version !== 1) return { ...fresh(), unsupported: saved.version }
-    return normalise(saved)
+    // Before the split every field was in git.config: it stays the source until this device writes git.local.
+    const local = readJson(LOCAL_KEY())
+    const merged = local ? { ...saved, ...Object.fromEntries(LOCAL_FIELDS.map(k => [k, local[k]])) } : saved
+    return normalise(merged)
   } catch {
     return fresh()
   }
@@ -78,7 +91,16 @@ export function setGitConfig(patch) {
   if (current.unsupported != null) return current
   const next = { ...current, ...patch }
   delete next.unsupported
-  try { localStorage.setItem(KEY(), JSON.stringify(next)) } catch (err) { ignore(log, 'the git config could not be saved (storage full or blocked)', err, 'warn') }
+  const shared = { ...next }
+  const local = {}
+  for (const k of LOCAL_FIELDS) { local[k] = shared[k]; delete shared[k] }
+  try {
+    // Each key is written only when it changed, so a view tweak doesn't touch the device-only paths.
+    for (const [key, value] of [[LOCAL_KEY(), local], [KEY(), shared]]) {
+      const text = JSON.stringify(value)
+      if (localStorage.getItem(key) !== text) localStorage.setItem(key, text)
+    }
+  } catch (err) { ignore(log, 'the git config could not be saved (storage full or blocked)', err, 'warn') }
   window.dispatchEvent(new Event(GIT_CONFIG_EVENT))
   return next
 }

@@ -596,9 +596,10 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
     expect(d.toStorageKey('nexusmd:sidebar.width')).toBe('nexusmd.sidebar.width')
   })
 
-  it('the Git Workspace config is device level: repository paths differ per machine', () => {
+  it('the Git Workspace paths are device level (they differ per machine); groups and view sync', () => {
     const d = desktop()
-    expect(d.classify('nexusmd.p.A.git.config').level).toBe('device')
+    expect(d.classify('nexusmd.p.A.git.local').level).toBe('device')
+    expect(d.classify('nexusmd.p.A.git.config').level).toBe('account')
     expect(d.classify('nexusmd.p.A.git.snapshot')).toBeNull()
   })
 
