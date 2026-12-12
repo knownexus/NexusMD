@@ -603,6 +603,18 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
     expect(d.classify('nexusmd.p.A.git.snapshot')).toBeNull()
   })
 
+  it('any .local key, and the settings that hold this machine\'s paths, are device level', () => {
+    const d = desktop()
+    for (const name of ['dbManager.local', 'anything.new.local', 'devenv.config', 'outputPath', 'editor.recent']) {
+      expect(d.classify(`nexusmd.p.A.${name}`).level).toBe('device')
+    }
+    expect(d.classify('nexusmd.p.A.dbManager.connections').level).toBe('account')
+    expect(d.classify('nexusmd.p.A.localNotes').level).toBe('account')
+    // Outside a profile they are still not synced: only the window layout is.
+    expect(d.classify('nexusmd.outputPath')).toBeNull()
+    expect(d.classify('nexusmd.git.local')).toBeNull()
+  })
+
   it('tokens (ado.pat, github.pat, jira.apiToken) sync only as secrets, never as plain keys', () => {
     const d = desktop()
     for (const name of ['ado.pat', 'github.pat', 'jira.apiToken']) {

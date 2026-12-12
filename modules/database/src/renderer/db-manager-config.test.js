@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { getProfileKey } from '@nexusmd/shell-sdk'
 import {
   listSavedConnections, saveConnection, getConnectionSecret, deleteConnection,
 } from './db-manager-config.js'
@@ -77,5 +78,22 @@ describe('db-manager-config', () => {
     expect(listSavedConnections().map(c => c.id)).toEqual([id2])
     expect(await getConnectionSecret(secureStorage, id1)).toBe('')
     expect(await getConnectionSecret(secureStorage, id2)).toBe('secret-b')
+  })
+
+  it('keeps SQLite file paths on this device, out of the synced list', async () => {
+    const secureStorage = fakeSecureStorage()
+    const id = await saveConnection(secureStorage, { name: 'UAT', type: 'sqlite', filePath: '/data/uat.db' }, '')
+    await saveConnection(secureStorage, { name: 'Prod', type: 'sqlserver', host: 'h' }, '')
+    const shared = JSON.parse(localStorage.getItem(getProfileKey('dbManager.connections')))
+    const local = JSON.parse(localStorage.getItem(getProfileKey('dbManager.local')))
+    expect(shared[0].filePath).toBe('')
+    expect(shared[1]).toMatchObject({ name: 'Prod', host: 'h' })
+    expect(local).toEqual({ filePaths: { [id]: '/data/uat.db' } })
+    expect(listSavedConnections()[0].filePath).toBe('/data/uat.db')
+  })
+
+  it('ignores a file path in the synced list (it may be another machine\'s)', () => {
+    localStorage.setItem(getProfileKey('dbManager.connections'), JSON.stringify([{ id: 'x', name: 'Old', type: 'sqlite', filePath: 'C:/old.db' }]))
+    expect(listSavedConnections()).toEqual([{ id: 'x', name: 'Old', type: 'sqlite', filePath: '' }])
   })
 })

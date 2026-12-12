@@ -9,6 +9,13 @@ describe('devenv config', () => {
     expect(DEFAULT_DEVENV_CONFIG).toEqual({ root: 'C:\\repos\\dev-environment', pwsh: 'pwsh', profile: '' })
   })
 
+  it('defaults to ~/repos/dev-environment on macOS and Linux', () => {
+    window.electronAPI = { platform: 'darwin', homeDir: '/Users/me' }
+    try {
+      expect(getDevenvConfig()).toEqual({ root: '/Users/me/repos/dev-environment', pwsh: 'pwsh', profile: '' })
+    } finally { delete window.electronAPI }
+  })
+
   it('merges and persists patches, and announces the change', () => {
     const seen = vi.fn()
     window.addEventListener('nexusmd:devenv-config', seen)

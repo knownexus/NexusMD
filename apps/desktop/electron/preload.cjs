@@ -234,6 +234,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // without an extra IPC round-trip.
   platform: process.platform,
 
+  // The user's home folder, for per-platform default paths (~/repos and the like); '' if unknown.
+  homeDir: (() => { const dir = ipcRenderer.sendSync('app:home-dir'); return typeof dir === 'string' ? dir : ''; })(),
+
   // Custom window controls (replaces native titleBarOverlay on Win/Linux).
   window: {
     minimize: () => send('window:minimize'),

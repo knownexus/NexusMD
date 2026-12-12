@@ -8,10 +8,26 @@
 // used by the api-client module's secretStorageKey/setSecretVar (see
 // packages/core/src/modules/api-client/var-resolve.js), just keyed by
 // connection id instead of collection/env/var name.
-import { upsertConnection, removeConnection, generateConnectionId } from '@nexusmd/core'
+import { upsertConnection, removeConnection, generateConnectionId, rendererLog, ignore } from '@nexusmd/core'
 import { getProfileKey } from '@nexusmd/shell-sdk'
 
+const log = rendererLog('database', 'config')
+
 const LIST_KEY = () => getProfileKey('dbManager.connections')
+// SQLite file paths, by connection id. They only mean something on this machine, so they are kept
+// apart from the list (which syncs to every device) under a `.local` key, which account sync keeps
+// per device. A SQLite connection saved on another device shows here with no file until one is chosen.
+const LOCAL_KEY = () => getProfileKey('dbManager.local')
+
+function readLocal() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LOCAL_KEY()) || 'null')
+    return parsed && typeof parsed === 'object' && parsed.filePaths && typeof parsed.filePaths === 'object' ? parsed.filePaths : {}
+  } catch (err) {
+    ignore(log, 'unreadable SQLite paths are treated as none; each connection asks for its file again', err, 'warn')
+    return {}
+  }
+}
 const secretKey = (id) => getProfileKey('dbManager.secret.' + id)
 
 /**
@@ -25,14 +41,26 @@ export function listSavedConnections() {
   try {
     const raw = localStorage.getItem(LIST_KEY())
     const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
+    if (!Array.isArray(parsed)) return []
+    // Paths come only from this device; one left in the synced list may be another machine's.
+    const paths = readLocal()
+    return parsed.map(c => (c && typeof c === 'object' && 'filePath' in c
+      ? { ...c, filePath: typeof paths[c.id] === 'string' ? paths[c.id] : '' }
+      : c))
   } catch {
     return []
   }
 }
 
 function writeList(list) {
-  localStorage.setItem(LIST_KEY(), JSON.stringify(list))
+  const filePaths = {}
+  const shared = list.map(c => {
+    if (!c || typeof c !== 'object' || !('filePath' in c)) return c
+    if (c.filePath) filePaths[c.id] = c.filePath
+    return { ...c, filePath: '' }
+  })
+  localStorage.setItem(LOCAL_KEY(), JSON.stringify({ filePaths }))
+  localStorage.setItem(LIST_KEY(), JSON.stringify(shared))
 }
 
 /**

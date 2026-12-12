@@ -142,4 +142,12 @@ describe('git config', () => {
     localStorage.setItem(getProfileKey('git.config'), JSON.stringify({ version: 1, repos: [{ name: 'Old', path: 'C:/Old' }] }))
     expect(getGitConfig().repos).toEqual([])
   })
+
+  it('defaults the roots and DotFiles to ~/repos on macOS and Linux', () => {
+    window.electronAPI = { platform: 'linux', homeDir: '/home/me' }
+    try {
+      expect(effectiveRoots(getGitConfig())).toEqual(['/home/me/repos'])
+      expect(effectiveDotfiles(getGitConfig())).toBe('/home/me/repos/DotFiles')
+    } finally { delete window.electronAPI }
+  })
 })

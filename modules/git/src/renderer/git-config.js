@@ -4,7 +4,7 @@
 //               something on this machine, so account sync keeps them per device (key-registry.js).
 // getGitConfig() returns both merged; setGitConfig() splits a patch back across the two.
 import { ALL_PROJECTS, LEGACY_ALL_PROJECTS, rendererLog, ignore } from '@nexusmd/core'
-import { getProfileKey } from '@nexusmd/shell-sdk'
+import { getProfileKey, defaultReposFolder } from '@nexusmd/shell-sdk'
 
 const log = rendererLog('git', 'config')
 
@@ -12,9 +12,18 @@ const KEY = () => getProfileKey('git.config')
 const LOCAL_KEY = () => getProfileKey('git.local')
 const LOCAL_FIELDS = ['repos', 'roots', 'dotfiles']
 export const GIT_CONFIG_EVENT = 'nexusmd:git-config'
+// The defaults suit this machine's platform: C:/repos on Windows, ~/repos on macOS and Linux.
 export const DEFAULT_ROOTS = Object.freeze(['C:/repos'])
+export function defaultRoots() {
+  const folder = defaultReposFolder()
+  return folder ? [folder] : []
+}
 // Where the DotFiles repository is, for its PowerShell git shortcuts; an empty string turns them off.
 export const DEFAULT_DOTFILES = 'C:/repos/DotFiles'
+export function defaultDotfiles() {
+  const folder = defaultReposFolder()
+  return folder ? `${folder}/DotFiles` : ''
+}
 // Which right-hand panels are open, per tab kind, and how a long list of changes is grouped.
 export const DEFAULT_RAIL_OPEN = Object.freeze({ changes: true, files: true, githubFiles: true })
 export const DEFAULT_GIT_CONFIG = Object.freeze({
@@ -106,7 +115,7 @@ export function setGitConfig(patch) {
 }
 
 export function effectiveRoots(config) {
-  return config?.roots ?? [...DEFAULT_ROOTS]
+  return config?.roots ?? defaultRoots()
 }
 
 const ABSOLUTE = /^([A-Za-z]:[\\/]|\\\\|\/)/
@@ -129,5 +138,5 @@ export function parseRoots(text) {
 }
 
 export function effectiveDotfiles(config) {
-  return config?.dotfiles ?? DEFAULT_DOTFILES
+  return config?.dotfiles ?? defaultDotfiles()
 }
