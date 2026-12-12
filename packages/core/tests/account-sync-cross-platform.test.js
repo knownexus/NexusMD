@@ -217,4 +217,18 @@ describe('cross-platform lists, planner and tasks', () => {
     expect(onServer['nexusmd:p.P1.lists#old'].deleted).toBeFalsy()
     expect(JSON.parse(onServer['p.P1.lists#mine'].value)).toMatchObject({ name: 'Mine' })
   })
+
+  it('calendar events and time entries cross over both ways, each into the other app\'s own key', async () => {
+    const { phone, desk } = await both(
+      { 'helm.p.P1.calendar.events': JSON.stringify([{ id: 'e-phone', title: 'Dentist', start: '2026-12-14T09:00', end: '2026-12-14T10:00' }]) },
+      { 'nexusmd.p.P1.timelog.v1': JSON.stringify({ entries: [{ id: 't-desk', start: 1, end: 2, note: 'Review' }] }) },
+    )
+    await phone.sync.syncNow()
+    await desk.sync.syncNow()
+    await phone.sync.syncNow()
+    expect(read(desk, 'nexusmd.p.P1.calendar.events').map((e) => e.id)).toEqual(['e-phone'])
+    expect(read(phone, 'helm.p.P1.timelog.v1').entries.map((e) => e.id)).toEqual(['t-desk'])
+    expect(desk.sync.conflicts()).toEqual([])
+    expect(phone.sync.conflicts()).toEqual([])
+  })
 })

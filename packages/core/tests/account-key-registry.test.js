@@ -648,9 +648,9 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
 
   it('helm keeps the M1 rules (no auto, no collections, old device list)', () => {
     const a = android()
-    // Calendar and time log are still desktop-only content.
-    expect(a.classify('helm.p.1.calendar.events')).toBeNull()
-    expect(a.classify('helm.p.1.timelog.v1')).toBeNull()
+    // The phone's old time-log key and the backups kept under that naming never sync.
+    expect(a.classify('helm.p.1.nexusmd.timelog.v1')).toBeNull()
+    expect(a.classify('helm.p.1.nexusmd.sync.quarantine.timelog.v1.data.123')).toBeNull()
     expect(a.classify('helm.theme')).toEqual({ id: 'helm:theme', level: 'account' })
     expect(a.classify('helm.p.1.refreshInterval')).toEqual({ id: 'helm:p.1.refreshInterval', level: 'device' })
     expect(a.classify('helm.p.1.google.auth')).toEqual({ id: 'helm:p.1.google.auth', level: 'account' })
@@ -659,7 +659,7 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
 })
 
 describe('content shared between desktop and Android', () => {
-  const names = [['lists', 'lists'], ['planner.globalNotes', null], ['planner.versions', null], ['tasks', null]]
+  const names = [['lists', 'lists'], ['planner.globalNotes', null], ['planner.versions', null], ['tasks', null], ['calendar.events', null], ['timelog.v1', 'entries']]
 
   it.each(names)('%s is a record collection under the same neutral id on both platforms', (name, path) => {
     const d = desktop().classify(`nexusmd.p.P1.${name}`)
@@ -684,18 +684,18 @@ describe('content shared between desktop and Android', () => {
   it('the old desktop-only ids are no longer placed, and other neutral-looking ids are refused', () => {
     expect(desktop().toStorageKey('nexusmd:p.P1.lists')).toBeNull()
     expect(resolveTarget(desktop(), 'nexusmd:p.P1.lists#l1')).toBeNull()
-    expect(desktop().toStorageKey('p.P1.calendar.events')).toBeNull()
-    expect(android().toStorageKey('p.P1.timelog.v1')).toBeNull()
+    expect(desktop().toStorageKey('p.P1.md_documents')).toBeNull()
+    expect(android().toStorageKey('p.P1.nexusmd.timelog.v1')).toBeNull()
     expect(desktop().toStorageKey('p.P1.lists#l1')).toBeNull()
   })
 
   it('outside a profile the shared names never sync', () => {
-    for (const k of ['helm.lists', 'helm.tasks', 'helm.planner.week.2026-W50', 'helm.planner.globalNotes']) expect(android().classify(k)).toBeNull()
+    for (const k of ['helm.lists', 'helm.tasks', 'helm.planner.week.2026-W50', 'helm.planner.globalNotes', 'helm.calendar.events', 'helm.timelog.v1']) expect(android().classify(k)).toBeNull()
   })
 
   it('both registries read the whole feed again after the move to neutral ids', () => {
-    expect(desktop().syncVersion).toBe(3)
-    expect(android().syncVersion).toBe(3)
+    expect(desktop().syncVersion).toBe(4)
+    expect(android().syncVersion).toBe(4)
   })
 })
 

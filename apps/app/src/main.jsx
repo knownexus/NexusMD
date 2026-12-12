@@ -1,4 +1,5 @@
 import './profile-migration.js';
+import './time-log-key.js';
 import 'flatpickr/dist/flatpickr.min.css';
 import '@nexusmd/ui/styles.css';
 import './styles/app-overrides.css';

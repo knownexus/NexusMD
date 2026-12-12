@@ -223,9 +223,9 @@ describe('account-sync-state: records and fields', () => {
   it('a timelog entry carries its collection\'s path and hashes like the plain helper', async () => {
     const ctx = ctxOf({ 'nexusmd.p.A.timelog.v1': JSON.stringify({ entries: [{ id: 'e1', mins: 30 }], v: 1 }) })
     const { snap } = await snapOf(ctx)
-    const e = snap.get('nexusmd:p.A.timelog.v1#e1')
+    const e = snap.get('p.A.timelog.v1#e1')
     expect(e.hash).toBe(hashOf('{"id":"e1","mins":30}'))
-    expect(resolveTarget(ctx.registry, 'nexusmd:p.A.timelog.v1#e1')).toMatchObject({ path: 'entries' })
+    expect(resolveTarget(ctx.registry, 'p.A.timelog.v1#e1')).toMatchObject({ path: 'entries' })
   })
 
   it('helm tweaks under a profile route like desktop: shared fields neutral, its own fields private at device level', async () => {

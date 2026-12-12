@@ -11,7 +11,7 @@
 //   [p.<pid>.]<alias id>             neutral ids for the ADO / GitHub / Jira connection fields,
 //                                    plain keys and (nexusmd) secrets named `nexusmd.p.<pid>.<alias>`
 //   p.<pid>.<content name>[#<rec>]   neutral ids for the content both apps keep under the same name
-//                                    and shape (SHARED_CONTENT: lists, planner weeks and notes, tasks)
+//                                    and shape (SHARED_CONTENT: lists, planner, tasks, calendar, time log)
 //   <ns>:<rest>                      everything else (tokens included), private to a platform
 //   <ns>:<rest>#<recordId>           one record of a collection, or one field of a field map (nexusmd)
 //   sec:<ns>:<name>                  any other secure-storage entry, private to a platform
@@ -52,14 +52,14 @@ export const SYNC_SKIP = [
 
 export const isSkippedKey = (key) => SYNC_SKIP.some(re => re.test(key))
 
-// Content that Milestone 1 does not carry and helm still never syncs (nexusmd syncs it, the record
-// collections as one item per record). Lists, planner weeks and notes, and tasks have joined
-// SHARED_CONTENT instead, which both apps sync.
+// helm keys that never sync, on top of NEVER_SYNC. The content Milestone 1 did not carry (lists,
+// planner, tasks, calendar, time log) has joined SHARED_CONTENT, which both apps sync inside a profile.
 const CONTENT_NEVER_SYNC = [
-  /\.calendar\.events(?:\.|$)/,
-  /\.timelog(?:\.|$)/,
   // The shared content only syncs inside a profile; a copy outside one (from before profiles) stays put.
-  /^helm\.(?:lists|tasks|planner\.(?:week|globalNotes|versions))(?:\.|$)/,
+  /^helm\.(?:lists|tasks|calendar\.events|timelog|planner\.(?:week|globalNotes|versions))(?:\.|$)/,
+  // The phone's time log under its old name (time-log-key.js moves it to timelog.v1), and the backup
+  // copies of a damaged log the Time view kept under that naming: private, never synced.
+  /^helm\.(?:p\.[^.]+\.)?nexusmd\.(?:timelog|sync\.quarantine)\./,
 ]
 
 // On top of the shared skip list, keys that account sync never carries: the account's own
@@ -173,7 +173,7 @@ export const MACHINE_WRITTEN = Object.freeze([
 const isMachineWritten = (name) => MACHINE_WRITTEN.some(re => re.test(name))
 
 // Content both apps keep under the same name (after `<ns>.p.<pid>.`) and in the same shape: the
-// shared @nexusmd/ui planner and tasks code and the core Lists model write it on desktop and
+// shared @nexusmd/ui planner, tasks, calendar and time log code and the core Lists model write it on desktop and
 // Android alike. It syncs under neutral ids, `p.<pid>.<name>` (records `p.<pid>.<name>#<id>`),
 // so a list, week, note or task edited on one platform reaches the other. `path` is as in
 // COLLECTIONS; planner weeks are one plain item per week. Desktop synced these under
@@ -186,6 +186,9 @@ export const SHARED_CONTENT = Object.freeze([
   { name: /^planner\.globalNotes$/, path: null },
   { name: /^planner\.versions$/, path: null },
   { name: /^tasks$/, path: null },
+  { name: /^calendar\.events$/, path: null },
+  // The phone's log was at `nexusmd.timelog.v1` under its profile until time-log-key.js moved it here.
+  { name: /^timelog\.v1$/, path: 'entries' },
 ].map(Object.freeze))
 
 const sharedContentOf = (name) => SHARED_CONTENT.find(c => c.name.test(name)) ?? null
@@ -496,7 +499,8 @@ export function createKeyRegistry({ namespace, getActiveProfileId } = {}) {
     // Which ids this registry resolves. A device whose last pull ran with another version (an older app) may have passed
     // over items it could not place, so its next pull reads the whole feed again (account-sync.js pullItems).
     // 3: lists, planner weeks and notes, and tasks moved to neutral ids shared with the other platform.
-    syncVersion: 3,
+    // 4: calendar events and the time log joined them.
+    syncVersion: 4,
     routeField,
     resolveShared,
     classify,
