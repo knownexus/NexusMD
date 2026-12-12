@@ -146,7 +146,7 @@ export function resolveTarget(registry, id) {
     const baseKey = registry.toStorageKey(parts.base)
     const bc = baseKey ? registry.classify(baseKey) : null
     if (bc && bc.kind === 'collection') {
-      return { kind: 'record', key: baseKey, path: bc.collection.path, recordId: parts.sub, level: bc.level, auto: !!bc.auto }
+      return { kind: 'record', key: baseKey, path: bc.collection.path, recordId: parts.sub, level: bc.level, auto: !!bc.auto, ...(bc.shared ? { shared: true } : {}), ...(bc.content ? { content: true } : {}) }
     }
     if (bc && bc.kind === 'fields') {
       if (UNSAFE_FIELDS.has(parts.sub)) return null
@@ -164,7 +164,7 @@ export function resolveTarget(registry, id) {
     const half = id === c.accountId ? 'account' : id === c.deviceId ? 'device' : null
     return half ? { kind: 'tweaks', key, half, level: half } : null
   }
-  return { kind: 'plain', key, level: c.level, auto: !!c.auto, ...(JSON_PLAIN[c.id] ? { json: JSON_PLAIN[c.id] } : {}) }
+  return { kind: 'plain', key, level: c.level, auto: !!c.auto, ...(c.shared ? { shared: true } : {}), ...(c.content ? { content: true } : {}), ...(JSON_PLAIN[c.id] ? { json: JSON_PLAIN[c.id] } : {}) }
 }
 
 /**

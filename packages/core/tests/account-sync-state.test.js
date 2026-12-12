@@ -28,7 +28,7 @@ function ctxOf(init = {}, ns = 'nexusmd') {
 
 const snapOf = (ctx) => readSnapshot(ctx, null)
 const LISTS = 'nexusmd.p.A.lists'
-const LID = 'nexusmd:p.A.lists'
+const LID = 'p.A.lists'
 const TWEAKS = 'nexusmd.p.A.tweaks'
 const TID = 'nexusmd:p.A.tweaks'
 
@@ -46,7 +46,7 @@ describe('account-sync-state: records and fields', () => {
     // a root-array collection, numeric ids
     const notes = 'nexusmd.p.A.planner.globalNotes'
     const s2 = (await snapOf(ctxOf({ [notes]: JSON.stringify([{ id: 7, text: 'x' }]) }))).snap
-    expect(s2.get('nexusmd:p.A.planner.globalNotes#7')).toMatchObject({ kind: 'record', recordId: '7' })
+    expect(s2.get('p.A.planner.globalNotes#7')).toMatchObject({ kind: 'record', recordId: '7' })
   })
 
   it('serialises a record with keys sorted recursively, so the same record hashes the same anywhere', async () => {
@@ -62,9 +62,9 @@ describe('account-sync-state: records and fields', () => {
 
   it('resolves record and field ids at the first #, and nothing else', () => {
     const registry = createKeyRegistry({ namespace: 'nexusmd' })
-    expect(resolveTarget(registry, `${LID}#l1`)).toEqual({ kind: 'record', key: LISTS, path: 'lists', recordId: 'l1', level: 'account', auto: false })
+    expect(resolveTarget(registry, `${LID}#l1`)).toEqual({ kind: 'record', key: LISTS, path: 'lists', recordId: 'l1', level: 'account', auto: false, shared: true, content: true })
     expect(resolveTarget(registry, `${LID}#a#b`)).toMatchObject({ kind: 'record', recordId: 'a#b' })
-    expect(resolveTarget(registry, 'nexusmd:p.A.planner.globalNotes#n1')).toMatchObject({ kind: 'record', key: 'nexusmd.p.A.planner.globalNotes', path: null })
+    expect(resolveTarget(registry, 'p.A.planner.globalNotes#n1')).toMatchObject({ kind: 'record', key: 'nexusmd.p.A.planner.globalNotes', path: null })
     expect(resolveTarget(registry, `${TID}#sidebar`)).toEqual({ kind: 'field', key: TWEAKS, field: 'sidebar', level: 'account', auto: false })
     expect(resolveTarget(registry, `${TID}#sidebarCollapsed`)).toMatchObject({ kind: 'field', auto: true })
     expect(resolveTarget(registry, `${TID}#__proto__`)).toBeNull()
@@ -104,7 +104,7 @@ describe('account-sync-state: records and fields', () => {
     const ctx = ctxOf({})
     await writeLocal(ctx, resolveTarget(ctx.registry, `${LID}#l1`), '{"id":"l1"}', false)
     expect(JSON.parse(ctx.storage.getItem(LISTS))).toEqual({ lists: [{ id: 'l1' }] })
-    const notes = 'nexusmd:p.A.planner.globalNotes'
+    const notes = 'p.A.planner.globalNotes'
     await writeLocal(ctx, resolveTarget(ctx.registry, `${notes}#n1`), '{"id":"n1"}', false)
     expect(JSON.parse(ctx.storage.getItem('nexusmd.p.A.planner.globalNotes'))).toEqual([{ id: 'n1' }])
     expect(await writeLocal(ctx, resolveTarget(ctx.registry, `${notes}#n2`), null, true)).toBe(false)
@@ -121,7 +121,7 @@ describe('account-sync-state: records and fields', () => {
     expect(validValue(t, '[{"id":"l1"}]')).toBe(false)
     expect(validValue(t, 'not json')).toBe(false)
     expect(validValue(t, { id: 'l1' })).toBe(false)
-    const n = resolveTarget(registry, 'nexusmd:p.A.planner.globalNotes#7')
+    const n = resolveTarget(registry, 'p.A.planner.globalNotes#7')
     expect(validValue(n, '{"id":7}')).toBe(true)
   })
 
@@ -154,7 +154,7 @@ describe('account-sync-state: records and fields', () => {
     // a root-array collection holding an object is the wrong shape too
     const notes = 'nexusmd.p.A.planner.globalNotes'
     const s = await snapOf(ctxOf({ [notes]: JSON.stringify({ id: 'n1' }) }))
-    expect(s.isUnavailable('nexusmd:p.A.planner.globalNotes#n1')).toBe(true)
+    expect(s.isUnavailable('p.A.planner.globalNotes#n1')).toBe(true)
     // a container object without the property yet holds no records (and is readable)
     const empty = await snapOf(ctxOf({ [LISTS]: JSON.stringify({ version: 2 }) }))
     expect(empty.snap.size).toBe(0)

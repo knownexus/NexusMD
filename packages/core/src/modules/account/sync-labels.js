@@ -63,6 +63,13 @@ export function describeSyncItem(id, value) {
   if (/^(?:nexusmd|helm):p\.[^.#]+\.widgetPlacement$/.test(id)) return 'Widget positions on this device'
   m = /^p\.[^.#]+\.(ado|github|jira)\.(.+)$/.exec(id) || /^(ado|github|jira)\.(.+)$/.exec(id)
   if (m) return `${SERVICE[m[1]]} ${FIELD_LABELS[m[2]] || m[2]}`
+  // Content both apps share, under its neutral id: a list, task or note by name, a planner week by its number.
+  m = /^p\.[^.#]+\.([^#]+)(?:#.*)?$/.exec(id)
+  if (m) {
+    const week = /^planner\.week\.(\d+)-W(\d+)$/.exec(m[1])
+    if (week) return `Planner week ${Number(week[2])}, ${week[1]}`
+    if (COLLECTION_LABELS[m[1]]) return withName(COLLECTION_LABELS[m[1]], value)
+  }
   m = /^(nexusmd|helm):(?:p\.[^.#]+\.)?(.+)$/.exec(id)
   if (m) {
     const [, ns, rest] = m
