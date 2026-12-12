@@ -117,17 +117,21 @@ export function explorerState(kind, path) {
 }
 
 /**
- * What to show for a request, given the registered `repos` and the snapshot's worktrees:
- *   { kind: 'local', repo, tree, viewKey, open, selected }   a registered repository's worktree: the one on the
- *                                                            request's branch, else the main one
- *   { kind: 'github', githubRepo, viewKey, open, selected }  no local copy: the GitHub tab (viewKey only when the
- *                                                            branch is known, since the explorer is kept per branch)
- *   { kind: 'missing' }                                      nothing to show it in
+ * What to show for a request, given the registered `repos`, the snapshot's worktrees and whether GitHub is connected:
+ *   { kind: 'github', githubRepo, branch, open, selected }  the GitHub tab: the shortcut names a GitHub repository and
+ *                                                           GitHub is connected (where it opens by default), or there
+ *                                                           is no local copy to show it in. branch is null when the
+ *                                                           shortcut has none (the repository's default is used).
+ *   { kind: 'local', repo, tree, viewKey, open, selected }  a registered repository's worktree: the one on the
+ *                                                           request's branch, else the main one
+ *   { kind: 'missing' }                                     nothing to show it in
  */
-export function planOpen(req, { repos = [], trees = [] } = {}) {
+export function planOpen(req, { repos = [], trees = [], github = false } = {}) {
   if (!req) return { kind: 'missing' }
-  const repo = req.repoPath ? repos.find(r => samePath(r.path, req.repoPath)) : null
   const state = explorerState(req.kind, req.path)
+  const onGithub = () => ({ kind: 'github', githubRepo: req.githubRepo, branch: req.branch || null, ...state })
+  if (req.githubRepo && github) return onGithub()
+  const repo = req.repoPath ? repos.find(r => samePath(r.path, req.repoPath)) : null
   if (repo) {
     const usable = trees.filter(t => t.repo === repo.name && !t.prunable && !t.error)
     const main = usable.find(t => worktreeId(t) === worktreeId({ path: repo.path }))
@@ -135,8 +139,22 @@ export function planOpen(req, { repos = [], trees = [] } = {}) {
     const tree = onBranch ?? main ?? usable[0]
     if (tree) return { kind: 'local', repo, tree, viewKey: `local:${tree.path}`, ...state }
   }
-  if (req.githubRepo) {
-    return { kind: 'github', githubRepo: req.githubRepo, viewKey: req.branch ? `github:${req.githubRepo}@${req.branch}` : null, ...state }
-  }
-  return { kind: 'missing' }
+  return req.githubRepo ? onGithub() : { kind: 'missing' }
+}
+
+// ── The GitHub tab's request ──────────────────────────────────────────────────────────────────────────────
+// What a repository's pane is to show once it is drawn: its Files, on this branch (the default one when null), with these
+// folders open and this file picked. The pane for that repository takes it, now or when it is drawn.
+export const GITHUB_VIEW_EVENT = 'nexusmd:github-view'
+let githubView = null
+export function requestGithubView(view) {
+  githubView = view
+  window.dispatchEvent(new CustomEvent(GITHUB_VIEW_EVENT))
+}
+/** The waiting request for `repo` (owner/name), once: null when there is none for it. */
+export function takeGithubView(repo) {
+  if (!githubView || String(githubView.githubRepo).toLowerCase() !== String(repo).toLowerCase()) return null
+  const v = githubView
+  githubView = null
+  return v
 }

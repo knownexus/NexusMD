@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   listLocalRepos, forgetRepoRemotes, requestOpen, takeOpenRequest, OPEN_EVENT, explorerState, planOpen, localPinTarget, listRepoFiles,
+  requestGithubView, takeGithubView, GITHUB_VIEW_EVENT,
 } from './shortcut-open.js'
 
 beforeEach(() => { forgetRepoRemotes(); takeOpenRequest() })
@@ -156,10 +157,17 @@ describe('planOpen', () => {
   })
   it('falls back to the GitHub tab when the repository has no usable worktree', () => {
     const plan = planOpen(req({ githubRepo: 'knownexus/nexus', branch: 'main' }), { repos, trees: [tree({ prunable: true })] })
-    expect(plan).toMatchObject({ kind: 'github', githubRepo: 'knownexus/nexus', viewKey: 'github:knownexus/nexus@main', open: ['src'], selected: 'src/a.js' })
+    expect(plan).toMatchObject({ kind: 'github', githubRepo: 'knownexus/nexus', branch: 'main', open: ['src'], selected: 'src/a.js' })
   })
-  it('has no explorer view for a GitHub repository whose branch is not known', () => {
-    expect(planOpen({ githubRepo: 'o/n', path: '/a', kind: 'folder' }, { repos, trees })).toMatchObject({ kind: 'github', viewKey: null })
+  it('prefers the GitHub tab over a local clone when GitHub is connected', () => {
+    const plan = planOpen(req({ githubRepo: 'knownexus/nexus', branch: 'feature' }), { repos, trees, github: true })
+    expect(plan).toMatchObject({ kind: 'github', githubRepo: 'knownexus/nexus', branch: 'feature', open: ['src'], selected: 'src/a.js' })
+  })
+  it('keeps to the local clone when GitHub is not connected', () => {
+    expect(planOpen(req({ githubRepo: 'knownexus/nexus' }), { repos, trees, github: false }).kind).toBe('local')
+  })
+  it('has no branch for a GitHub repository whose branch is not known', () => {
+    expect(planOpen({ githubRepo: 'o/n', path: '/a', kind: 'folder' }, { repos, trees, github: true })).toMatchObject({ kind: 'github', branch: null })
   })
   it('says there is nowhere to show it', () => {
     expect(planOpen(req({ repoPath: 'C:/repos/other' }), { repos, trees })).toEqual({ kind: 'missing' })
@@ -232,5 +240,19 @@ describe('listRepoFiles', () => {
   })
   it('refuses a repository that is not registered', async () => {
     await expect(listRepoFiles(adapterOf(vi.fn()), repos, 'C:/repos/elsewhere')).rejects.toThrow(/not registered/)
+  })
+})
+
+describe('the GitHub view request', () => {
+  beforeEach(() => { takeGithubView('o/n') })
+  it('is kept for its repository, taken once, and announced', () => {
+    const heard = vi.fn()
+    window.addEventListener(GITHUB_VIEW_EVENT, heard)
+    requestGithubView({ githubRepo: 'o/n', branch: 'dev', open: ['src'], selected: 'src/a.js' })
+    window.removeEventListener(GITHUB_VIEW_EVENT, heard)
+    expect(heard).toHaveBeenCalledTimes(1)
+    expect(takeGithubView('x/y')).toBeNull()
+    expect(takeGithubView('O/N')).toMatchObject({ branch: 'dev', open: ['src'], selected: 'src/a.js' })
+    expect(takeGithubView('o/n')).toBeNull()
   })
 })
