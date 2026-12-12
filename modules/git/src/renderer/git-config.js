@@ -46,7 +46,11 @@ function normalise(saved) {
     version: 1,
     repos: (Array.isArray(saved.repos) ? saved.repos : []).filter(r => r && typeof r.name === 'string' && typeof r.path === 'string').map(r => ({ name: r.name, path: r.path })),
     groups: (Array.isArray(saved.groups) ? saved.groups : []).filter(g => g && typeof g.name === 'string').map(g => ({
-      name: g.name, repos: strings(g.repos), worktrees: strings(g.worktrees),
+      name: g.name, repos: strings(g.repos),
+      // Portable { repo, path } entries (path relative to the repository's root), or a legacy absolute path.
+      worktrees: (Array.isArray(g.worktrees) ? g.worktrees : [])
+        .filter(w => typeof w === 'string' || (w && typeof w.repo === 'string' && typeof w.path === 'string'))
+        .map(w => (typeof w === 'string' ? w : { repo: w.repo, path: w.path })),
       branches: (Array.isArray(g.branches) ? g.branches : []).filter(b => b && typeof b.repo === 'string' && typeof b.ref === 'string').map(b => ({ repo: b.repo, ref: b.ref })),
     })),
     roots: saved.roots == null ? null : strings(saved.roots),

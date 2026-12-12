@@ -158,4 +158,9 @@ describe('git config', () => {
     expect(JSON.parse(localStorage.getItem(getProfileKey('git.config'))).remotes).toEqual({ A: 'github.com/o/a' })
     expect(JSON.parse(localStorage.getItem(getProfileKey('git.local'))).remotes).toBeUndefined()
   })
+
+  it('keeps portable { repo, path } worktree entries and legacy paths in groups, dropping malformed ones', () => {
+    localStorage.setItem(getProfileKey('git.config'), JSON.stringify({ version: 1, groups: [{ name: 'G', repos: [], worktrees: [{ repo: 'A', path: 'x', extra: 1 }, 'C:/legacy', { repo: 'A' }, 5], branches: [] }] }))
+    expect(getGitConfig().groups[0].worktrees).toEqual([{ repo: 'A', path: 'x' }, 'C:/legacy'])
+  })
 })

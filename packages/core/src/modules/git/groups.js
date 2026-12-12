@@ -1,4 +1,4 @@
-import { worktreeId, activeBranchRef } from './parse.js'
+import { worktreeId, worktreeRelPath, activeBranchRef } from './parse.js'
 import { rendererLog, ignore } from '../../log.js'
 
 const log = rendererLog('git', 'groups')
@@ -15,11 +15,61 @@ export function findGroup(config, name) {
   return (config?.groups || []).find(g => g.name === name) || null
 }
 
+/**
+ * A group's entry for a worktree: `{ repo, path }`, the path relative to the repository's root
+ * (worktreeRelPath), so the entry names the same worktree on every device. Groups saved before
+ * this hold the worktree's absolute path (a string), which only matches on the machine it was
+ * picked on until portableGroups rewrites it there.
+ */
+export function worktreeEntry(tree) {
+  return { repo: tree.repo, path: worktreeRelPath(tree) }
+}
+
+/** Whether a group's worktree entry (portable `{ repo, path }` or a legacy absolute path) is `tree`. */
+export function entryMatchesWorktree(entry, tree) {
+  if (typeof entry === 'string') return samePath(entry, worktreeId(tree))
+  return !!entry && entry.repo === tree.repo && samePath(entry.path, worktreeRelPath(tree))
+}
+
+/** A stable string for a worktree entry, for comparing and de-duplicating them. */
+export function worktreeEntryKey(entry) {
+  return typeof entry === 'string' ? `\0${lower(entry).replace(/\\/g, '/').replace(/\/+$/, '')}` : `${entry.repo}\0${lower(entry.path)}`
+}
+
 export function groupIncludesWorktree(group, tree) {
   if (!group) return true
   const ref = activeBranchRef(tree)
-  return group.repos.includes(tree.repo) || group.worktrees.includes(worktreeId(tree)) ||
+  return group.repos.includes(tree.repo) || group.worktrees.some(e => entryMatchesWorktree(e, tree)) ||
     group.branches.some(b => b.repo === tree.repo && b.ref === ref)
+}
+
+/**
+ * Rewrites legacy worktree entries (absolute paths) that match a worktree in `snapshot` as portable
+ * `{ repo, path }` entries, so the group works on other devices too. Run on the device the paths
+ * came from; entries it can't match (another machine's, or a worktree that's gone) are kept as they
+ * are. Returns `groups` itself when nothing changed.
+ */
+export function portableGroups(groups, snapshot) {
+  const trees = snapshot?.worktrees || []
+  let changed = false
+  const next = (groups || []).map(g => {
+    let touched = false
+    const seen = new Set()
+    const worktrees = []
+    for (const e of g.worktrees) {
+      const tree = typeof e === 'string' ? trees.find(t => entryMatchesWorktree(e, t)) : null
+      const entry = tree ? worktreeEntry(tree) : e
+      if (tree) touched = true
+      const key = worktreeEntryKey(entry)
+      if (seen.has(key)) { touched = true; continue }
+      seen.add(key)
+      worktrees.push(entry)
+    }
+    if (!touched) return g
+    changed = true
+    return { ...g, worktrees }
+  })
+  return changed ? next : groups
 }
 
 export function groupIncludesBranch(group, branch) {
@@ -65,7 +115,7 @@ function checkName(config, name, existingName) {
   return String(name).trim()
 }
 
-const copyGroup = g => ({ ...g, repos: [...g.repos], worktrees: [...g.worktrees], branches: g.branches.map(b => ({ ...b })) })
+const copyGroup = g => ({ ...g, repos: [...g.repos], worktrees: g.worktrees.map(e => (typeof e === 'string' ? e : { ...e })), branches: g.branches.map(b => ({ ...b })) })
 
 export function renameGroup(config, oldName, newName) {
   const name = checkName(config, newName, oldName)
@@ -100,7 +150,7 @@ export async function registerRepo(config, path, adapter, { name = null } = {}) 
 }
 
 /**
- * The repositories `group` names (whole, or for a branch it picked) that aren't registered on this
+ * The repositories `group` names (whole, or for a worktree or branch it picked) that aren't registered on this
  * device, in the group's order. Groups sync between devices; registrations don't, so a group made
  * on another machine can name repositories this one hasn't added yet.
  */
@@ -108,7 +158,8 @@ export function unregisteredGroupRepos(config, group) {
   if (!group) return []
   const here = new Set(config.repos.map(r => lower(r.name)))
   const out = []
-  for (const name of [...group.repos, ...group.branches.map(b => b.repo)]) {
+  const fromTrees = group.worktrees.filter(e => e && typeof e === 'object').map(e => e.repo)
+  for (const name of [...group.repos, ...fromTrees, ...group.branches.map(b => b.repo)]) {
     if (!here.has(lower(name)) && !out.some(n => lower(n) === lower(name))) out.push(name)
   }
   return out

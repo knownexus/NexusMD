@@ -3,6 +3,7 @@ import {
   ALL_PROJECTS, findGroup, groupIncludesWorktree, groupIncludesBranch, scopeSnapshot, changeCount,
   uniqueName, groupNameError, renameGroup, duplicateGroup, deleteGroup, registerRepo, unregisterRepo,
   unregisteredGroupRepos, locateRepo, normaliseRemote, recordRemotes,
+  worktreeEntry, entryMatchesWorktree, portableGroups,
 } from './groups.js'
 
 const tree = (repo, path, branch, changes = []) => ({ repo, repoRoot: `C:/repos/${repo}`, path, branch, rebasingBranch: null, changes })
@@ -95,7 +96,35 @@ describe('repo registration', () => {
   it('lists the repositories a group names that are not registered on this device', () => {
     const group = { name: 'G', repos: ['A', 'Gone', 'gone'], worktrees: [], branches: [{ repo: 'B', ref: 'refs/heads/x' }, { repo: 'Other', ref: 'refs/heads/y' }] }
     expect(unregisteredGroupRepos(config, group)).toEqual(['Gone', 'Other'])
+    expect(unregisteredGroupRepos(config, { ...group, worktrees: [{ repo: 'Wt', path: '.' }, 'C:/legacy'] })).toEqual(['Gone', 'Wt', 'Other'])
     expect(unregisteredGroupRepos(config, null)).toEqual([])
+  })
+
+  it('names worktrees by repository and path relative to its root, matching on any machine', () => {
+    const here = { repo: 'A', repoRoot: 'C:/repos/A', path: 'C:\\repos\\A\\feature' }
+    const there = { repo: 'A', repoRoot: '/home/me/src/A', path: '/home/me/src/A/feature' }
+    expect(worktreeEntry(here)).toEqual({ repo: 'A', path: 'feature' })
+    expect(entryMatchesWorktree({ repo: 'A', path: 'feature' }, there)).toBe(true)
+    expect(entryMatchesWorktree({ repo: 'B', path: 'feature' }, there)).toBe(false)
+    expect(worktreeEntry({ repo: 'A', repoRoot: '/s/A/', path: '/s/A' }).path).toBe('.')
+    expect(worktreeEntry({ repo: 'A', repoRoot: '/s/layout', path: '/s/external topic' }).path).toBe('../external topic')
+    expect(worktreeEntry({ repo: 'A', repoRoot: 'C:/repos/A', path: 'c:/Repos/A/x' }).path).toBe('x')
+    expect(worktreeEntry({ repo: 'A', repoRoot: 'C:/repos/A', path: 'D:/wt/x' }).path).toBe('D:/wt/x')
+    // A legacy absolute entry still matches on the machine it was picked on, and only there.
+    expect(entryMatchesWorktree('C:/repos/A/feature', here)).toBe(true)
+    expect(entryMatchesWorktree('C:/repos/A/feature', there)).toBe(false)
+    expect(groupIncludesWorktree({ name: 'G', repos: [], worktrees: [{ repo: 'A', path: 'feature' }], branches: [] }, there)).toBe(true)
+  })
+
+  it('rewrites legacy worktree paths it can match as portable entries, keeping the rest', () => {
+    const groups = [
+      { name: 'G', repos: [], worktrees: ['C:/repos/A/feature', 'C:/elsewhere/x', { repo: 'A', path: 'feature' }], branches: [] },
+      { name: 'H', repos: ['B'], worktrees: [{ repo: 'A', path: '.' }], branches: [] },
+    ]
+    const next = portableGroups(groups, snapshot)
+    expect(next[0].worktrees).toEqual([{ repo: 'A', path: 'feature' }, 'C:/elsewhere/x'])
+    expect(next[1]).toBe(groups[1])
+    expect(portableGroups(next, snapshot)).toBe(next)
   })
 
   it('normalises remote URLs so https, ssh and scp-style forms of one repository compare equal', () => {

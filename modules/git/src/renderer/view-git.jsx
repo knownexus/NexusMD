@@ -17,6 +17,7 @@ import { BranchSwitcher } from './branch-switcher.jsx'
 import { AttentionOverview } from './attention-overview.jsx'
 import { MissingReposNotice } from './missing-repos-notice.jsx'
 import { useRecordRemotes } from './use-record-remotes.js'
+import { usePortableGroups } from './use-portable-groups.js'
 import { allFetchedText } from './fetched-ago.js'
 import { WorktreeDetail } from './worktree-detail.jsx'
 import { WorktreePanel } from './worktree-panel.jsx'
@@ -110,6 +111,7 @@ function GitWorkspace({ adapter, host, active }) {
   const { snapshot, stale, error, loading, refresh, reload } = useGitSnapshot({ adapter, repos: config.repos, enabled: !!gitVersion && !config.unsupported, full: config.view.selected,
     // No polling while hidden; coming back reads once at once (the effect runs again).
     intervalMs: active ? 10000 : null })
+  usePortableGroups(snapshot, stale)
   // A write's result (the commit summary, git's notes, a refusal) goes to the command log, not the Changes pane.
   const toLog = (text, tone) => text.replace(/\r?\n$/, '').split(/\r?\n/).map(t => ({ text: t, tone }))
   const actions = useGitActions({ adapter, registered, reload,
