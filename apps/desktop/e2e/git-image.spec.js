@@ -35,7 +35,7 @@ test('images render in the diff and in the editor window', async () => {
   writeFileSync(join(dir, 'logo.png'), png(16, 12, [0, 0, 255]))
   writeFileSync(join(dir, 'fresh.png'), png(5, 5, [0, 255, 0]))
   const { app, win, close } = await launchApp({
-    seed: { 'profile:git.config': { version: 1, repos: [{ name: 'Work', path: dir }], groups: [], roots: null, dotfiles: null, view: { group: 'All projects', collapsed: [], selected: dir.replace(/\\/g, '/'), split: 0.45, panel: 'changes', list: 'shown' } } },
+    seed: { 'profile:git.local': { repos: [{ name: 'Work', path: dir }], roots: null, dotfiles: null }, 'profile:git.config': { version: 1, repos: [{ name: 'Work', path: dir }], groups: [], roots: null, dotfiles: null, view: { group: 'All projects', collapsed: [], selected: dir.replace(/\\/g, '/'), split: 0.45, panel: 'changes', list: 'shown' } } },
   })
   const size = img => img.evaluate(i => [i.naturalWidth, i.naturalHeight])
   try {

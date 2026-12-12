@@ -77,10 +77,10 @@ export function getGitConfig() {
   try {
     const saved = readJson(KEY()) ?? {}
     if (saved.version != null && saved.version !== 1) return { ...fresh(), unsupported: saved.version }
-    // Before the split every field was in git.config: it stays the source until this device writes git.local.
-    const local = readJson(LOCAL_KEY())
-    const merged = local ? { ...saved, ...Object.fromEntries(LOCAL_FIELDS.map(k => [k, local[k]])) } : saved
-    return normalise(merged)
+    // Paths come only from this device's git.local; a git.config from before the split (or synced from
+    // another machine) may carry paths that mean nothing here, so they are ignored.
+    const local = readJson(LOCAL_KEY()) ?? {}
+    return normalise({ ...saved, ...Object.fromEntries(LOCAL_FIELDS.map(k => [k, local[k]])) })
   } catch {
     return fresh()
   }

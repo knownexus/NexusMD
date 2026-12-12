@@ -131,7 +131,7 @@ test('apps loaded from separate folders still work together: Git opens a file in
   writeFileSync(join(dir, 'README.md'), '# From a split install\n')
   git('add', '.'); git('commit', '-qm', 'init')
   const seed = {
-    'profile:git.config': { version: 1, repos: [{ name: 'Work', path: dir }], groups: [], roots: null, dotfiles: null,
+    'profile:git.local': { repos: [{ name: 'Work', path: dir }], roots: null, dotfiles: null }, 'profile:git.config': { version: 1, repos: [{ name: 'Work', path: dir }], groups: [], roots: null, dotfiles: null,
       view: { group: 'All projects', collapsed: [], selected: dir.replace(/\\/g, '/'), split: 0.45, panel: 'files', list: 'shown' } },
   }
   try {

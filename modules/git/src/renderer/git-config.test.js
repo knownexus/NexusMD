@@ -67,9 +67,8 @@ describe('git config', () => {
   })
 
   it('fills in missing fields of older or partial settings', () => {
-    localStorage.setItem(getProfileKey('git.config'), JSON.stringify({
-      repos: [{ name: 'A', path: 'C:/repos/A' }, { name: 'bad' }], groups: [{ name: 'G', repos: ['A'] }, { nope: 1 }], extra: true,
-    }))
+    localStorage.setItem(getProfileKey('git.local'), JSON.stringify({ repos: [{ name: 'A', path: 'C:/repos/A' }, { name: 'bad' }] }))
+    localStorage.setItem(getProfileKey('git.config'), JSON.stringify({ groups: [{ name: 'G', repos: ['A'] }, { nope: 1 }], extra: true }))
     const cfg = getGitConfig()
     expect(cfg.repos).toEqual([{ name: 'A', path: 'C:/repos/A' }])
     expect(cfg.groups).toEqual([{ name: 'G', repos: ['A'], worktrees: [], branches: [] }])
@@ -131,7 +130,7 @@ describe('git config', () => {
     expect(getGitConfig().view.split).toBe(0.45)
   })
 
-  it('keeps repo paths in git.local and groups in git.config, and still reads an unsplit config', () => {
+  it('keeps repo paths in git.local and groups in git.config, and ignores paths in git.config', () => {
     setGitConfig({ repos: [{ name: 'A', path: 'C:/A' }], roots: ['D:/r'], dotfiles: 'D:/d', groups: [{ name: 'G', repos: ['A'], worktrees: [], branches: [] }] })
     const shared = JSON.parse(localStorage.getItem(getProfileKey('git.config')))
     const local = JSON.parse(localStorage.getItem(getProfileKey('git.local')))
@@ -141,6 +140,6 @@ describe('git config', () => {
     expect(getGitConfig().repos).toEqual([{ name: 'A', path: 'C:/A' }])
     localStorage.clear()
     localStorage.setItem(getProfileKey('git.config'), JSON.stringify({ version: 1, repos: [{ name: 'Old', path: 'C:/Old' }] }))
-    expect(getGitConfig().repos).toEqual([{ name: 'Old', path: 'C:/Old' }])
+    expect(getGitConfig().repos).toEqual([])
   })
 })

@@ -30,7 +30,7 @@ test('the editor, diff and conflict screens open in windows of their own', async
   const dir = makeRepo()
   const slashed = dir.replace(/\\/g, '/')
   const { app, win, close } = await launchApp({
-    seed: { 'profile:git.config': { version: 1, repos: [{ name: 'Work', path: dir }], groups: [], roots: null, dotfiles: null, view: { group: 'All projects', collapsed: [], selected: slashed, split: 0.45, panel: 'changes', list: 'shown' } } },
+    seed: { 'profile:git.local': { repos: [{ name: 'Work', path: dir }], roots: null, dotfiles: null }, 'profile:git.config': { version: 1, repos: [{ name: 'Work', path: dir }], groups: [], roots: null, dotfiles: null, view: { group: 'All projects', collapsed: [], selected: slashed, split: 0.45, panel: 'changes', list: 'shown' } } },
   })
   try {
     await win.locator('button.nav-item', { hasText: 'Git Workspace' }).evaluate(b => b.click())
