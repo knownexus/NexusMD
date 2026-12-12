@@ -84,10 +84,11 @@ export function deleteGroup(config, name) {
 }
 
 /**
- * Registers the repository at `path` under its folder name (suffixed if taken).
+ * Registers the repository at `path` under its folder name (suffixed if taken), or under `name` when
+ * given (also suffixed if taken): Locate passes the name a synced group knows the repository by.
  * Refuses a second registration of the same repository, compared by git common dir.
  */
-export async function registerRepo(config, path, adapter) {
+export async function registerRepo(config, path, adapter, { name = null } = {}) {
   const { commonDir } = await adapter.resolve(path)
   for (const repo of config.repos) {
     let other = null
@@ -95,7 +96,31 @@ export async function registerRepo(config, path, adapter) {
     if (other && samePath(other, commonDir)) throw new Error(`That repository is already registered as ${repo.name}`)
   }
   const folder = String(path).replace(/[\\/]+$/, '').split(/[\\/]/).pop()
-  return { ...config, repos: [...config.repos, { name: uniqueName(folder, config.repos.map(r => r.name)), path }] }
+  return { ...config, repos: [...config.repos, { name: uniqueName(name || folder, config.repos.map(r => r.name)), path }] }
+}
+
+/**
+ * The repositories `group` names (whole, or for a branch it picked) that aren't registered on this
+ * device, in the group's order. Groups sync between devices; registrations don't, so a group made
+ * on another machine can name repositories this one hasn't added yet.
+ */
+export function unregisteredGroupRepos(config, group) {
+  if (!group) return []
+  const here = new Set(config.repos.map(r => lower(r.name)))
+  const out = []
+  for (const name of [...group.repos, ...group.branches.map(b => b.repo)]) {
+    if (!here.has(lower(name)) && !out.some(n => lower(n) === lower(name))) out.push(name)
+  }
+  return out
+}
+
+/**
+ * Where to register a repository a group names: the folder found in the search folders whose
+ * name matches (ignoring case) and that isn't registered yet, or null.
+ * `found` is the git adapter's discover() result.
+ */
+export function locateRepo(found, name) {
+  return (found || []).find(r => !r.registeredAs && lower(r.name) === lower(name)) ?? null
 }
 
 /** Removes a registration only; repository files and saved group entries are untouched. */

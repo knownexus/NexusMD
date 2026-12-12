@@ -13,6 +13,7 @@ export { loadSnapshot, refreshRepos, applyStatus, worktreeSummary, sourceName } 
 export {
   ALL_PROJECTS, LEGACY_ALL_PROJECTS, findGroup, groupIncludesWorktree, groupIncludesBranch, scopeSnapshot, changeCount,
   uniqueName, groupNameError, renameGroup, duplicateGroup, deleteGroup, registerRepo, unregisterRepo,
+  unregisteredGroupRepos, locateRepo,
 } from './groups.js'
 
 export { GroupDraft } from './group-draft.js'

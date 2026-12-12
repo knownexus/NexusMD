@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   ALL_PROJECTS, findGroup, groupIncludesWorktree, groupIncludesBranch, scopeSnapshot, changeCount,
   uniqueName, groupNameError, renameGroup, duplicateGroup, deleteGroup, registerRepo, unregisterRepo,
+  unregisteredGroupRepos, locateRepo,
 } from './groups.js'
 
 const tree = (repo, path, branch, changes = []) => ({ repo, repoRoot: `C:/repos/${repo}`, path, branch, rebasingBranch: null, changes })
@@ -83,6 +84,25 @@ describe('repo registration', () => {
     expect(next.repos.at(-1)).toEqual({ name: 'a 2', path: 'D:\\src\\a\\' })
     await expect(registerRepo(config, 'D:/src/a-clone', { resolve: async dir => ({ commonDir: dir.includes('clone') ? 'c:/repos/a/.git/' : 'C:/repos/A/.git' }) }))
       .rejects.toThrow('That repository is already registered as A')
+  })
+
+  it('registers under a given name when Locate passes the one a group uses', async () => {
+    const adapter = { resolve: vi.fn(async dir => ({ commonDir: `${dir}/.git` })) }
+    const next = await registerRepo(config, '/home/me/repos/api-server', adapter, { name: 'Api' })
+    expect(next.repos.at(-1)).toEqual({ name: 'Api', path: '/home/me/repos/api-server' })
+  })
+
+  it('lists the repositories a group names that are not registered on this device', () => {
+    const group = { name: 'G', repos: ['A', 'Gone', 'gone'], worktrees: [], branches: [{ repo: 'B', ref: 'refs/heads/x' }, { repo: 'Other', ref: 'refs/heads/y' }] }
+    expect(unregisteredGroupRepos(config, group)).toEqual(['Gone', 'Other'])
+    expect(unregisteredGroupRepos(config, null)).toEqual([])
+  })
+
+  it('locates a repository by folder name among the unregistered ones found', () => {
+    const found = [{ name: 'api', path: '/r/api', registeredAs: 'api' }, { name: 'API', path: '/s/API', registeredAs: null }]
+    expect(locateRepo(found, 'Api')).toEqual(found[1])
+    expect(locateRepo(found, 'web')).toBeNull()
+    expect(locateRepo(null, 'Api')).toBeNull()
   })
 
   it('unregisters by name and leaves groups untouched', () => {
