@@ -4,8 +4,10 @@
 // name in the search folders, else one the user picks. It's registered under the group's name for
 // it, so the group shows it straight away.
 import React from 'react'
-import { registerRepo, locateRepo } from '@nexusmd/core'
+import { registerRepo, locateRepo, rendererLog, ignore } from '@nexusmd/core'
 import { getGitConfig, setGitConfig } from './git-config.js'
+
+const log = rendererLog('git', 'locate')
 
 const IPC_PREFIX = /^Error invoking remote method '[^']*': (Error: )?/
 const cleanError = e => String(e?.message ?? e).replace(IPC_PREFIX, '')
@@ -43,6 +45,7 @@ export function MissingReposNotice({ names, adapter, picker, roots }) {
       setGitConfig({ repos: next.repos })
       setMessage({ ok: true, text: `Added ${name} from ${picked ? 'the folder you chose' : dir}` })
     } catch (e) {
+      ignore(log, 'the failure is shown beside the Locate buttons', e, 'debug')
       setMessage({ ok: false, text: cleanError(e) })
     } finally {
       busyRef.current = false
