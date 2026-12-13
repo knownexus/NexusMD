@@ -159,7 +159,7 @@ describe('GithubRepoPane', () => {
         requestGithubView(view({ branch: 'old' }))
         pane(client)
         expect((await screen.findByRole('treeitem', { name: /a\.js/ })).getAttribute('aria-selected')).toBe('true')
-        expect(screen.getByRole('button', { name: /^⑂ old/ })).toBeTruthy()
+        expect(await screen.findByRole('button', { name: /^⑂ old/ })).toBeTruthy()
       })
       it('is heard by a pane that is already showing another tab', async () => {
         pane(repoClient())
