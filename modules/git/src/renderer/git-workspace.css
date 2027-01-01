@@ -711,6 +711,16 @@
 .nx-gw-fx[data-tree="closed"] { grid-template-columns: 40px minmax(0, 1fr); }
 .nx-gw-fx[data-rail][data-tree="closed"] { grid-template-columns: 40px minmax(0, 1fr) min(var(--gw-rail, 290px), 30%); }
 .nx-gw-fx-strip { border-left: 0; border-right: 1px solid var(--border); }
+/* In a narrow pane of the desktop's split the panel goes under the file, which needs the width. */
+@container nx-pane (max-width: 720px) {
+  .nx-gw-fx[data-rail] { grid-template-columns: min(var(--gw-fx, 300px), 35%) 6px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .nx-gw-fx[data-rail][data-tree="closed"] { grid-template-columns: 40px minmax(0, 1fr); }
+  .nx-gw-fx[data-rail] > .nx-gw-fx-side, .nx-gw-fx[data-rail] > .nx-gw-fx-strip, .nx-gw-fx[data-rail] > .nx-gw-fx-resizer { grid-row: 1 / -1; }
+  .nx-gw-fx[data-rail] > .nx-rail, .nx-gw-fx[data-rail] > .nx-rail-strip:not(.nx-gw-fx-strip) { grid-column: -2 / -1; grid-row: 2; width: auto; border-left: 0; border-top: 1px solid var(--border); }
+  .nx-gw-fx[data-rail] > .nx-rail { max-height: 220px; overflow: auto; }
+  .nx-gw-fx[data-rail] > .nx-rail-strip:not(.nx-gw-fx-strip) { flex-direction: row; padding: 8px 12px; }
+  .nx-gw-fx[data-rail] > .nx-rail-strip:not(.nx-gw-fx-strip) > .nx-rail-strip-label { writing-mode: horizontal-tb; transform: none; }
+}
 /* The list's messages, over the preview while the list is hidden. */
 .nx-gw-fx-notes { flex: none; display: grid; gap: 8px; padding: 10px 12px; }
 /* The icons are drawn for a right-hand panel; this one is on the left. */

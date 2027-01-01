@@ -1203,11 +1203,11 @@ function MarkdownViewer({ openNewest = false, openDocId = null, source = null, o
     border:        "1px solid var(--border)",
     borderRadius:  "var(--radius)",
     overflow:      "hidden",
-    minWidth:      220,
+    minWidth:      "min(220px, 42%)", // both fit in a narrow pane
     ...(view === "preview" || view === "compare"
       ? { display: "none" }
       : editorWidth !== null
-        ? { flex: "none", width: editorWidth }
+        ? { flex: "0 1 auto", width: editorWidth } // gives way when the pane is made narrower
         : { flex: 1 }),
   };
 
@@ -1218,7 +1218,7 @@ function MarkdownViewer({ openNewest = false, openDocId = null, source = null, o
     border:        "1px solid var(--border)",
     borderRadius:  "var(--radius)",
     overflow:      "hidden",
-    minWidth:      220,
+    minWidth:      "min(220px, 42%)", // both fit in a narrow pane
     flex:          1,
     position:      "relative",
     ...(view === "editor" ? { display: "none" } : {}),
@@ -1717,10 +1717,12 @@ export { MarkdownViewer };
 function PaneHeader({ label, children }) {
   return (
     <div style={{
-      height:       32,
+      minHeight:    32,
+      boxSizing:    "border-box",
       display:      "flex",
+      flexWrap:     "wrap", // in a narrow pane
       alignItems:   "center",
-      gap:          10,
+      gap:          "0 10px",
       padding:      "0 14px",
       background:   "var(--surface-2)",
       borderBottom: "1px solid var(--border)",

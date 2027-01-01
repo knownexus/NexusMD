@@ -516,7 +516,7 @@ export function DesktopSettings({ tweaks, setTweak, nav, defaultNavOrder, active
   }, [])
 
   return (
-    <div style={{ display: 'flex', height: '100%' }}>
+    <div className="settings-layout" style={{ display: 'flex', height: '100%' }}>
       <nav style={{
         width: 160, flexShrink: 0,
         display: 'flex', flexDirection: 'column', gap: 2,
