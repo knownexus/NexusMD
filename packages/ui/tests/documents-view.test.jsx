@@ -279,3 +279,10 @@ describe('Pin to Home from the Documents page', () => {
     expect(queryByRole('button', { name: 'Pin' })).toBeNull()
   })
 })
+
+describe('the Documents tools', () => {
+  it('has HTML after Markdown', () => {
+    const { getAllByRole } = renderDocuments()
+    expect(getAllByRole('tab').map(t => t.textContent)).toEqual(['Markdown', 'HTML', 'JSON Editor', 'Regex Tester'])
+  })
+})

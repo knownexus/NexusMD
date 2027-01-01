@@ -35,6 +35,7 @@ vi.mock('@nexusmd/ui', () => ({
   ),
   VsProfiles: () => <div data-testid="vs-profiles">VsProfiles</div>,
   useAccount: () => ({ sync: null }),
+  linkedHtmlFile: { unsavedName: () => null },
   takePendingSettingsTab: () => null,
   SettingsCollapseControls: () => <div data-testid="collapse-controls" />,
   OPEN_SETTINGS_EVENT: 'nexusmd:open-settings',

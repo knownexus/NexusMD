@@ -143,6 +143,19 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
     setSaveStatus('')
   }
 
+  // Saves content that arrived whole (an imported file) as a document of its own, and opens it.
+  function addDoc(text, name = null) {
+    clearTimeout(saveTimerRef.current)
+    clearTimeout(createDocTimerRef.current)
+    const entry = { id: generateId(), name, autoName: extractAutoName(text), content: text, createdAt: Date.now(), updatedAt: Date.now() }
+    isLoadingDoc.current = true
+    setExternalSource(null)
+    setDocs(prev => [...prev, entry])
+    setCurrentDocId(entry.id)
+    setContent(text)
+    setSaveStatus('')
+  }
+
   function deleteDoc(id) {
     setDocs(prev => prev.filter(d => d.id !== id))
     if (currentDocId === id) {
@@ -168,5 +181,5 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
 
   const hasUnsavedContent = !externalSource?.path && !currentDocId && !isEmpty(content)
 
-  return { content, setContent, docs, currentDocId, saveStatus, externalSource, hasUnsavedContent, openDoc, newDoc, deleteDoc, duplicateDoc, renameDoc }
+  return { content, setContent, docs, currentDocId, saveStatus, externalSource, hasUnsavedContent, openDoc, newDoc, addDoc, deleteDoc, duplicateDoc, renameDoc }
 }

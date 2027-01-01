@@ -7,10 +7,10 @@ const path = require('path');
 function register(ipcMain, getMainWindow) {
   ipcMain.handle('picker:pickFile', async (_e, filter) => {
     const win = getMainWindow();
-    const ext = filter?.ext;
+    const ext = filter?.ext; // one extension, or several with commas
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       properties: ['openFile'],
-      ...(ext ? { filters: [{ name: 'Files', extensions: [ext.replace(/^\./, '')] }] } : {}),
+      ...(ext ? { filters: [{ name: 'Files', extensions: ext.split(',').map(e => e.trim().replace(/^\./, '')) }] } : {}),
     });
     if (canceled || !filePaths.length) return null;
     const filePath = filePaths[0];

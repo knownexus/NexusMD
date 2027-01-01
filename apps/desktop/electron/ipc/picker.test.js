@@ -45,6 +45,14 @@ describe('picker:pickFile', () => {
   })
 })
 
+describe('picker:pickFile with a type', () => {
+  it('offers every extension it was given', async () => {
+    dialog.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] })
+    await handlers['picker:pickFile'](null, { ext: 'html,.htm', pathOnly: true })
+    expect(dialog.showOpenDialog.mock.calls.at(-1)[1].filters).toEqual([{ name: 'Files', extensions: ['html', 'htm'] }])
+  })
+})
+
 describe('picker:saveFile', () => {
   it('writes the file and answers true', async () => {
     const target = path.join(dir, 'backup.nmdprofile')

@@ -152,6 +152,7 @@ export function createEditorStore({ api, storage = null, recentKey = 'nexusmd.ed
         remember('files', path)
         return true
       } catch (e) {
+        log.warn('a new file could not be saved', e)
         if (find(id)) patchDoc(id, { saving: false, error: ipcMessage(e) || 'Save failed.' })
         return false
       }
