@@ -254,6 +254,35 @@ test('Git in a 400px pane keeps its command line and has no sideways scrolling',
   }
 })
 
+// Simulated mouse events reach the page even where the system would take them to drag the window, so ask the page itself: the
+// areas apply in page order, the last one covering a point deciding.
+const dragsWindow = (win, points) => win.evaluate(at => {
+  const areas = [...document.querySelectorAll('*')].map(el => [getComputedStyle(el).getPropertyValue('-webkit-app-region'), el.getBoundingClientRect()]).filter(([kind, r]) => kind !== 'none' && r.width)
+  return at.map(([x, y]) => areas.filter(([, r]) => x >= r.left && x < r.right && y >= r.top && y < r.bottom).at(-1)?.[0] === 'drag')
+}, points)
+
+test('the mouse works all over a tab menu, and a press anywhere else closes it', async () => {
+  const { win, close } = await start({ 'profile:tabs': { open: ['dashboard', 'markdown'], current: 'markdown' } })
+  try {
+    const header = [700, 80]
+    expect(await dragsWindow(win, [header])).toEqual([true])
+    await tab(win, 'Dashboard').click({ button: 'right' })
+    const points = []
+    for (const item of await win.getByRole('menuitem').all()) {
+      const b = await item.boundingBox()
+      points.push([b.x + 3, b.y + 2], [b.x + b.width / 2, b.y + b.height / 2], [b.x + b.width - 3, b.y + b.height - 2])
+    }
+    expect(points).toHaveLength(6)
+    expect(await dragsWindow(win, [...points, header])).toEqual(Array(7).fill(false))
+    await win.mouse.click(...header)
+    await expect(win.getByRole('menu')).toHaveCount(0)
+    expect(await dragsWindow(win, [header])).toEqual([true])
+    await tab(win, 'Dashboard').click({ button: 'right' })
+    await win.getByRole('menuitem', { name: 'Open beside' }).click()
+    await expect(divider(win)).toBeVisible()
+  } finally { await close() }
+})
+
 test('no screen has controls out of reach in a 400px pane', async () => {
   test.setTimeout(60_000)
   const { win, close } = await start(split('dashboard', 'editor', 'dashboard', { ratio: 0.1 }))
