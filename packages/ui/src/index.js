@@ -111,6 +111,7 @@ export { JsonNodeSheet } from './json-tree-ui.jsx'
 export { MarkdownDiff } from './md-extras-ui.jsx'
 export { RegexTesterView } from './views/view-regex-tester.jsx'
 export { DocumentsView } from './views/view-documents.jsx'
+export { linkedHtmlFile } from './views/linked-html-file.js'
 export { HtmlPreview } from './views/html-preview.jsx'
 
 // Shared, platform-agnostic views (data + actions via props / useNexusData).
