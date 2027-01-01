@@ -64,7 +64,7 @@ function useConfigured() {
     || (() => { try { return isAdoConfigured() || isJiraActive() || isGithubConfigured() } catch { return false } })()
 }
 
-export function DashboardApp({ host, tweaks, setTweak }) {
+export function DashboardApp({ host, tweaks, setTweak, active = true }) {
   const { data } = useNexusData()
   const { openItem, openPR, newItemIds } = useWork()
   const configured = useConfigured()
@@ -98,7 +98,7 @@ export function DashboardApp({ host, tweaks, setTweak }) {
       setHiddenParts={arr => setTweak('dashHiddenParts', arr)}
       // One grid for the built-in cards and the added widgets, each moved and resized, a layout per screen.
       renderWidgets={(cards, { hidden } = {}) => (
-        <HomeWidgets host={host} tweaks={tweaks} setTweak={setTweak} team={effectiveTeam} needsMeCriteria={needsMeCriteria}
+        <HomeWidgets active={active} host={host} tweaks={tweaks} setTweak={setTweak} team={effectiveTeam} needsMeCriteria={needsMeCriteria}
           cards={cards} hidden={hidden} widgetWidths={widgetWidths} widgetHeights={widgetHeights} />
       )}
     />

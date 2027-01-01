@@ -135,6 +135,17 @@ describe('GitCommandLine aliases', () => {
     expect(onRun).toHaveBeenCalledWith(['co', 'feature/x'], co)
   })
 
+  it('closes the alias menu when its screen is hidden', async () => {
+    const aliases = { git: [co], shell: [] }
+    const ui = (visible) => <GitCommandLine path="C:/repos/A" onRun={() => {}} loadAliases={load} visible={visible} />
+    const load = async () => aliases
+    const { rerender } = render(ui(true))
+    fireEvent.click(await screen.findByRole('button', { name: /^Aliases 1/ }))
+    expect(screen.getByRole('menu', { name: 'My aliases' })).toBeTruthy()
+    rerender(ui(false))
+    expect(screen.queryByRole('menu', { name: 'My aliases' })).toBeNull()
+  })
+
   it('lists DotFiles shortcuts and git aliases; picking one fills it in', async () => {
     const { input } = await showAliases({ git: [co], shell: [ga, uncommit] })
     fireEvent.click(screen.getByRole('button', { name: 'Aliases 3 ▴' }))

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { renderHook, act, cleanup, waitFor } from '@testing-library/react'
-import { useDevenvQuery } from './use-devenv-query.js'
+import React from 'react'
+import { useDevenvQuery, ScreenVisibleContext } from './use-devenv-query.js'
 
 afterEach(cleanup)
 const CFG = { root: 'C:\\repos\\dev-environment', pwsh: 'pwsh', profile: '' }
@@ -38,5 +39,22 @@ describe('useDevenvQuery', () => {
     rerender({ s: 'running' })
     rerender({ s: 'done' })
     await waitFor(() => expect(adapter.query).toHaveBeenCalledTimes(2))
+  })
+
+  it('does not poll while its screen is hidden, and loads once when shown', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const adapter = { query: vi.fn(async () => ({ code: 0, results: [{ kind: 'builds' }], stderr: '' })) }
+    let visible = true
+    const wrapper = ({ children }) => React.createElement(ScreenVisibleContext.Provider, { value: visible }, children)
+    const { rerender, result } = renderHook(() => useDevenvQuery({ adapter, config: CFG, argv: ARGV, kind: 'builds', normalise: x => x, runStatus: 'idle', intervalMs: 1000 }), { wrapper })
+    await waitFor(() => expect(result.current.data).toBeTruthy())
+    visible = false; rerender()
+    adapter.query.mockClear()
+    await act(async () => { vi.advanceTimersByTime(10000) })
+    expect(adapter.query).not.toHaveBeenCalled()
+    visible = true; rerender()
+    expect(adapter.query).toHaveBeenCalledTimes(1)
+    expect(result.current.loading).toBe(false)
+    vi.useRealTimers()
   })
 })

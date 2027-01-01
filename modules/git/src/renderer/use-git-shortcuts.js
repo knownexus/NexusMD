@@ -1,8 +1,7 @@
 import React from 'react'
+import { overlayOpen } from './overlay-open.js'
 
 const typing = el => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
-// A dialog, the branch or file palette, or an open menu owns the keyboard while it's showing.
-const overlayOpen = () => !!document.querySelector('[role="dialog"], [aria-modal="true"], [role="menu"]')
 
 /**
  * Git Workspace keys. handlers (all optional):

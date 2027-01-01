@@ -65,9 +65,12 @@ function navTo(page, filter) {
 
 // The shared sheet in a full-window overlay: its veil fills the nearest positioned box, which on desktop
 // is this one (see .m-sheet-overlay in @nexusmd/ui's mobile-parts.css), centred over the whole window.
+// Not shown while the Dashboard is kept open behind another screen.
+const ActiveContext = React.createContext(true)
 function OverlaySheet(props) {
+  const active = React.useContext(ActiveContext)
   if (!props.open) return null
-  return createPortal(<div className="m-sheet-overlay"><Sheet {...props} /></div>, document.body)
+  return createPortal(<div className="m-sheet-overlay" style={active ? undefined : { display: 'none' }}><Sheet {...props} /></div>, document.body)
 }
 
 const listsStore = () => ({ storage: localStorage, getProfileKey, namespace: 'nexusmd' })
@@ -81,7 +84,7 @@ const NO_SIZES = {}
 
 export function HomeWidgets({
   host, tweaks = {}, setTweak, team = NO_TEAM, needsMeCriteria = DEFAULT_CRITERIA,
-  cards = NO_CARDS, hidden = NO_CARDS, widgetWidths = NO_SIZES, widgetHeights = NO_SIZES, gridWidth,
+  cards = NO_CARDS, hidden = NO_CARDS, widgetWidths = NO_SIZES, widgetHeights = NO_SIZES, gridWidth, active = true,
 }) {
   const { data = {} } = useNexusData() || {}
   const { openItem, openPR } = useWork()
@@ -209,11 +212,13 @@ export function HomeWidgets({
             </button>
           )} />
       )}
+      <ActiveContext.Provider value={active}>
       <WidgetSheet open={!!sheet} widget={sheet?.widget || null} offScreens={offScreens} Sheet={OverlaySheet} showWidth={false}
         targetSources={targetSources.length ? targetSources : undefined}
         onClose={() => setSheet(null)}
         onSave={w => { save(newWidgetsAfterSave(widgets, w)); setSheet(null) }}
         onRemove={w => { save(widgets.filter(x => x.id !== w.id)); setSheet(null) }} />
+      </ActiveContext.Provider>
     </div>
   )
 }

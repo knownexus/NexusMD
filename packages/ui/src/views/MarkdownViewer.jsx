@@ -635,7 +635,7 @@ function FormatMenu({ onInsert, onPin }) {
 // `source` may carry the tab's own state (`dirty`, `conflict`, `missing`); the viewer reports edits and saves back through
 // `onSourceChange({ text?, stamp?, dirty? })` so the tab keeps them while another is shown, and asks for a disk change to be
 // taken (`onReloadFromDisk`) or set aside (`onKeepMine`).
-function MarkdownViewer({ openNewest = false, openDocId = null, source = null, onSourceChange = null, onReloadFromDisk = null, onKeepMine = null }) {
+function MarkdownViewer({ openNewest = false, openDocId = null, source = null, onSourceChange = null, onReloadFromDisk = null, onKeepMine = null, active = true }) {
   // Documents and learning state belong to the active profile.
   const { getProfileKey } = useNexusData();
   const KEYS = React.useMemo(() => ({
@@ -993,6 +993,7 @@ function MarkdownViewer({ openNewest = false, openDocId = null, source = null, o
 
   // Drag-and-drop on the whole window
   useEffectMD(() => {
+    if (!active) { setDragOver(false); return undefined; }
     const onDragOver = (e) => { e.preventDefault(); setDragOver(true); };
     const onDragLeave = (e) => {
       if (!e.relatedTarget || e.relatedTarget === document.documentElement) setDragOver(false);
@@ -1011,10 +1012,11 @@ function MarkdownViewer({ openNewest = false, openDocId = null, source = null, o
       document.removeEventListener("dragleave", onDragLeave);
       document.removeEventListener("drop", onDrop);
     };
-  }, [loadFile]);
+  }, [loadFile, active]);
 
   // Global paste when editor not focused
   useEffectMD(() => {
+    if (!active) return undefined;
     const onPaste = (e) => {
       if (document.activeElement === editorRef.current) return;
       // A paste into any other field (the find bar, a modal's name box) belongs to that field, not to the page.
@@ -1030,7 +1032,7 @@ function MarkdownViewer({ openNewest = false, openDocId = null, source = null, o
     };
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
-  }, []);
+  }, [active]);
 
   // Drag-handle resize
   const onMouseDownHandle = useCallbackMD((e) => {

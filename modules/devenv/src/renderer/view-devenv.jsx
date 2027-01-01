@@ -1,6 +1,7 @@
 import React from 'react'
 import { useDevenvRunContext } from './devenv-run-context.jsx'
 import { DevenvDashboard } from './devenv-dashboard.jsx'
+import { ScreenVisibleContext } from './use-devenv-query.js'
 import '@nexusmd/editor-kit/devenv-git.css'
 
 // A run started before the window reloaded can't be watched or answered any more (its
@@ -19,14 +20,16 @@ function LeftoverRunsBanner({ leftover }) {
 
 // The tabs from the spec (docs/superpowers/specs/2026-10-08-devenv-module-design.md) are now
 // dashboard tiles; the detailed screens open from each tile.
-export function DevenvView({ adapters }) {
+export function DevenvView({ adapters, active = true, visible = active }) {
   const adapter = adapters.devenv
   const run = useDevenvRunContext()
   if (!adapter?.isAvailable() || !run) return <div className="nx-empty" style={{ padding: 16 }}>Dev Environment needs the desktop app.</div>
   return (
+    <ScreenVisibleContext.Provider value={visible}>
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <LeftoverRunsBanner leftover={run.leftover} />
       <DevenvDashboard adapter={adapter} picker={adapters.picker} />
     </div>
+    </ScreenVisibleContext.Provider>
   )
 }

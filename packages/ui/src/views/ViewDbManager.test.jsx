@@ -2409,6 +2409,21 @@ describe('ViewDbManager — structure and foreign keys', () => {
     await waitFor(() => expect(adapters.dbManager.getRows).toHaveBeenCalledWith('sqlite', expect.anything(), 'staff'))
   })
 
+  it('a dialog left open in a hidden screen does not stop the keys, a visible one does', async () => {
+    await openUatPatients()
+    const other = document.createElement('div')
+    other.innerHTML = '<div role="dialog">Git</div>'
+    document.body.appendChild(other)
+    onTestFinished(() => other.remove())
+    const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}])
+    onTestFinished(() => rects.mockRestore())
+    fireEvent.keyDown(window, { key: 's' })
+    expect(screen.queryByRole('tab', { name: 'Structure', selected: true })).toBeNull()
+    other.style.display = 'none'
+    fireEvent.keyDown(window, { key: 's' })
+    expect(screen.getByRole('tab', { name: 'Structure', selected: true })).toBeTruthy()
+  })
+
   it('reads the structure again on refresh', async () => {
     await openUatPatients()
     await waitFor(() => expect(adapters.dbManager.getStructure).toHaveBeenCalledTimes(1))

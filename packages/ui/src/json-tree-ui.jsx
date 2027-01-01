@@ -19,7 +19,7 @@ const pathId = (p) => p.join('\u0001');
  * @param {Function} props.onClose
  * @param {Function} props.onApply     (nextData, message) once a change is accepted
  */
-export function JsonNodeSheet({ data, path, startAdding = false, overlay = false, onClose, onApply }) {
+export function JsonNodeSheet({ data, path, startAdding = false, overlay = false, hidden = false, onClose, onApply }) {
   const open = !!path;
   const node = open ? getAtPath(data, path) : undefined;
   const parent = open && path.length ? getAtPath(data, path.slice(0, -1)) : null;
@@ -129,5 +129,5 @@ export function JsonNodeSheet({ data, path, startAdding = false, overlay = false
       {error && <div className="m-error" role="alert" style={{ marginTop: 10 }}>{error}</div>}
     </Sheet>
   );
-  return overlay ? createPortal(<div className="m-sheet-overlay">{sheet}</div>, document.body) : sheet;
+  return overlay ? createPortal(<div className="m-sheet-overlay" style={hidden ? { display: 'none' } : undefined}>{sheet}</div>, document.body) : sheet;
 }

@@ -40,7 +40,8 @@ const ROW = {
  * `lead` (the dock's "Output ▴" chip), the field (its title says where commands run), the quick chips and
  * the aliases menu. `lead` goes first.
  */
-export function GitCommandLine({ path, onRun, disabled = false, loadAliases = null, lead = null }) {
+// `visible` is false while its screen is hidden: the alias menu, drawn over the whole window, closes then.
+export function GitCommandLine({ visible = true, path, onRun, disabled = false, loadAliases = null, lead = null }) {
   const [value, setValue] = React.useState('')
   const [aliases, setAliases] = React.useState(NO_ALIASES)
   // The open menu's fixed position, or null. It's drawn on document.body so the panel's overflow can't clip it.
@@ -102,6 +103,7 @@ export function GitCommandLine({ path, onRun, disabled = false, loadAliases = nu
       window.removeEventListener('resize', close)
     }
   }, [aliasMenu])
+  React.useEffect(() => { if (!visible) setAliasMenu(null) }, [visible])
   const fill = text => {
     setAliasMenu(null)
     setValue(text)

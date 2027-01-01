@@ -310,6 +310,19 @@ describe('ViewGit while another screen is shown (active = false)', () => {
     expect(screen.getByRole('combobox', { name: 'Branch name' })).toBeTruthy()
   })
 
+  it('keeps polling while visible even when not in use', async () => {
+    configure()
+    const git = adapter()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    try {
+      render(<ViewGit adapters={{ git }} active={false} visible />)
+      await act(() => vi.advanceTimersByTimeAsync(100))
+      const settled = git.status.mock.calls.length
+      await act(() => vi.advanceTimersByTimeAsync(60_000))
+      expect(git.status.mock.calls.length).toBeGreaterThan(settled)
+    } finally { vi.useRealTimers() }
+  })
+
   it('stops polling git while hidden, and reads again as soon as it is shown', async () => {
     configure()
     const git = adapter()

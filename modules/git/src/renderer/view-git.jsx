@@ -58,13 +58,14 @@ function readAt(iso) {
 }
 
 // `active` is false while another screen is in front (the shell keeps this one mounted, hidden, so what was open is still there on return).
-export function ViewGit({ adapters, host = null, active = true }) {
+// `visible` is true while it is on screen, in use or not: it keeps reading git, but leaves the keys alone.
+export function ViewGit({ adapters, host = null, active = true, visible = active }) {
   const adapter = adapters?.git
   if (!adapter?.isAvailable()) return <div className="nx-empty" style={{ padding: 16 }}>Git Workspace needs the desktop app.</div>
-  return <GitWorkspace adapter={adapter} host={host} active={active} />
+  return <GitWorkspace adapter={adapter} host={host} active={active} visible={visible} />
 }
 
-function GitWorkspace({ adapter, host, active }) {
+function GitWorkspace({ adapter, host, active, visible }) {
   const config = useGitConfig()
   const missing = usePathsMissing(config.repos.map(r => r.path))
   const registered = React.useMemo(() => config.repos.map(r => r.path), [config.repos])
@@ -110,7 +111,7 @@ function GitWorkspace({ adapter, host, active }) {
   }, [adapter])
   const { snapshot, stale, error, loading, refresh, reload } = useGitSnapshot({ adapter, repos: config.repos, enabled: !!gitVersion && !config.unsupported, full: config.view.selected,
     // No polling while hidden; coming back reads once at once (the effect runs again).
-    intervalMs: active ? 10000 : null })
+    intervalMs: visible ? 10000 : null })
   usePortableGroups(snapshot, stale)
   // A write's result (the commit summary, git's notes, a refusal) goes to the command log, not the Changes pane.
   const toLog = (text, tone) => text.replace(/\r?\n$/, '').split(/\r?\n/).map(t => ({ text: t, tone }))
@@ -409,7 +410,7 @@ function GitWorkspace({ adapter, host, active }) {
                 onOpen={openTree} onAction={overviewAction} onPullAll={pullAll}
                 onCommitAcross={() => openCommit(commitTargets(scoped.worktrees, null).filter(t => !t.unavailable).map(t => t.id))} />
             )}
-          <CommandDock adapter={adapter} tree={selectedTree ?? null} registered={registered} lines={cmdLines} running={cmdRunning}
+          <CommandDock visible={visible} adapter={adapter} tree={selectedTree ?? null} registered={registered} lines={cmdLines} running={cmdRunning}
             activity={sync.activity} onClear={() => setCmdLines([])} onClearActivity={sync.clearActivity} onRetry={sync.retryFailed}
             busy={!!cmdRunning || (!!selectedTree && !!actions.busy[selectedTree.path])} onRun={exec} />
         </aside>
@@ -490,13 +491,13 @@ function BranchHistory({ adapter, branch, repos, worktrees, registered, split, o
 
 // The command line docked at the bottom of the details, with this session's output and activity
 // floating above it. With no worktree selected only the output's chip shows, when there is any.
-function CommandDock({ adapter, tree, registered, lines, running, activity, onClear, onClearActivity, onRetry, busy, onRun }) {
+function CommandDock({ visible, adapter, tree, registered, lines, running, activity, onClear, onClearActivity, onRetry, busy, onRun }) {
   const repo = tree ? { name: tree.repo, path: tree.repoRoot } : null
   const loadAliases = useCommandAliases(adapter, repo, tree?.path ?? null, registered)
   return (
     <OutputConsole lines={lines} running={running} activity={activityRows(activity)} onClear={onClear} onClearActivity={onClearActivity} onRetry={onRetry}>
       {tree ? chip => (
-        <GitCommandLine path={tree.path} disabled={busy} onRun={(argv, alias) => onRun(tree, argv, alias)} loadAliases={loadAliases} lead={chip} />
+        <GitCommandLine visible={visible} path={tree.path} disabled={busy} onRun={(argv, alias) => onRun(tree, argv, alias)} loadAliases={loadAliases} lead={chip} />
       ) : null}
     </OutputConsole>
   )

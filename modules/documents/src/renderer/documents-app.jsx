@@ -7,7 +7,7 @@ import { openedFiles } from './opened.js'
 // A Markdown file that comes with a path is a tab instead (see opened.js): files opened together sit side by side, each keeps its
 // own edits, and the screen is not started again as they come and go.
 // A Home shortcut to a saved document does the same on that document.
-export function DocumentsApp() {
+export function DocumentsApp({ active = true }) {
   const { count, tool, docId, source = null, tabs = [], activePath = null, viewing } = React.useSyncExternalStore(openedFiles.subscribe, openedFiles.getSnapshot)
   const closeTab = (path) => {
     const tab = tabs.find(t => t.path === path)
@@ -15,7 +15,7 @@ export function DocumentsApp() {
     openedFiles.close(path)
   }
   const view = (
-    <DocumentsView key={tabs.length && viewing === 'tab' ? 'tabs' : count} opened={count} openedTool={tool} openedSource={source} openDocId={docId}
+    <DocumentsView active={active} key={tabs.length && viewing === 'tab' ? 'tabs' : count} opened={count} openedTool={tool} openedSource={source} openDocId={docId}
       onSourceChange={(patch, path) => openedFiles.update(path, patch)}
       onReloadFromDisk={() => activePath && openedFiles.reloadFromDisk(activePath)}
       onKeepMine={() => activePath && openedFiles.keepMine(activePath)} />

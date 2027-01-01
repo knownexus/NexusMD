@@ -214,7 +214,12 @@ const describeRisks = sql => stripSqlComments(sql).split(';').map(s => s.trim())
 const MUTATING_SQL = /^\s*(insert|update|delete|merge|drop|truncate|alter|create)\b/i
 
 const typing = el => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
-const overlayOpen = () => !!document.querySelector('[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"]')
+// Whether the element is showing: nothing around it is display:none (another screen kept open behind this one is).
+const displayed = el => {
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false
+  return true
+}
+const overlayOpen = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"]')].some(displayed)
 
 // The page's keys. Views stay mounted (hidden) when the user navigates away, so a key only
 // counts while the page is actually on screen.
@@ -3676,13 +3681,14 @@ function TableSelect({ id, tables, value, onChange, placeholder = 'Select a tabl
 
 function ConfirmDialog({ title, body, confirmLabel, busyLabel = 'Deleting…', icon = 'trash', onConfirm, onCancel }) {
   const [busy, setBusy] = useState(false)
+  const rootRef = useRef(null)
   useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') onCancel() }
+    const onKey = e => { if (e.key === 'Escape' && displayed(rootRef.current)) onCancel() }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [onCancel])
   return (
-    <div className="plm-veil" onMouseDown={e => { if (e.target === e.currentTarget) onCancel() }}>
+    <div ref={rootRef} className="plm-veil" onMouseDown={e => { if (e.target === e.currentTarget) onCancel() }}>
       <div className="plm nx-db-confirm" role="alertdialog" aria-modal="true" aria-label={title}>
         <div className="plm-head">
           <span className="plm-ic nx-db-confirm-ic"><Icon name={icon} size={16} /></span>

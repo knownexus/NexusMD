@@ -1,4 +1,5 @@
 import React from 'react'
+import { overlayOpen } from './overlay-open.js'
 import { ChangesPane } from './changes-pane.jsx'
 import { DiffPane } from './diff-pane.jsx'
 import { useDiff } from './use-diff.js'
@@ -146,7 +147,7 @@ export const WorktreePanel = React.forwardRef(function WorktreePanel({
       // Hidden behind another screen: that screen's Ctrl+P (or the print dialog) is not this panel's to take.
       if (!shown(rootRef.current)) return
       e.preventDefault()
-      if (!document.querySelector('[aria-modal="true"]')) setGoTo(true)
+      if (!overlayOpen('[aria-modal="true"]')) setGoTo(true)
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)

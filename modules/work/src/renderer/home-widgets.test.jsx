@@ -33,10 +33,10 @@ const DATA = {
 const allInstalled = { isInstalled: () => true, capabilities: { has: () => false } }
 
 // Holds the tweaks like the shell does, so a save shows up on the next render.
-function Harness({ host = allInstalled, initial = [], onSet = () => {} }) {
+function Harness({ host = allInstalled, initial = [], onSet = () => {}, active = true }) {
   const [tweaks, setTweaks] = React.useState({ homeWidgets: initial })
   const setTweak = (k, v) => { onSet(k, v); setTweaks(t => ({ ...t, [k]: v })) }
-  return <HomeWidgets host={host} tweaks={tweaks} setTweak={setTweak} team={[{ id: 'p1', name: 'Pat' }]} />
+  return <HomeWidgets active={active} host={host} tweaks={tweaks} setTweak={setTweak} team={[{ id: 'p1', name: 'Pat' }]} />
 }
 function mount(ui, data = DATA) {
   const work = { openItem: vi.fn(), openPR: vi.fn() }
@@ -388,5 +388,19 @@ describe('Making a File or folder shortcut on the desktop Dashboard', () => {
     mount(<Harness host={hostWith([]).host} />)
     fireEvent.click(screen.getByRole('button', { name: /Add widget/ }))
     expect(dialog().queryByText('File or folder')).toBeNull()
+  })
+})
+
+describe('the widget sheet when another screen comes in front', () => {
+  it('is not shown over it, and is still open on return', () => {
+    const ui = (active) => <NexusDataProvider value={{ data: DATA }}><WorkContext.Provider value={{ openItem: vi.fn(), openPR: vi.fn() }}><Harness active={active}/></WorkContext.Provider></NexusDataProvider>
+    const { rerender } = render(ui(true))
+    fireEvent.click(screen.getByRole('button', { name: /Add widget/ }))
+    const overlay = () => document.querySelector('.m-sheet-overlay')
+    expect(overlay().style.display).toBe('')
+    rerender(ui(false))
+    expect(overlay().style.display).toBe('none')
+    rerender(ui(true))
+    expect(overlay().style.display).toBe('')
   })
 })

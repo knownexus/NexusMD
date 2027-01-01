@@ -6,6 +6,7 @@
 import React from 'react'
 import { Icon } from './icons.jsx'
 import { useNexusData } from './data-context.jsx'
+import { isShown } from './find/use-find-shortcut.js'
 import { slugify, rendererLog, ignore } from '@nexusmd/core'
 
 const log = rendererLog('core', 'app-components')
@@ -229,7 +230,7 @@ export function Drawer({ open, onClose, title, badges, children, actions, header
 
   useEffect(() => {
     if (!open) return
-    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e) => { if (e.key === 'Escape' && isShown(drawerRef.current)) onClose() } // not one left open in a hidden screen
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
@@ -369,16 +370,17 @@ export function MenuButton({ items }) {
 
 // ─── Sheet — mobile bottom sheet ─────────────────────────────────────────────
 export function Sheet({ open, onClose, icon, title, sub, children, footer, size }) {
+  const sheetRef = useRef(null);
   useEffect(() => {
     if (!open) return;
-    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    const onKey = e => { if (e.key === 'Escape' && isShown(sheetRef.current)) onClose(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose]);
   if (!open) return null;
   const labelId = title ? 'm-sheet-title' : undefined;
   return (
-    <div className="m-sheet-veil"
+    <div ref={sheetRef} className="m-sheet-veil"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="m-sheet" style={size === 'tall' ? { maxHeight: '92%' } : null}
         role="dialog" aria-modal="true" aria-labelledby={labelId}

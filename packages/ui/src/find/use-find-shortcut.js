@@ -1,7 +1,7 @@
 import React from 'react'
 
 // Whether the element is in the page and none of it (or its ancestors) is display:none.
-function isShown(el) {
+export function isShown(el) {
   if (!el || !el.isConnected) return false
   for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
     if (getComputedStyle(n).display === 'none') return false
