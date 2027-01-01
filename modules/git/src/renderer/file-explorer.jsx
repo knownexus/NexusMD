@@ -213,6 +213,7 @@ export function FileExplorer({
       {highlightMatches && filter.trim() ? matchSegments(row.name, filter).map((seg, i) => (seg.hit ? <mark key={i}>{seg.text}</mark> : seg.text)) : row.name}
     </span>
   ))
+  const errorNote = error && <div role="alert" className="nx-alert bad">{error}</div>
   return (
     <section aria-label={label} className="nx-gw-fx" ref={box} data-rail={rail ? '' : undefined} data-tree={listOpen ? undefined : 'closed'} onKeyDown={onTabKeys}
       style={{ '--gw-fx': `${side.width}px`, ...(rail ? { '--gw-rail': railColumns(railOpen, 290) } : null) }}>
@@ -239,9 +240,9 @@ export function FileExplorer({
           )}
         </div>
         {typeof pins === 'function' ? pins({ pick, picked }) : pins}
-        {notes}
+        {listOpen && notes}
         <div ref={treeBox} className="nx-gw-fx-scroll" {...treeProps}>
-          {error && <div role="alert" className="nx-alert bad">{error}</div>}
+          {listOpen && errorNote}
           {!files && !error && <div className="nx-gw-fx-note">Loading files…</div>}
           {files && (
             <div role="tree" aria-label={`${rootName} folders`} className="nx-gw-tree">
@@ -267,6 +268,8 @@ export function FileExplorer({
       </div>
       {listOpen && <PaneResizer label="Resize file tree" width={side.width} fallback={EXPLORER_WIDTH} boxRef={box} onDrag={side.onDrag} onDone={side.onDone} className="nx-gw-fx-resizer" />}
       <div className="nx-gw-fx-preview">
+        {/* The list's messages, which would not be seen inside it while it is hidden. */}
+        {!listOpen && (notes || errorNote) && <div className="nx-gw-fx-notes">{notes}{errorNote}</div>}
         {tabs.tabs.length > 0 && (
           <FileTabs tabs={tabs.tabs} current={tabs.current} labels={labels} mark={tabMark}
             onShow={path => showTab(switchTab(tabs, path))} onKeep={path => setTabs(t => keepTab(t, path))}

@@ -711,6 +711,8 @@
 .nx-gw-fx[data-tree="closed"] { grid-template-columns: 40px minmax(0, 1fr); }
 .nx-gw-fx[data-rail][data-tree="closed"] { grid-template-columns: 40px minmax(0, 1fr) min(var(--gw-rail, 290px), 30%); }
 .nx-gw-fx-strip { border-left: 0; border-right: 1px solid var(--border); }
+/* The list's messages, over the preview while the list is hidden. */
+.nx-gw-fx-notes { flex: none; display: grid; gap: 8px; padding: 10px 12px; }
 /* The icons are drawn for a right-hand panel; this one is on the left. */
 .nx-gw-fx-strip > svg, .nx-gw-fx-hide > svg { transform: scaleX(-1); }
 .nx-gw-rail-head { padding-right: 28px; min-height: 24px; }

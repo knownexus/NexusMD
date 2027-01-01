@@ -804,4 +804,12 @@ describe('FilesPane hiding its file list', () => {
     expect(screen.getByRole('button', { name: 'Hide file list' })).toBeTruthy()
     await row('docs')
   })
+  it('still says what a drop did while the list is hidden', async () => {
+    const { adapter } = setup()
+    await row('docs')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide file list' }))
+    dropOn(screen.getByText('Pick a file to see it here.'), ['new.txt'])
+    await waitFor(() => expect(adapter.importFiles).toHaveBeenCalledTimes(2))
+    expect((await screen.findByRole('status')).textContent).toBeTruthy()
+  })
 })

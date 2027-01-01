@@ -202,6 +202,17 @@ describe('FileExplorer hiding its list', () => {
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'elsewhere' }))
   })
 
+  it('shows its messages over the preview while hidden, and only once either way', () => {
+    const props = { onTreeToggle: () => {}, notes: <div role="status">Copied 1 file.</div>, files: null, error: 'Rate limited' }
+    const { rerender } = show({ ...props, treeOpen: false })
+    expect(screen.getByRole('status').textContent).toBe('Copied 1 file.')
+    expect(screen.getByRole('alert').textContent).toBe('Rate limited')
+    rerender(<FileExplorer rootName="A" viewKey="k" preview={() => null} {...props} treeOpen />)
+    expect(screen.getAllByText('Copied 1 file.')).toHaveLength(1)
+    expect(screen.getAllByText('Rate limited')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toBeTruthy()
+  })
+
   it('offers no hide button unless it can be toggled', () => {
     show({ treeOpen: false })
     expect(screen.queryByRole('button', { name: 'Hide file list' })).toBeNull()
