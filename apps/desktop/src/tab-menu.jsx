@@ -1,4 +1,5 @@
 import React from 'react'
+import { createPortal } from 'react-dom'
 
 /**
  * A tab's menu, at the pointer. `menu` is { x, y, label, from, items: [{ label, onSelect, disabled }] } or null. It closes on a
@@ -31,11 +32,14 @@ export function TabMenu({ menu, onClose }) {
     const all = items()
     if (all.length) all[(all.indexOf(document.activeElement) + by + all.length) % all.length].focus()
   }
-  return (
+  // Last in the page, over a sheet covering the window: the header under it drags the window, and there the system takes the mouse
+  // before the page sees it. Areas apply in page order, so these must come after the header's.
+  return createPortal(<>
+    <div className="tab-menu-sheet" />
     <div ref={root} role="menu" aria-label={menu.label} tabIndex={-1} className="tab-menu" style={{ left: Math.min(menu.x, window.innerWidth - 190), top: menu.y }} onKeyDown={onKeyDown}>
       {menu.items.map(it => (
         <button key={it.label} type="button" role="menuitem" disabled={it.disabled} onClick={() => { onClose(); it.onSelect() }}>{it.label}</button>
       ))}
     </div>
-  )
+  </>, document.body)
 }

@@ -43,6 +43,8 @@
 .pane-head-gap { order: 2; flex: 0 0 6px; }
 
 /* A tab's menu, and where a dragged tab is dropped to open beside. */
+.tab-menu-sheet { position: fixed; inset: 0; z-index: 400; }
+.tab-menu-sheet, .tab-menu { -webkit-app-region: no-drag; }
 .tab-menu { position: fixed; z-index: 400; min-width: 170px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-lg); outline: none; display: flex; flex-direction: column; }
 .tab-menu button { padding: 7px 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; }
 .tab-menu button:hover:not(:disabled), .tab-menu button:focus-visible { background: var(--surface-2); outline: none; }
