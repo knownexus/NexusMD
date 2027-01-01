@@ -10,7 +10,7 @@ import {
 
 const log = rendererLog('time', 'view')
 
-const { useState, useEffect, useMemo, useRef, useCallback } = React
+const { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } = React
 
 const clockTime = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 const slotVar = ref => { const s = colorSlot(ref); return s < 0 ? 'var(--text-subtle)' : `var(--tl-c${s})` }
@@ -21,12 +21,19 @@ const LANE_H = 22
  * A saved log that is not valid JSON opens empty, and the effect below would save over it, so `keep` (profile key
  * function and namespace) lets the damaged text be copied aside first.
  */
-function useStoredLog(key, keep) {
-  const [value, setValue] = useState(() => readJsonKeepingDamaged({
+function useStoredLog(key, keep, active) {
+  const read = () => readJsonKeepingDamaged({
     storage: window.localStorage, getProfileKey: keep?.getProfileKey, namespace: keep?.namespace, log, storageKey: key,
     collection: 'timelog.v1', itemKey: 'data', empty: emptyLog(), what: 'the saved time log could not be read, so the view opens empty',
-  }))
+  })
+  const [value, setValue] = useState(read)
   useEffect(() => { try { window.localStorage.setItem(key, JSON.stringify(value)) } catch (err) { ignore(log, 'the time log could not be saved (quota or private mode)', err, 'warn') } }, [key, value])
+  // The Dashboard starts and stops timers in the same log while this page is kept open behind it: read it again on return.
+  const wasActive = useRef(active)
+  useLayoutEffect(() => {
+    if (active && !wasActive.current) setValue(prev => { const next = read(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next })
+    wasActive.current = active
+  }, [active])
   return [value, setValue]
 }
 
@@ -498,10 +505,11 @@ function WeekPanel({ entries, now, selected, onSelect }) {
 
 /**
  * Time tracking: several timers at once, notes, marks, a day tape and timeline.
- * @param {{ storageKey: string, getProfileKey?: (k: string) => string, namespace?: string, getTickets?: () => Array<{id: string, title: string, source?: string}> }} props
+ * `active` is false while another screen is in front (the desktop shell keeps this one mounted, hidden).
+ * @param {{ storageKey: string, active?: boolean, getProfileKey?: (k: string) => string, namespace?: string, getTickets?: () => Array<{id: string, title: string, source?: string}> }} props
  */
-export function TimeView({ storageKey, getProfileKey, namespace, getTickets }) {
-  const [log, setLog] = useStoredLog(storageKey, { getProfileKey, namespace })
+export function TimeView({ storageKey, getProfileKey, namespace, getTickets, active = true }) {
+  const [log, setLog] = useStoredLog(storageKey, { getProfileKey, namespace }, active)
   const running = useMemo(() => runningEntries(log), [log])
   const now = useNow(running.length > 0)
   const [tickets, setTickets] = useState([])
@@ -517,6 +525,7 @@ export function TimeView({ storageKey, getProfileKey, namespace, getTickets }) {
     try { setTickets(getTickets ? getTickets() || [] : []) } catch { setTickets([]) }
   }, [getTickets, running.length])
   useEffect(() => () => clearTimeout(undoTimer.current), [])
+  useEffect(() => { if (!active) setUndo(null) }, [active]) // Undo puts the whole log back, which would drop what other screens add meanwhile
 
   const start = useCallback(({ ref, label, note }) => setLog(l => startEntry(l, { ref, label, note }, Date.now())), [setLog])
   const stop = id => setLog(l => stopEntry(l, id, Date.now()))

@@ -102,6 +102,20 @@ describe('DesktopSettings tab navigation', () => {
     expect(screen.queryByTestId('vs-card-profile')).toBeNull()
   })
 
+  it('keeps its tab but re-reads its cards when shown again', () => {
+    const { rerender } = render(<DesktopSettings {...defaultProps} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Profile' }))
+    const name = () => screen.getByTestId('vs-card-profile').querySelector('input').value
+    expect(name()).not.toBe('Changed elsewhere')
+    const pane = screen.getByTestId('vs-card-profile').closest('[data-settings-pane]')
+    rerender(<DesktopSettings {...defaultProps} active={false} />)
+    localStorage.setItem('nexusmd.profile.displayName', 'Changed elsewhere')
+    rerender(<DesktopSettings {...defaultProps} />)
+    expect(name()).toBe('Changed elsewhere')
+    expect(screen.getByTestId('vs-card-profile').closest('[data-settings-pane]')).toBe(pane)
+    localStorage.removeItem('nexusmd.profile.displayName')
+  })
+
   it('shows the zoom control and nav order editor in the Appearance tab', () => {
     render(<DesktopSettings {...defaultProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Appearance' }))

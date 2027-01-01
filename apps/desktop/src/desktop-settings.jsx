@@ -490,7 +490,11 @@ function rememberSettingsTab(tab) {
   try { localStorage.setItem(LAST_TAB_KEY, tab) } catch (err) { ignore(log, 'the Settings tab could not be remembered', err, 'debug') }
 }
 
-export function DesktopSettings({ tweaks, setTweak, nav, defaultNavOrder }) {
+// `active` is false while another screen is in front. The tab and the scrolling pane stay; the cards in it are built again each
+// time Settings is shown, since many read what is saved only once and would write old values back over newer ones.
+export function DesktopSettings({ tweaks, setTweak, nav, defaultNavOrder, active = true }) {
+  const [visit, setVisit] = React.useState({ active, n: 0 })
+  if (visit.active !== active) setVisit({ active, n: visit.n + (active ? 1 : 0) })
   useDisabledApps() // an app switched off drops its settings at once
   const profileApi = useProfile()
   const legacyCloudOn = isLegacyCloudSyncOn()
@@ -539,8 +543,8 @@ export function DesktopSettings({ tweaks, setTweak, nav, defaultNavOrder }) {
         ))}
       </nav>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '16px 24px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 720 }}>
+      <div data-settings-pane style={{ flex: 1, overflowY: 'auto', padding: '16px 24px' }}>
+        <div key={visit.n} style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 720 }}>
           <SettingsCollapseControls />
 
           {tab === 'profile' && (
