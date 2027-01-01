@@ -134,6 +134,8 @@ const linkWindow     = require('./link-window/manager.cjs');
 const { createOpenFileQueue } = require('./open-file-queue.cjs');
 const { createWindowOpenHandler } = require('./link-window/window-open.cjs');
 const { registerPageScheme, registerPages, createFrameGuard } = require('./pages/index.cjs');
+/** @type {ReturnType<typeof registerPages>|null} */
+let pages = null;
 const { createNavigationGuard } = require('./link-window/navigation-guard.cjs');
 const { buildLinkMenuTemplate } = require('./link-window/link-context-menu.cjs');
 const { clampZoomFactor, nextZoom, ZOOM_DEFAULT } = require('./zoom.cjs')
@@ -352,8 +354,11 @@ function createMainWindow() {
   win.webContents.on('will-redirect', guard);
   win.webContents.on('will-frame-navigate', createFrameGuard({ isAllowedUrl: linkWindow.isAllowedUrl, openLink: linkWindow.openLink }));
   // The pop-out stays blank apart from what the renderer writes into it: it can't
-  // navigate away or open windows of its own.
+  // navigate away or open windows of its own. Only the app itself may have one: a page in a preview could script
+  // its window, and the open handler above isn't told which frame asked.
   win.webContents.on('did-create-window', (child) => {
+    pages?.restrict(child.webContents);
+    if (child.webContents.opener !== win.webContents.mainFrame) { child.destroy(); return; }
     child.webContents.on('will-navigate', (e) => e.preventDefault());
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   });
@@ -474,7 +479,7 @@ app.whenReady().then(async () => {
   appRegistry.register(ipcMain, process.env, appTable, splitApps, disabledApps);
 
   // HTML pages previewed in the app (before the window, whose permissions this also sets).
-  registerPages({ ipcMain, protocol, session: session.defaultSession, net, isAppContents: wc => !!wc && wc === mainWindow?.webContents });
+  pages = registerPages({ ipcMain, protocol, session: session.defaultSession, net, isAppContents: wc => !!wc && wc === mainWindow?.webContents });
 
   // Create renderer window (loads from Vite dev server or dist/renderer/)
   mainWindow = createMainWindow();

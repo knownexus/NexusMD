@@ -162,7 +162,7 @@ export function HtmlDocumentsView({ active = true, openNewest = false, openDocId
               style={{ flex: 1, resize: 'none', border: 'none', outline: 'none', padding: '14px 18px', fontFamily: 'var(--mono)', fontSize: 12.5, lineHeight: 1.65, background: 'var(--surface)', color: 'var(--text)' }}/>
           </>
         ) : text.trim()
-          ? <HtmlPreview html={text} name={name} {...(linked ? { path: linked.path } : { pageKey: current ? `${getProfileKey(STORAGE_KEY)}#${current.id}` : 'draft' })}/>
+          ? <HtmlPreview html={text} name={name} {...(linked ? { path: linked.path } : { pageKey: `${getProfileKey(STORAGE_KEY)}#${d.currentDocId ?? d.draftId}` })}/>
           : <div style={{ padding: 24, color: 'var(--text-muted)' }}>Nothing to preview yet.</div>}
       </div>
 

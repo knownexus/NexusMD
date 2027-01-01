@@ -54,7 +54,11 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
   const contentRef = useRef(content)
   contentRef.current = content
 
-  const isLoadingDoc = useRef(!!newest || !!source?.path) // loaded content is not typed, so the first autosave pass skips it
+  // What was last put in place by the app rather than typed (open/new/delete), until the autosave pass has skipped it.
+  // It is compared, not just flagged: loading what is already there causes no pass, and must not swallow the next edit.
+  const loaded = useRef(source?.path ? { content, id: null } : newest ? { content, id: newest.id } : null)
+  // The id the unsaved content gets when it is saved as a document; each draft has its own.
+  const [draftId, setDraftId] = useState(generateId)
   const saveTimerRef = useRef(null)
   const createDocTimerRef = useRef(null)
   const saveStatusTimerRef = useRef(null)
@@ -65,7 +69,7 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
     if (!source?.path) return
     clearTimeout(saveTimerRef.current)
     clearTimeout(createDocTimerRef.current)
-    isLoadingDoc.current = true
+    loaded.current = { content: String(source.text ?? ''), id: null }
     setExternalSource(source)
     setCurrentDocId(null)
     setContent(String(source.text ?? ''))
@@ -73,9 +77,9 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
   }, [source?.path, source?.stamp])
 
   useEffect(() => {
-    // Skip when we programmatically loaded/reset content (open/new/delete),
-    // not a user edit.
-    if (isLoadingDoc.current) { isLoadingDoc.current = false; return }
+    const skip = loaded.current && loaded.current.content === content && loaded.current.id === currentDocId
+    loaded.current = null
+    if (skip) return
     if (externalSource?.path) { setSaveStatus('unsaved'); return }
 
     clearTimeout(saveTimerRef.current)
@@ -101,7 +105,7 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
         const c = contentRef.current
         if (isEmpty(c)) return
         const newDocEntry = {
-          id: generateId(), name: null,
+          id: draftId, name: null,
           autoName: extractAutoName(c), content: c,
           createdAt: Date.now(), updatedAt: Date.now(),
         }
@@ -126,7 +130,8 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
     clearTimeout(createDocTimerRef.current)
     const doc = docs.find(d => d.id === id)
     if (!doc) return
-    isLoadingDoc.current = true
+    loaded.current = { content: doc.content, id }
+    setDraftId(generateId())
     setExternalSource(null)
     setContent(doc.content)
     setCurrentDocId(id)
@@ -136,7 +141,8 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
   function newDoc() {
     clearTimeout(saveTimerRef.current)
     clearTimeout(createDocTimerRef.current)
-    isLoadingDoc.current = true
+    loaded.current = { content: emptyContent, id: null }
+    setDraftId(generateId())
     setExternalSource(null)
     setCurrentDocId(null)
     setContent(emptyContent)
@@ -148,7 +154,8 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
     clearTimeout(saveTimerRef.current)
     clearTimeout(createDocTimerRef.current)
     const entry = { id: generateId(), name, autoName: extractAutoName(text), content: text, createdAt: Date.now(), updatedAt: Date.now() }
-    isLoadingDoc.current = true
+    loaded.current = { content: text, id: entry.id }
+    setDraftId(generateId())
     setExternalSource(null)
     setDocs(prev => [...prev, entry])
     setCurrentDocId(entry.id)
@@ -159,7 +166,8 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
   function deleteDoc(id) {
     setDocs(prev => prev.filter(d => d.id !== id))
     if (currentDocId === id) {
-      isLoadingDoc.current = true
+      loaded.current = { content: emptyContent, id: null }
+      setDraftId(generateId())
       setCurrentDocId(null)
       setContent(emptyContent)
       setSaveStatus('')
@@ -181,5 +189,5 @@ export function useDocumentAutosave({ storageKey, initialContent, emptyContent, 
 
   const hasUnsavedContent = !externalSource?.path && !currentDocId && !isEmpty(content)
 
-  return { content, setContent, docs, currentDocId, saveStatus, externalSource, hasUnsavedContent, openDoc, newDoc, addDoc, deleteDoc, duplicateDoc, renameDoc }
+  return { content, setContent, docs, currentDocId, draftId, saveStatus, externalSource, hasUnsavedContent, openDoc, newDoc, addDoc, deleteDoc, duplicateDoc, renameDoc }
 }

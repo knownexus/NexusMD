@@ -33,9 +33,16 @@ function registerPages({ ipcMain, protocol, session, net, isAppContents }) {
   });
   ipcMain.handle('pages:close', (event, token) => host.close(event.sender.id, token));
 
-  const allowed = (contents, permission, details) => !isAppContents(contents) || pagePermission(permission, details?.isMainFrame !== false);
+  const restricted = new WeakSet();
+  const allowed = (contents, permission, details) => {
+    if (contents && restricted.has(contents)) return pagePermission(permission, false);
+    return !isAppContents(contents) || pagePermission(permission, details?.isMainFrame !== false);
+  };
   session.setPermissionRequestHandler((contents, permission, callback, details) => callback(allowed(contents, permission, details)));
   session.setPermissionCheckHandler((contents, permission, _origin, details) => allowed(contents, permission, details));
+
+  // Gives a window no more permissions than a page has: for a window opened from the app window, where pages run.
+  return { restrict: contents => { restricted.add(contents); } };
 }
 
 module.exports = { registerPageScheme, registerPages, createFrameGuard };

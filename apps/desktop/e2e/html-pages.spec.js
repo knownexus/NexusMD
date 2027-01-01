@@ -62,18 +62,30 @@ test('a page cannot reach the app, and its links leave it where it is', async ()
     const seen = await page.evaluate(async () => {
       const attempt = f => { try { return f() } catch { return 'blocked' } }
       const w = attempt(() => window.open('about:blank', 'nexusmd-popout'))
+      // What the page gets through a window it opened, tried at once. A call on a closed window may never answer.
+      const through = (ask, got) => Promise.race([
+        Promise.resolve(attempt(ask)).then(got, () => 'blocked'),
+        new Promise(resolve => setTimeout(() => resolve('blocked'), 2000)),
+      ])
+      const [clipboard, camera, geolocation] = await Promise.all([
+        through(() => w.navigator.clipboard.readText(), t => (typeof t === 'string' && t !== 'blocked' ? 'read' : 'blocked')),
+        through(() => w.navigator.mediaDevices.getUserMedia({ video: true }), m => (m?.getTracks ? 'allowed' : 'blocked')),
+        through(() => w.navigator.permissions.query({ name: 'geolocation' }), r => (r?.state === 'granted' ? 'granted' : 'blocked')),
+      ])
       await new Promise(resolve => setTimeout(resolve, 1000))
       const out = {
         bridge: typeof window.electronAPI,
         parent: attempt(() => window.parent.localStorage.length),
-        popout: attempt(() => typeof w?.electronAPI),
+        popoutOpen: !!w && w !== 'blocked' && !w.closed,
+        popout: { clipboard, camera, geolocation },
         own: Object.keys(localStorage).filter(k => k.startsWith('nexusmd')),
         camera: await navigator.mediaDevices.getUserMedia({ video: true }).then(() => 'allowed', e => e.name),
       }
       attempt(() => w?.close())
       return out
     })
-    expect(seen).toMatchObject({ bridge: 'undefined', parent: 'blocked', popout: 'undefined', own: [] })
+    expect(seen).toMatchObject({ bridge: 'undefined', parent: 'blocked', popoutOpen: false, own: [] })
+    expect(seen.popout).toEqual({ clipboard: 'blocked', camera: 'blocked', geolocation: 'blocked' })
     expect(seen.camera).not.toBe('allowed')
 
     await page.click('#web')

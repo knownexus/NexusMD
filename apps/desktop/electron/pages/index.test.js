@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { registerPages } from './index.cjs'
 
-let handlers, session, serve, app, other
+let handlers, session, serve, app, other, pages
 const contents = id => Object.assign(new EventEmitter(), { id })
 beforeEach(() => {
   handlers = {}
   app = contents(1); other = contents(2)
   session = { setPermissionRequestHandler: vi.fn(), setPermissionCheckHandler: vi.fn() }
-  registerPages({
+  pages = registerPages({
     ipcMain: { handle: (c, fn) => { handlers[c] = fn } },
     protocol: { handle: (_scheme, fn) => { serve = fn } },
     session, net: { fetch: vi.fn() }, isAppContents: wc => wc === app,
@@ -38,6 +38,16 @@ describe('pages in the shell', () => {
     expect(app.listenerCount('destroyed')).toBe(1)
     app.emit('destroyed')
     expect(await status(url)).toBe(404)
+  })
+  it('limits a pop-out window too: a page may have opened it, and can script it', () => {
+    pages.restrict(other)
+    const request = session.setPermissionRequestHandler.mock.calls[0][0]
+    const check = session.setPermissionCheckHandler.mock.calls[0][0]
+    const cb = vi.fn()
+    request(other, 'media', cb, { isMainFrame: true })
+    expect(cb).toHaveBeenCalledWith(false)
+    expect(check(other, 'clipboard-read', '', { isMainFrame: true })).toBe(false)
+    expect(check(other, 'clipboard-sanitized-write', '', { isMainFrame: true })).toBe(true)
   })
   it('limits frames in the app window only', () => {
     const request = session.setPermissionRequestHandler.mock.calls[0][0]

@@ -253,3 +253,55 @@ describe('useDocumentAutosave — openDocId', () => {
     expect(JSON.parse(storage.getItem('test_docs')).find(d => d.id === 'a').updatedAt).toBe(1)
   })
 })
+
+describe('content that arrives after a document was loaded without changing anything', () => {
+  const config = { storageKey: 'docs', initialContent: '', emptyContent: '', isEmpty: t => !t.trim(), extractAutoName: t => t.slice(0, 5) }
+  const saved = storage => JSON.parse(storage.getItem('docs') ?? '[]')
+
+  it('is saved after New on an already empty document', () => {
+    vi.useFakeTimers()
+    const { captured, storage } = renderHook(config)
+    act(() => captured.current.newDoc())
+    act(() => captured.current.setContent('pasted once'))
+    act(() => vi.advanceTimersByTime(1500))
+    expect(saved(storage).map(d => d.content)).toEqual(['pasted once'])
+  })
+  it('is saved after opening the document that is already open', () => {
+    vi.useFakeTimers()
+    const storage = memStorage()
+    storage.setItem('docs', JSON.stringify([{ id: 'b', name: null, autoName: 'b', content: 'old', createdAt: 1, updatedAt: 1 }]))
+    const { captured } = renderHook({ ...config, openDocId: 'b' }, storage)
+    act(() => captured.current.openDoc('b'))
+    act(() => captured.current.setContent('pasted once'))
+    act(() => vi.advanceTimersByTime(300))
+    expect(saved(storage)[0].content).toBe('pasted once')
+  })
+  it('is saved when it is typed back to what was loaded', () => {
+    vi.useFakeTimers()
+    const storage = memStorage()
+    storage.setItem('docs', JSON.stringify([{ id: 'b', name: null, autoName: 'b', content: 'old', createdAt: 1, updatedAt: 1 }]))
+    const { captured } = renderHook({ ...config, openDocId: 'b' }, storage)
+    for (const text of ['older', 'old']) {
+      act(() => captured.current.setContent(text))
+      act(() => vi.advanceTimersByTime(300))
+      expect(saved(storage)[0].content).toBe(text)
+    }
+  })
+})
+
+describe('draftId', () => {
+  const config = { storageKey: 'docs', initialContent: '', emptyContent: '', isEmpty: t => !t.trim(), extractAutoName: t => t }
+  it('becomes the document\'s id when it is saved, and is new for each draft', () => {
+    vi.useFakeTimers()
+    const { captured } = renderHook(config)
+    const first = captured.current.draftId
+    act(() => captured.current.setContent('a'))
+    act(() => vi.advanceTimersByTime(1500))
+    expect(captured.current.currentDocId).toBe(first)
+    act(() => captured.current.newDoc())
+    expect(captured.current.draftId).not.toBe(first)
+    const second = captured.current.draftId
+    act(() => captured.current.newDoc())
+    expect(captured.current.draftId).not.toBe(second)
+  })
+})

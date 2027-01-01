@@ -45,6 +45,22 @@ describe('saved HTML documents', () => {
     show(<HtmlDocumentsView openNewest openDocId="one"/>)
     expect(open).toHaveBeenCalledWith({ key: 'p.html_documents#one', name: 'Untitled', text: '<p>1</p>' })
   })
+  it('gives each draft storage of its own, which it keeps once saved', () => {
+    vi.useFakeTimers()
+    const open = vi.fn(async () => ({ url: 'nexus-page://x/y', token: 't' }))
+    window.electronAPI = { pages: { open, close: async () => {} } }
+    show(<HtmlDocumentsView/>)
+    type('<p>a</p>')
+    fireEvent.click(button('Preview'))
+    act(() => vi.advanceTimersByTime(1500))
+    // Saving it did not reload the page under another address.
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(open.mock.calls[0][0].key).toBe(`p.html_documents#${stored()[0].id}`)
+    fireEvent.click(button('New'))
+    type('<p>b</p>')
+    fireEvent.click(button('Preview'))
+    expect(open.mock.calls[1][0].key).not.toBe(open.mock.calls[0][0].key)
+  })
   it('does not save a document over 2 MB, and says so', () => {
     vi.useFakeTimers()
     show(<HtmlDocumentsView/>)
