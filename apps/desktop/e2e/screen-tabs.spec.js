@@ -136,3 +136,27 @@ test('the window buttons stay in the top right corner', async () => {
     expect(await corner()).toEqual([0, 0])
   } finally { await close() }
 })
+
+test('names show in full while there is room, and the current tab with its × stays in view when there is not', async () => {
+  const many = ['dashboard', 'markdown', 'git', 'planner', 'tasks', 'notes', 'time', 'team', 'prs', 'builds', 'db-manager', 'devenv', 'editor', 'settings']
+  const { app, win, close } = await launchApp({ seed: { 'profile:tabs': { open: many.slice(0, 4), current: 'markdown' } } })
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 800))
+    await expect(strip(win)).toBeVisible({ timeout: 30_000 })
+    const cut = () => strip(win).locator('[role="tab"] span').evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent))
+    await expect.poll(cut).toEqual([])
+    await win.evaluate(open => {
+      const key = Object.keys(localStorage).find(k => /\.p\..*\.tabs$/.test(k))
+      localStorage.setItem(key, JSON.stringify({ open, current: 'settings' }))
+    }, many)
+    await win.reload()
+    await expect(strip(win)).toBeVisible({ timeout: 30_000 })
+    const inView = name => strip(win).evaluate((list, label) => {
+      const [l, x] = [list.getBoundingClientRect(), list.querySelector(`[aria-label="Close ${label}"]`).getBoundingClientRect()]
+      return x.left >= l.left && x.right <= l.right
+    }, name)
+    await expect.poll(() => inView('Settings')).toBe(true)
+    await win.keyboard.press('Control+PageDown')
+    await expect.poll(() => inView('Dashboard')).toBe(true)
+  } finally { await close() }
+})

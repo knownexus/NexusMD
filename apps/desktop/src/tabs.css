@@ -6,7 +6,7 @@
 /* A strip for dragging the window stays however many tabs there are. */
 .tab-strip::after { content: ''; flex: 1 0 36px; order: 1; }
 .tab-strip > :last-child:not(.tab-strip-list) { order: 2; }
-.tab-strip-tab { position: relative; flex: 0 1 180px; min-width: 104px; display: flex; align-items: center; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); color: var(--text-muted); }
+.tab-strip-tab { position: relative; flex: 0 1 auto; min-width: 104px; max-width: 220px; display: flex; align-items: center; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); color: var(--text-muted); }
 .tab-strip-tab:hover { background: var(--surface); color: var(--text); }
 .tab-strip-tab[data-current] { background: var(--surface); color: var(--text); border-bottom-color: var(--surface); }
 .tab-strip-tab[data-current]::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: var(--accent); }
