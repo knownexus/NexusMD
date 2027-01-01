@@ -15,8 +15,18 @@ export function TabStrip({ tabs, current, canClose, onSelect, onClose, onMove, e
 
   const buttons = () => [...list.current.querySelectorAll('[role="tab"]')]
   const order = tabs.map(t => t.id).join('\n')
-  // The current tab is kept in view, also when tabs are added or moved.
-  React.useEffect(() => { buttons().find(b => b.getAttribute('aria-selected') === 'true')?.parentElement.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }, [current, order])
+  // The current tab is kept in view: when it changes, when tabs are added or moved, and when the strip or the tab changes size
+  // (the window, the sidebar).
+  React.useEffect(() => {
+    const tab = buttons().find(b => b.getAttribute('aria-selected') === 'true')?.parentElement
+    const reveal = () => tab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    reveal()
+    if (!tab || typeof ResizeObserver === 'undefined') return undefined
+    const sizes = new ResizeObserver(reveal)
+    sizes.observe(list.current)
+    sizes.observe(tab)
+    return () => sizes.disconnect()
+  }, [current, order])
   // A tab closed from the keyboard takes the focus with it: give it to the current one.
   const closedByKey = React.useRef(false)
   React.useEffect(() => {

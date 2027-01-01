@@ -156,6 +156,9 @@ test('names show in full while there is room, and the current tab with its × st
       return x.left >= l.left && x.right <= l.right
     }, name)
     await expect.poll(() => inView('Settings')).toBe(true)
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1100, 800))
+    await expect.poll(() => win.evaluate(() => window.innerWidth)).toBeLessThan(1200)
+    await expect.poll(() => inView('Settings')).toBe(true)
     await win.keyboard.press('Control+PageDown')
     await expect.poll(() => inView('Dashboard')).toBe(true)
   } finally { await close() }
