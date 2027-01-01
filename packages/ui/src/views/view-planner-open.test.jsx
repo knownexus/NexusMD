@@ -299,6 +299,39 @@ describe('the Planner beside another screen', () => {
     expect(heard.mock.calls.map(c => c[0].detail)).toEqual([{ key: 'nexusmd.planner.globalNotes', raw: JSON.stringify(notes) }])
     expect(text(document.body)).toContain('Shared')
   })
+
+  // React renders on its own time here, as in the app: inside act() the page's own save and the event about it fall together.
+  const unbatched = async (run) => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = false
+    try { await run() } finally { globalThis.IS_REACT_ACT_ENVIRONMENT = true }
+  }
+  const settle = (ms = 30) => new Promise(r => setTimeout(r, ms))
+
+  it('importing some sections into the week on show keeps its others, and an edit not saved yet', async () => {
+    vi.useRealTimers()
+    const [weekYear, weekNumber] = now().split('-W').map(Number)
+    setup({ [`nexusmd.planner.week.${now()}`]: week([meeting('m1', 'Standup')]) })
+    await unbatched(async () => {
+      const { container } = render(<Harness/>)
+      await settle(120)
+      setPlannerData(d => ({ ...d, notes: 'just typed' }))
+      await settle()
+      fireEvent.click([...container.querySelectorAll('button.btn.sm.ghost')].find(b => !b.textContent.trim() && !b.title)) // the page's ⋯ menu
+      await settle()
+      fireEvent.click(screen.getByText('Import JSON…'))
+      await settle()
+      const file = new File([JSON.stringify({ weekYear, weekNumber, data: { oneOnOnes: [{ id: 'o1', person: 'Sam' }] } })], 'some.json', { type: 'application/json' })
+      fireEvent.change(document.querySelector('input[type=file]'), { target: { files: [file] } })
+      await settle(150) // the file is read
+      const go = screen.getByRole('button', { name: /^Import$/ })
+      expect(go.disabled).toBe(false)
+      fireEvent.click(go)
+      await settle(900)
+      expect(stored(now()).data).toMatchObject({ meetSched: [{ meeting: 'Standup' }], oneOnOnes: [{ person: 'Sam' }], notes: 'just typed' })
+      expect(text(container)).toContain('Standup')
+      cleanup()
+    })
+  })
 })
 
 describe('the Planner in a narrow pane', () => {

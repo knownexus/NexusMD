@@ -415,8 +415,17 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   }
   const handleImport = (importItems) => {
     let firstWeekYear = null, firstWeekNumber = null
+    flushSave.current()
+    const shown = weekParts(loadedWeekRef.current)
     for (const { data: d, themes: t, weekYear, weekNumber } of importItems) {
-      saveWeekPlanner(weekYear, weekNumber, d || {}, t || {})
+      if (weekYear === shown.year && weekNumber === shown.week) {
+        // A file may hold only some sections. The week on show keeps its others, here and where it is saved, and the save is
+        // this page's own: not a change from elsewhere to load over the page.
+        const merged = { data: { ...latestRef.current.data, ...d }, themes: { ...latestRef.current.themes, ...t } }
+        latestRef.current = { ...latestRef.current, ...merged }
+        saveWeekPlanner(weekYear, weekNumber, merged.data, merged.themes)
+        storedRef.current = storedWeek(loadedWeekRef.current)
+      } else saveWeekPlanner(weekYear, weekNumber, d || {}, t || {})
       if (!firstWeekYear) { firstWeekYear = weekYear; firstWeekNumber = weekNumber }
     }
     setWeeksWithData(getWeeksWithData())
@@ -456,6 +465,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   const handleDeleteWeek = () => {
     const { year, week } = weekParts(loadedWeekRef.current)
     deleteWeekPlanner(year, week)
+    storedRef.current = storedWeek(loadedWeekRef.current) // this page's own change
     setData({})
     setThemes({})
     setIsNewWeek(true)

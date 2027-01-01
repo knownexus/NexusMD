@@ -19,4 +19,12 @@ describe('overlayOpen', () => {
     document.body.innerHTML = '<div role="menu">x</div>'
     expect(overlayOpen('[aria-modal="true"]')).toBe(false)
   })
+
+
+  it('output docked beside the page is not in the way', () => {
+    document.body.innerHTML = '<aside role="dialog" data-mode="docked"></aside>'
+    expect(overlayOpen()).toBe(false)
+    document.body.innerHTML = '<aside role="dialog" data-mode="expanded"></aside>'
+    expect(overlayOpen()).toBe(true)
+  })
 })

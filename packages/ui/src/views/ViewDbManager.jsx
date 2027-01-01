@@ -219,7 +219,8 @@ const displayed = el => {
   for (let n = el; n && n.nodeType === 1; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false
   return true
 }
-const overlayOpen = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"]')].some(displayed)
+// Output docked at a side of another screen is not in the way.
+const overlayOpen = () => [...document.querySelectorAll('[role="dialog"]:not([data-mode="docked"]), [role="alertdialog"], [aria-modal="true"], [role="menu"]')].some(displayed)
 
 // The page's keys. Views stay mounted (hidden) when the user navigates away, so a key only
 // counts while the page is actually on screen, and not beside the screen in use.

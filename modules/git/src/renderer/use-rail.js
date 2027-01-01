@@ -13,6 +13,9 @@ export function shown(el) {
   return true
 }
 
+// Shown, and not in the pane beside the one in use (the desktop marks its panes with data-pane): its keys count.
+export const inUse = el => shown(el) && !el.closest('[data-pane="other"]')
+
 // An open/closed choice saved in the view state under `section` (railOpen, treeOpen), for one tab kind. Ctrl+`shortcut`
 // toggles it while the tab is shown, except over a dialog: `active` is false while another tab of the workspace is
 // up, and `rootRef` (the tab's own element) says whether the page holding it is hidden. Tabs that stay mounted
@@ -28,7 +31,7 @@ function useOpenFlag(section, shortcut, kind, { active = true, rootRef = null } 
   React.useEffect(() => {
     const onKey = e => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key !== shortcut) return
-      if (!active || (rootRef && !shown(rootRef.current))) return
+      if (!active || (rootRef && !inUse(rootRef.current))) return
       if (overlayOpen('[aria-modal="true"]')) return
       e.preventDefault()
       toggle()
