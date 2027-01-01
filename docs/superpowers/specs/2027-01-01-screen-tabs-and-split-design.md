@@ -1,6 +1,6 @@
 # Screen tabs, side by side, and a hideable Git file list (desktop): design
 
-Status: awaiting approval.
+Status: approved.
 
 ## Intent
 Switch between screens (for example Documents and Git Workspace) without losing the open file, the place in it or the
