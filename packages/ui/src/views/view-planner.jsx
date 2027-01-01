@@ -29,7 +29,13 @@ const log = rendererLog('planner', 'view')
 
 const { useState, useEffect, useMemo, useRef, useCallback } = React
 
-function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGlobalNotesTab = true, onCloudSync }) {
+const weekKeyAt = (offset) => { const { year, week } = getYearWeekForOffset(offset); return `${year}-W${String(week).padStart(2, '0')}` }
+const weekParts = (key) => { const [year, week] = key.split('-W').map(Number); return { year, week } }
+const storedWeek = (key) => { const { year, week } = weekParts(key); return JSON.stringify(loadWeekPlanner(year, week)) }
+
+// `active` is false while another screen is in front (the desktop shell keeps this one mounted, hidden): what is pending is
+// saved and confidential sections lock again, as leaving the page does; coming back takes in what changed meanwhile.
+function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGlobalNotesTab = true, onCloudSync, active = true }) {
   const rt = getPlannerRuntime()
   const ns = rt.namespace
 
@@ -98,7 +104,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   // The editors, glance and notes panel get the week data with the week's tasks as rows; their row edits become
   // store calls and only the other keys they change go back into the week data.
   const tasks = useTasks()
-  const shownWeek = (() => { const { year, week } = getYearWeekForOffset(weekOffset); return `${year}-W${String(week).padStart(2, '0')}` })()
+  const shownWeek = weekKeyAt(weekOffset)
   const weekRows = useMemo(() => inWeek(tasks, shownWeek).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(taskToRow), [tasks, shownWeek])
   const earlierCount = weekOffset === 0 ? earlierOpen(tasks, shownWeek).length : 0
   const viewData = useMemo(() => ({ ...data, tasks: weekRows }), [data, weekRows])
@@ -137,38 +143,49 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     if (res.added) tasksStore.replaceAll(res.tasks)
   }, [data.tasks, shownWeek])
 
-  useEffect(() => {
-    return () => {
-      clearTimeout(saveTimer.current)
-      if (!readyToSave.current) return
-      const { data: d, themes: t, weekOffset: wo } = latestRef.current
-      const { year, week } = getYearWeekForOffset(wo)
-      if (hasMeaningfulPlannerData(d, t)) saveWeekPlanner(year, week, d, t)
-      else deleteWeekPlanner(year, week)
-    }
-  }, [])
+  // Saves the edits still waiting for the debounce. They go to the week they were made in: the one loaded, not the one the
+  // offset stands for now, since a page left open past Sunday midnight would otherwise write last week into the new one.
+  const storedRef = useRef(null) // the loaded week as last read or saved here, to tell when something else changed it
+  const flushSave = useRef(null)
+  flushSave.current = () => {
+    if (!saveTimer.current) return
+    clearTimeout(saveTimer.current)
+    saveTimer.current = null
+    const { data: d, themes: t } = latestRef.current
+    const { year, week } = weekParts(loadedWeekRef.current)
+    if (hasMeaningfulPlannerData(d, t)) saveWeekPlanner(year, week, d, t)
+    else deleteWeekPlanner(year, week)
+    storedRef.current = storedWeek(loadedWeekRef.current)
+  }
+  useEffect(() => () => flushSave.current(), [])
 
   const showFlash = (msg) => { setFlash(msg); setTimeout(() => setFlash(null), 2600) }
 
+  // A link (window.NexusMDNav, set by the host) is taken on opening, or when the host says there is one for a page already open.
   useEffect(() => {
-    const nav = window.NexusMDNav
-    if (nav?.view === 'planner') {
-      const pf = nav.pendingFilter
-      if (pf && typeof pf === 'object' && pf.week) {
-        // From the Tasks page: a week, and maybe one of its tasks to point at.
-        setWeekOffset(weekKeyToOffset(pf.week))
-        const g = plSectionGroup('tasks')
-        if (g) setActiveGroup(g.id)
-        setTimeout(() => plScrollToEl('sec-tasks'), 80)
-        if (pf.taskId) { setHighlightedRowId(pf.taskId); setTimeout(() => setHighlightedRowId(null), 2500) }
-      } else if (nav.pendingFilter) {
-        const g = plSectionGroup(nav.pendingFilter)
-        if (g) setActiveGroup(g.id)
-        setTimeout(() => plScrollToEl('sec-' + nav.pendingFilter), 80)
+    const takeLink = () => {
+      const nav = window.NexusMDNav
+      if (nav?.view === 'planner') {
+        const pf = nav.pendingFilter
+        if (pf && typeof pf === 'object' && pf.week) {
+          // From the Tasks page: a week, and maybe one of its tasks to point at.
+          setWeekOffset(weekKeyToOffset(pf.week))
+          const g = plSectionGroup('tasks')
+          if (g) setActiveGroup(g.id)
+          setTimeout(() => plScrollToEl('sec-tasks'), 80)
+          if (pf.taskId) { setHighlightedRowId(pf.taskId); setTimeout(() => setHighlightedRowId(null), 2500) }
+        } else if (nav.pendingFilter) {
+          const g = plSectionGroup(nav.pendingFilter)
+          if (g) setActiveGroup(g.id)
+          setTimeout(() => plScrollToEl('sec-' + nav.pendingFilter), 80)
+        }
+        if (nav.notification) setPendingNotification(nav.notification)
+        window.NexusMDNav = null
       }
-      if (nav.notification) setPendingNotification(nav.notification)
-      window.NexusMDNav = null
     }
+    takeLink()
+    window.addEventListener('nexusmd:nav-link', takeLink)
+    return () => window.removeEventListener('nexusmd:nav-link', takeLink)
   }, [])
 
   useEffect(() => {
@@ -194,10 +211,12 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   }, [])
 
   useEffect(() => {
+    flushSave.current() // an edit still waiting belongs to the week being left
     readyToSave.current = false
     const { year, week } = getYearWeekForOffset(weekOffset)
     const saved = loadWeekPlanner(year, week)
-    loadedWeekRef.current = `${year}-W${String(week).padStart(2, '0')}`
+    loadedWeekRef.current = weekKeyAt(weekOffset)
+    storedRef.current = JSON.stringify(saved)
 
     if (isFirstLoad.current) {
       isFirstLoad.current = false
@@ -246,16 +265,33 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   useEffect(() => {
     if (!readyToSave.current) return
     clearTimeout(saveTimer.current)
-    const { year, week } = getYearWeekForOffset(weekOffset)
     saveTimer.current = setTimeout(() => {
-      if (hasMeaningfulPlannerData(data, themes)) {
-        saveWeekPlanner(year, week, data, themes)
-      } else {
-        deleteWeekPlanner(year, week)
-      }
+      flushSave.current()
       setWeeksWithData(getWeeksWithData())
     }, 600)
   }, [data, themes])
+
+  const wasActive = useRef(active)
+  const activeRef = useRef(active)
+  activeRef.current = active
+  useEffect(() => {
+    if (wasActive.current === active) return
+    wasActive.current = active
+    flushSave.current()
+    if (!active) {
+      setUnlockedSections(new Set())
+      setPendingUnlockSectionId(null)
+      setModal(m => (m === 'unlock' ? null : m))
+      return
+    }
+    setGNotesRaw(loadGlobalNotes())
+    setConfCfg(loadConfidentialConfig())
+    setWeeksWithData(getWeeksWithData())
+    setDueReminders(checkConfidentialReminders())
+    const loaded = loadedWeekRef.current
+    if (loaded !== weekKeyAt(weekOffset) && weekOffset !== 0) setWeekOffset(weekKeyToOffset(loaded)) // the calendar moved on: stay on the week shown
+    else if (loaded !== weekKeyAt(weekOffset) || storedWeek(loaded) !== storedRef.current) setPlannerSyncRev(r => r + 1)
+  }, [active])
 
   const prevWeekData = useMemo(() => {
     const { year, week } = getYearWeekForOffset(weekOffset - 1)
@@ -568,6 +604,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
       <ConfidentialUnlockModal
         open={modal === 'unlock'} onClose={() => setModal(null)}
         onUnlocked={() => {
+          if (!activeRef.current) return // the password was still being checked when the page was left
           const latestCfg = loadConfidentialConfig()
           setConfCfg(latestCfg)
           if (pendingUnlockSectionId !== null) {
