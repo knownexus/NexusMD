@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent, within, act } from '@testing-library/react'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { TimeView } from './view-time.jsx'
+import { TimeWidget, storageTimerStore } from '../dashboard-interactive-widgets.jsx'
 
 const at = (h, m = 0) => new Date(2026, 9, 15, h, m).getTime()
 const tickets = [{ id: 'PAY-12', title: 'Fix refund rounding', source: 'jira' }, { id: '4411', title: 'Login timeout', source: 'ado' }]
@@ -378,5 +379,38 @@ describe('the tickets Time offers', () => {
     expect(offered()).toBeNull()
     now = tickets
     expect(offered()).toBeTruthy()
+  })
+})
+
+describe('Time beside the Dashboard', () => {
+  const KEY = 'test.timelog'
+  const both = (time) => <><TimeWidget timer={store}/>{time}</>
+  const store = storageTimerStore({ storage: localStorage, logKey: KEY, pausedKey: 'test.paused' })
+  const widget = () => within(document.querySelector('.m-card'))
+
+  it('a timer started on the Dashboard shows at once, and one stopped here stops there', async () => {
+    render(both(<TimeView storageKey={KEY} active={false}/>))
+    fireEvent.change(widget().getByPlaceholderText('What are you working on?'), { target: { value: 'Next door' } })
+    fireEvent.click(widget().getByRole('button', { name: /Start/ }))
+    await act(async () => {})
+    const page = within(document.querySelector('.tl-page'))
+    expect(page.getAllByText('Next door').length).toBeGreaterThan(0)
+    fireEvent.click(page.getAllByRole('button', { name: /^Stop/ })[0])
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(widget().queryByText('Next door')).toBeNull()
+  })
+
+  it('two Time pages do not answer each other for ever', async () => {
+    render(<><TimeView storageKey={KEY}/><TimeView storageKey={KEY} active={false}/></>)
+    await act(async () => {}) // the empty log saved on opening
+    const heard = vi.fn()
+    window.addEventListener('nexusmd:persisted', heard)
+    const first = screen.getAllByLabelText('What are you working on')[0]
+    fireEvent.change(first, { target: { value: 'Once' } })
+    fireEvent.keyDown(first, { key: 'Enter' })
+    for (let i = 0; i < 5; i++) await act(async () => {})
+    window.removeEventListener('nexusmd:persisted', heard)
+    expect(heard).toHaveBeenCalledTimes(1)
+    expect(screen.getAllByRole('timer')).toHaveLength(2)
   })
 })

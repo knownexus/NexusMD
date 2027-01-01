@@ -38,7 +38,7 @@ function parseOr(text, fallback) {
 // `openNewest`: the app was opened with a file, which is the newest saved document. It is shown as it is, and a
 // document that is not valid JSON shows its error over an empty tree rather than the sample. `openDocId` opens that
 // saved document the same way (a Home shortcut to it).
-export function JsonEditorView({ openNewest = false, openDocId = null, source = null, active = true, onUnsavedChange = null }) {
+export function JsonEditorView({ openNewest = false, openDocId = null, source = null, active = true, visible = active, onUnsavedChange = null }) {
   const { slot: inDocumentsBar } = React.useContext(DocumentsBarContext)
   const {
     content: rawText, setContent: setRawText, docs, currentDocId, hasUnsavedContent,
@@ -449,7 +449,7 @@ export function JsonEditorView({ openNewest = false, openDocId = null, source = 
         </div>
       </div>
 
-      <JsonNodeSheet overlay hidden={!active} data={data} path={sheet?.path ?? null} startAdding={!!sheet?.adding}
+      <JsonNodeSheet overlay hidden={!visible} data={data} path={sheet?.path ?? null} startAdding={!!sheet?.adding}
         onClose={closeSheet} onApply={applySheet}/>
 
       {showDocsModal && (

@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, within, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, within, cleanup, act } from '@testing-library/react'
 
 let profile = { activeProfile: { type: 'manual' } }
 const hostCtx = []
@@ -418,5 +418,24 @@ describe('the widgets on return from another screen', () => {
     keep([{ id: 'l1', name: 'Renamed', items: [] }])
     rerender(ui(true))
     expect(container.textContent).toContain('Renamed')
+  })
+
+  it('follow a list renamed in the pane beside it', () => {
+    const KEY = 'nexusmd.p.p1.nexusmd.lists'
+    const keep = lists => localStorage.setItem(KEY, JSON.stringify({ lists }))
+    profile = { activeProfile: { id: 'p1', type: 'manual' } }
+    keep([{ id: 'l1', name: 'First', items: [] }])
+    const { container } = render(<NexusDataProvider value={{ data: DATA }}><WorkContext.Provider value={{ openItem: vi.fn(), openPR: vi.fn() }}><Harness active={false} initial={[{ id: 'w1', type: 'lists', config: {} }]}/></WorkContext.Provider></NexusDataProvider>)
+    keep([{ id: 'l1', name: 'Renamed', items: [] }])
+    act(() => { document.dispatchEvent(new CustomEvent('nexusmd:data-changed', { detail: { collId: 'lists' } })) })
+    expect(container.textContent).toContain('Renamed')
+  })
+  it('read the planner week again when it is saved beside them', () => {
+    const read = vi.spyOn(Storage.prototype, 'getItem')
+    render(<NexusDataProvider value={{ data: DATA }}><WorkContext.Provider value={{ openItem: vi.fn(), openPR: vi.fn() }}><Harness active={false}/></WorkContext.Provider></NexusDataProvider>)
+    read.mockClear()
+    act(() => { window.dispatchEvent(new CustomEvent('nexusmd:persisted', { detail: { key: 'nexusmd.p.p1.planner.week.2027-W01', raw: '{}' } })) })
+    expect(read.mock.calls.some(([k]) => /planner\.week\./.test(k))).toBe(true)
+    read.mockRestore()
   })
 })

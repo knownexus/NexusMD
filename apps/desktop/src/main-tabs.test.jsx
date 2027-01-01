@@ -126,7 +126,7 @@ describe('tabs for open screens', () => {
     await load()
     expect(labels()).toEqual(['Dashboard'])
     await go('markdown')
-    expect(JSON.parse(localStorage.getItem(KEY))).toEqual({ open: ['dashboard', 'markdown'], current: 'markdown' })
+    expect(JSON.parse(localStorage.getItem(KEY))).toEqual({ open: ['dashboard', 'markdown'], current: 'markdown', panes: null, ratio: 0.5 })
     localStorage.setItem('nexusmd.activeProfileId', 'P2')
     await load()
     expect(labels()).toEqual(['Team'])

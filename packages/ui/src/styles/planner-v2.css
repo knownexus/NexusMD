@@ -2,15 +2,18 @@
    All selectors are new (pl-*, ptable2, plm-*, qa-*, rn-*, gnote-*, stchip, priochip, fld)
    and do not override existing nexusmd.css rules. */
 
+/* nx-pane is the desktop's pane while two screens are side by side: a width rule for the window has a twin for it. */
 /* ---------- Glance (overview landing) ---------- */
 .glance-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
 .glance-grid > .span-12 { grid-column: span 12; }
 .glance-grid > .span-7 { grid-column: span 7; }
 .glance-grid > .span-5 { grid-column: span 5; }
 @media (max-width: 1100px) { .glance-grid > .span-7, .glance-grid > .span-5 { grid-column: span 12; } }
+@container nx-pane (max-width: 1100px) { .glance-grid > .span-7, .glance-grid > .span-5 { grid-column: span 12; } }
 
 .glance-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 @media (max-width: 1100px) { .glance-stats { grid-template-columns: repeat(2, 1fr); } }
+@container nx-pane (max-width: 1100px) { .glance-stats { grid-template-columns: repeat(2, 1fr); } }
 .glance-stat {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   padding: 14px 16px 12px; cursor: pointer; transition: border-color .12s, box-shadow .12s;
@@ -36,6 +39,7 @@
 
 .glance-groups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 @media (max-width: 1100px) { .glance-groups { grid-template-columns: repeat(2, 1fr); } }
+@container nx-pane (max-width: 1100px) { .glance-groups { grid-template-columns: repeat(2, 1fr); } }
 .glance-group {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   padding: 14px 16px; cursor: pointer; text-align: left;
@@ -155,6 +159,7 @@
 .qa-edit { padding: 12px 14px 14px 42px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
 .qa-edit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 @media (max-width: 900px) { .qa-edit-grid { grid-template-columns: 1fr 1fr; } }
+@container nx-pane (max-width: 900px) { .qa-edit-grid { grid-template-columns: 1fr 1fr; } }
 
 /* ---------- Drawer entry (entry variant C) ---------- */
 .dr-table tbody tr { cursor: pointer; }

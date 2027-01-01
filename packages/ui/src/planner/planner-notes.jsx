@@ -4,7 +4,7 @@ import { Icon } from '../icons.jsx';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { useNexusData } from '../data-context.jsx';
-import { getPlannerRuntime } from './runtime.js';
+import { getPlannerRuntime, announceStored } from './runtime.js';
 
 import { rendererLog, ignore, readJsonKeepingDamaged } from '@nexusmd/core'
 
@@ -229,7 +229,11 @@ export function saveGlobalNotes(notes) {
   const { storage, namespace, pushPref } = getPlannerRuntime();
   const key = globalNotesKey();
   const s = JSON.stringify(notes);
-  try { storage.setItem(key, s); } catch (err) { ignore(log, 'the global notes could not be saved on this device (storage full or blocked)', err, 'warn') }
+  try {
+    const changed = storage.getItem(key) !== s;
+    storage.setItem(key, s);
+    if (changed) announceStored(key, s);
+  } catch (err) { ignore(log, 'the global notes could not be saved on this device (storage full or blocked)', err, 'warn') }
   pushPref?.(`${namespace}.planner.globalNotes`, s);
   // Signal the cloud-sync change trigger (web). No-op where nothing listens.
   try { if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('nexusmd:data-changed', { detail: { collId: 'notes' } })); } catch (err) { ignore(log, 'the change signal for cloud sync could not be sent', err, 'debug') }

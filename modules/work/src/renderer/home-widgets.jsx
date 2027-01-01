@@ -98,8 +98,17 @@ export function HomeWidgets({
   const [stamp, setStamp] = React.useState(0)
   React.useEffect(() => {
     const onApplied = () => setStamp(n => n + 1)
+    // And when the screen beside this one saves a list or a planner week.
+    const onLists = e => { if (e.detail?.collId === 'lists') onApplied() }
+    const onStored = e => { if (String(e.detail?.key).includes('.planner.week.')) onApplied() }
     document.addEventListener('nexusmd:sync-applied', onApplied)
-    return () => document.removeEventListener('nexusmd:sync-applied', onApplied)
+    document.addEventListener('nexusmd:data-changed', onLists)
+    window.addEventListener('nexusmd:persisted', onStored)
+    return () => {
+      document.removeEventListener('nexusmd:sync-applied', onApplied)
+      document.removeEventListener('nexusmd:data-changed', onLists)
+      window.removeEventListener('nexusmd:persisted', onStored)
+    }
   }, [])
 
   // And on return from another screen, which may have changed them.

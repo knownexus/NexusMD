@@ -17,6 +17,7 @@ const CSS = `
 .rt-note{margin:0;font-size:12px;color:var(--text-muted)}
 .rt-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start}
 @media (max-width:900px){.rt-body{grid-template-columns:minmax(0,1fr)}}
+@container nx-pane (max-width:900px){.rt-body{grid-template-columns:minmax(0,1fr)}}
 .rt-tree{height:clamp(320px,60vh,640px);overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);padding:4px 0;outline:none}
 .rt-tree:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .rt-row{display:flex;align-items:baseline;gap:8px;padding:3px 8px 3px 4px;cursor:pointer;border-left:3px solid transparent;font-size:13px;line-height:1.5}

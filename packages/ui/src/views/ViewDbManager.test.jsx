@@ -2453,6 +2453,12 @@ describe('ViewDbManager — structure and foreign keys', () => {
     fireEvent.keyDown(window, { key: 's' })
     expect(screen.queryByRole('tab', { name: 'Structure', selected: true })).toBeNull()
     other.style.display = 'none'
+    document.body.dataset.pane = 'other' // beside the screen in use
+    fireEvent.keyDown(window, { key: 's' })
+    expect(screen.queryByRole('tab', { name: 'Structure', selected: true })).toBeNull()
+    delete document.body.dataset.pane
+    other.innerHTML = '<aside role="dialog" data-mode="docked">Output docked in the next pane</aside>'
+    other.style.display = ''
     fireEvent.keyDown(window, { key: 's' })
     expect(screen.getByRole('tab', { name: 'Structure', selected: true })).toBeTruthy()
   })

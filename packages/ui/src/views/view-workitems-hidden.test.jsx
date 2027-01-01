@@ -29,4 +29,12 @@ describe('Work Items behind another screen', () => {
     rerender(page({ newItemIds: new Set() }))
     expect(screen.queryByText(/since your last visit/)).toBeNull()
   })
+
+  it('keeps saying how much is new while another pane is in use', () => {
+    const { rerender } = render(page({ newItemIds: new Set(['1']) }))
+    rerender(page({ newItemIds: new Set(), active: false, visible: true }))
+    expect(screen.getByText('1 work item updated since your last visit')).toBeTruthy()
+    rerender(page({ newItemIds: new Set() }))
+    expect(screen.getByText('1 work item updated since your last visit')).toBeTruthy()
+  })
 })

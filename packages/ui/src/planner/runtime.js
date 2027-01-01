@@ -29,3 +29,11 @@ export function setPlannerRuntime(cfg = {}) {
 export function getPlannerRuntime() {
   return runtime
 }
+
+/**
+ * Tells the other open screens that `key` (the full storage key) now holds `raw`, or null once it is deleted: the same event
+ * usePersistedState sends. Sent just after the current work, as some callers save while React is rendering.
+ */
+export function announceStored(key, raw) {
+  queueMicrotask(() => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('nexusmd:persisted', { detail: { key, raw } })) })
+}

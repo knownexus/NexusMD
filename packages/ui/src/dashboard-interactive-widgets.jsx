@@ -6,6 +6,7 @@ import { formatClock, rendererLog, ignore } from '@nexusmd/core';
 import { Icon } from './icons.jsx';
 import { runningEntries, startEntry, stopEntry, addMark, durationMs, emptyLog } from './views/time-log.js';
 import { loadGlobalNotes, saveGlobalNotes } from './planner/planner-notes.jsx';
+import { announceStored } from './planner/runtime.js';
 
 const rlog = rendererLog('core', 'dashboard-widgets')
 
@@ -19,7 +20,7 @@ const field = { flex: 1, minWidth: 0, height: 38, padding: '0 10px', borderRadiu
 export function storageTimerStore({ storage, logKey, pausedKey }) {
   return {
     load: () => { try { const r = storage.getItem(logKey); return r ? JSON.parse(r) : emptyLog(); } catch { return emptyLog(); } },
-    save: (log) => { try { storage.setItem(logKey, JSON.stringify(log)); } catch (err) { ignore(rlog, 'a dashboard widget could not be saved (storage full)', err, 'warn') } },
+    save: (log) => { try { const raw = JSON.stringify(log); storage.setItem(logKey, raw); announceStored(logKey, raw); } catch (err) { ignore(rlog, 'a dashboard widget could not be saved (storage full)', err, 'warn') } },
     loadPaused: () => { try { return JSON.parse(storage.getItem(pausedKey) || '[]'); } catch { return []; } },
     savePaused: (p) => { try { storage.setItem(pausedKey, JSON.stringify(p)); } catch (err) { ignore(rlog, 'a dashboard widget could not be saved (storage full)', err, 'warn') } },
   };
