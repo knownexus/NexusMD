@@ -5,7 +5,7 @@
 // result and whether it is still running.
 //
 // State: { [owner]: { docs: Doc[], active: id, next: n } }, owner being a table name or FREE.
-// Doc:   { id, name, sql, table, result, running }
+// Doc:   { id, name, sql, table, result, running, typed }   typed: the person wrote in it (the app did not fill it in)
 // Every function returns a new state and leaves the one given alone.
 
 export const FREE = ''
@@ -72,6 +72,6 @@ export function placeDoc(state, owner, { id, sql, table = null }, reusable) {
   if (!cur || cur.running || !reusable(cur)) return addDoc(state, owner, { id, sql, table })
   const s = state[owner]
   const same = cur.sql.trim() === sql.trim()
-  const doc = { ...cur, id, sql, table: table ?? cur.table, result: same ? cur.result : null }
+  const doc = { ...cur, id, sql, table: table ?? cur.table, result: same ? cur.result : null, typed: same && cur.typed }
   return { ...state, [owner]: { ...s, docs: s.docs.map(d => (d.id === cur.id ? doc : d)), active: id } }
 }

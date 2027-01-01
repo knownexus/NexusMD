@@ -2120,8 +2120,8 @@ describe('ViewDbManager — query tabs', () => {
 
   afterEach(() => { cleanup() })
 
-  async function connect() {
-    render(<ViewDbManager adapters={adapters} />)
+  async function connect(props) {
+    render(<ViewDbManager adapters={adapters} {...props} />)
     fireEvent.click(screen.getByText(/Connect to database/i))
     fireEvent.click(screen.getByText('SQLite'))
     fireEvent.click(screen.getByRole('tab', { name: 'Connection string' }))
@@ -2139,6 +2139,39 @@ describe('ViewDbManager — query tabs', () => {
   const sql = () => screen.getByLabelText('SQL query').value
   const typeSql = v => fireEvent.change(screen.getByLabelText('SQL query'), { target: { value: v } })
   const queryTabs = () => within(screen.getByRole('tablist', { name: 'Queries' }))
+
+  it('reports typed SQL and a running query, and neither once it is gone', async () => {
+    const busy = vi.fn()
+    const last = () => busy.mock.lastCall?.[0] ?? { running: false, typed: false }
+    let finish
+    adapters.dbManager.runQuery.mockReturnValue(new Promise(r => { finish = r }))
+    await connect({ onBusyChange: busy })
+    await queryOn('patients')
+    expect(last()).toEqual({ running: false, typed: false }) // the SELECT it starts with was not typed
+    typeSql('SELECT 1')
+    expect(last()).toEqual({ running: false, typed: true })
+    fireEvent.click(screen.getByText('Run query'))
+    expect(last()).toEqual({ running: true, typed: true })
+    await act(async () => { finish({ columns: ['id'], rows: [[1]], affected: null }) })
+    expect(last()).toEqual({ running: false, typed: true })
+    typeSql('')
+    expect(last()).toEqual({ running: false, typed: false })
+    typeSql('SELECT 2')
+    cleanup()
+    expect(last()).toEqual({ running: false, typed: false })
+  })
+
+  it('does not count a query picked from the history as typed', async () => {
+    const busy = vi.fn()
+    await connect({ onBusyChange: busy })
+    await queryOn('patients')
+    typeSql('SELECT 1')
+    fireEvent.click(screen.getByText('Run query'))
+    await flushPromises()
+    typeSql('')
+    fireEvent.click(document.querySelector('.nx-db-history-row'))
+    expect(busy.mock.lastCall[0].typed).toBe(false)
+  })
 
   it('keeps each table’s query as it was when switching tables', async () => {
     await connect()

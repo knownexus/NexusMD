@@ -286,7 +286,17 @@ function connectionToSave(type, fields, name) {
 
 // `SqlEditor` (optional) is the Query tab's editor, as { value, onChange, ariaLabel }: the desktop
 // passes a syntax-highlighting one. Without it the Query tab uses a plain text box.
-export function ViewDbManager({ adapters, savedConnections = [], onResolveSecret, onSaveConnection, SqlEditor = null }) {
+export function ViewDbManager({ adapters, savedConnections = [], onResolveSecret, onSaveConnection, SqlEditor = null, onBusyChange = null }) {
+  // What closing the page would lose, over every open connection: onBusyChange({ running, typed }).
+  const onBusyRef = useRef(onBusyChange)
+  onBusyRef.current = onBusyChange
+  const busySessions = useRef(new Map())
+  const reportBusy = useCallback((key, busy) => {
+    if (busy) busySessions.current.set(key, busy)
+    else busySessions.current.delete(key)
+    const all = [...busySessions.current.values()]
+    onBusyRef.current?.({ running: all.some(b => b.running), typed: all.some(b => b.typed) })
+  }, [])
   const { readPref, writePref, keyOf: prefKey } = usePrefs()
   const [sessions, setSessions]       = useState([])          // { key, type, config, tables, connectionId?, name? }, in tab order
   const [activeKey, setActiveKey]     = useState(null)
@@ -542,6 +552,7 @@ export function ViewDbManager({ adapters, savedConnections = [], onResolveSecret
           connecting={connecting != null}
           notify={notify}
           SqlEditor={SqlEditor}
+          onBusy={reportBusy}
           onDisconnect={() => closeSession(s.key)}
         />
       ))}
@@ -587,7 +598,7 @@ export function ViewDbManager({ adapters, savedConnections = [], onResolveSecret
 
 // ─── One open connection ──────────────────────────────────────────────────────
 
-function DbSession({ session: openedSession, active, db, tabs, connecting, notify, onDisconnect, SqlEditor }) {
+function DbSession({ session: openedSession, active, db, tabs, connecting, notify, onDisconnect, SqlEditor, onBusy }) {
   const { readPref, writePref, keyOf: prefKey } = usePrefs()
   const [dbState, setDbState]         = useState(() => applyConnected(createInitialState(), openedSession))
   const [activeTab, setActiveTab]     = useState('browse')
@@ -1025,6 +1036,13 @@ function DbSession({ session: openedSession, active, db, tabs, connecting, notif
     const sql = doc.sql.trim()
     return !sql || (!!owner && sql === `SELECT * FROM ${quoteTable(owner)}`)
   }, [])
+  const typeSql = useCallback(sql => editQuery(queryOwner, { sql, typed: true }), [editQuery, queryOwner])
+  const allDocs = Object.entries(queryDocs).flatMap(([owner, s]) => (s?.docs ?? []).map(d => [owner, d]))
+  const running = allDocs.some(([, d]) => d.running)
+  const typed = allDocs.some(([owner, d]) => d.typed && !isUntouched(owner, d))
+  const sessionId = openedSession.key
+  useEffect(() => { onBusy(sessionId, { running, typed }) }, [onBusy, sessionId, running, typed])
+  useEffect(() => () => onBusy(sessionId, null), [onBusy, sessionId])
   // Puts `sql` in one of `owner`'s tabs (the one showing when it's untouched or already holds that
   // SQL, else a new one) and returns that tab's id, so the query can be run straight away.
   const placeQuery = useCallback((owner, sql, table = null) => {
@@ -1035,7 +1053,7 @@ function DbSession({ session: openedSession, active, db, tabs, connecting, notif
 
   // Picking a table for the builders starts a SELECT from it, unless the tab already has SQL written.
   const handleQueryTableSelect = useCallback((name) => {
-    editQuery(queryOwner, d => ({ table: name, ...(isUntouched(queryOwner, d) ? { sql: `SELECT * FROM ${quoteTable(name)}` } : {}) }))
+    editQuery(queryOwner, d => ({ table: name, ...(isUntouched(queryOwner, d) ? { sql: `SELECT * FROM ${quoteTable(name)}`, typed: false } : {}) }))
   }, [editQuery, isUntouched, queryOwner])
 
   // The New query page, for SQL that names its own tables. Each New query is a tab of its own (the
@@ -1082,9 +1100,9 @@ function DbSession({ session: openedSession, active, db, tabs, connecting, notif
   }, [activeBuilder, ensureColumnsLoaded, queryTable, dbState.selectedTable])
 
   const applyBuiltSql = useCallback((sql) => {
-    setSqlQuery(sql)
+    editQuery(queryOwner, { sql, typed: false })
     setActiveBuilder(null)
-  }, [setSqlQuery])
+  }, [editQuery, queryOwner])
 
   // Runs `sql` (the tab showing's by default) and puts the result in the tab `owner`/`id`, which keeps
   // it even if the user moves to another tab or table meanwhile. `confirmed` is set once the
@@ -1577,7 +1595,7 @@ function DbSession({ session: openedSession, active, db, tabs, connecting, notif
       freeQuery={!dbState.selectedTable}
       onSelectTable={handleQueryTableSelect}
       sqlQuery={sqlQuery}
-      onSqlChange={setSqlQuery}
+      onSqlChange={typeSql}
       queryResult={queryResult}
       running={queryRunning}
       onRun={() => runQuery()}

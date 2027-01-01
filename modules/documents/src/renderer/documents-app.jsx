@@ -1,6 +1,7 @@
 import React from 'react'
 import { DocumentsView, MarkdownTabs } from '@nexusmd/ui'
 import { openedFiles } from './opened.js'
+import { setUnsaved } from './unsaved.js'
 
 // The Documents screen: markdown documents, the JSON editor and the regex tester.
 // A Markdown or JSON file the app was opened with is a new saved document: the screen starts again on it, in its tool.
@@ -16,6 +17,7 @@ export function DocumentsApp({ active = true }) {
   }
   const view = (
     <DocumentsView active={active} key={tabs.length && viewing === 'tab' ? 'tabs' : count} opened={count} openedTool={tool} openedSource={source} openDocId={docId}
+      onUnsavedChange={setUnsaved}
       onSourceChange={(patch, path) => openedFiles.update(path, patch)}
       onReloadFromDisk={() => activePath && openedFiles.reloadFromDisk(activePath)}
       onKeepMine={() => activePath && openedFiles.keepMine(activePath)} />

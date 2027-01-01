@@ -3,6 +3,9 @@ import { registry } from './registry.js'
 import { appModules } from './app-code.js'
 import { host } from './host.js'
 import { useDisabledApps, hiddenViewIds, isAppHidden } from './apps-disabled.js'
+import { rendererLog } from '@nexusmd/core'
+
+const log = rendererLog('core', 'modules')
 
 // The installed apps in the apps' own order (the manifests' `order`), which is also the order of
 // their providers, panels and settings cards.
@@ -24,6 +27,14 @@ export function moduleAdapters(mods = modules) {
 // The component an installed app renders for a view id, or undefined if no app module owns it.
 export function moduleView(viewId, mods = modules) {
   return mods.find(m => m.views?.[viewId])?.views[viewId]
+}
+
+// What closing a screen's tab would lose, as a sentence to ask about, or null when nothing would be. An app says so with an
+// optional closeWarning(viewId); one that fails must not keep the tab from closing.
+export function closeWarning(viewId, mods = modules) {
+  try {
+    return mods.find(m => m.views?.[viewId])?.closeWarning?.(viewId) || null
+  } catch (err) { log.warn(`asking ${viewId} what closing it would lose failed`, err); return null }
 }
 
 // Settings panels that installed apps put into a named tab (e.g. 'planner'). A panel is a component

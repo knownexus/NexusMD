@@ -19,7 +19,8 @@ const STORAGE_KEY = 'documents_active_tab'
 // was last in use. The person can pick another tool afterwards. `openDocId` (a Home shortcut) names the document to open in
 // that tool instead of the newest. `active` is false while another screen is in front (the desktop shell keeps this one
 // mounted, hidden): pastes, dropped files and keys are then that screen's.
-export function DocumentsView({ opened = 0, openedTool = 'markdown', openedSource = null, openDocId = null, onSourceChange, onReloadFromDisk, onKeepMine, active = true }) {
+// `onUnsavedChange` gets the name of the JSON file with changes not yet saved to it, or null.
+export function DocumentsView({ opened = 0, openedTool = 'markdown', openedSource = null, openDocId = null, onSourceChange, onReloadFromDisk, onKeepMine, onUnsavedChange, active = true }) {
   const [activeTab, setActiveTab] = usePersisted(STORAGE_KEY, 'markdown')
   // The tool the opened file is in, until the person picks another tab.
   const [fileTool, setFileTool] = React.useState(opened ? openedTool : null)
@@ -44,7 +45,7 @@ export function DocumentsView({ opened = 0, openedTool = 'markdown', openedSourc
         <div style={{ flex: 1, overflow: 'hidden' }}>
           {tab === 'markdown' ? <MarkdownViewer active={active} openNewest={fileTool === 'markdown'} openDocId={fileTool === 'markdown' ? openDocId : null} source={fileTool === 'markdown' ? openedSource : null}
               onSourceChange={onSourceChange} onReloadFromDisk={onReloadFromDisk} onKeepMine={onKeepMine}/>
-            : tab === 'json' ? <JsonEditorView active={active} openNewest={fileTool === 'json'} openDocId={fileTool === 'json' ? openDocId : null} source={fileTool === 'json' ? openedSource : null}/> : <RegexTesterView/>}
+            : tab === 'json' ? <JsonEditorView active={active} onUnsavedChange={onUnsavedChange} openNewest={fileTool === 'json'} openDocId={fileTool === 'json' ? openDocId : null} source={fileTool === 'json' ? openedSource : null}/> : <RegexTesterView/>}
         </div>
       </div>
     </DocumentsBarContext.Provider>
