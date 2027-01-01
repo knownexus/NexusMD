@@ -19,3 +19,18 @@
 .tab-strip-x { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: default; opacity: 0; }
 .tab-strip-tab:hover .tab-strip-x, .tab-strip-tab[data-current] .tab-strip-x { opacity: .75; }
 .tab-strip-tab .tab-strip-x:hover { opacity: 1; background: var(--surface-2); }
+/* The screen on show beside the current one. */
+.tab-strip-tab[data-shown] { color: var(--text); }
+.tab-strip-tab[data-shown]::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: var(--border-strong); }
+
+/* The panes (screen-frame.jsx): one screen, or two side by side with a divider. */
+.pane-head { box-sizing: border-box; align-self: stretch; display: flex; align-items: center; gap: 10px; padding: 10px 0 10px 18px; }
+.pane-head[data-pane] { flex-wrap: wrap; padding-right: 8px; }
+.pane-head[data-pane="current"] { box-shadow: inset 0 -2px 0 var(--accent); }
+.pane-head[data-pane="other"] > h1, .pane-head[data-pane="other"] > svg { opacity: .6; }
+.pane-body { box-sizing: border-box; outline: none; }
+/* Screens lay out for the pane they are in (the @container nx-pane rules beside each window-width rule). */
+.pane-body[data-pane] { container: nx-pane / inline-size; }
+.pane-divider { order: 2; flex: 0 0 6px; align-self: stretch; cursor: col-resize; touch-action: none; background: var(--border); background-clip: content-box; padding: 0 2px 0 3px; box-sizing: border-box; }
+.pane-divider:hover, .pane-divider:focus-visible { background-color: var(--accent); outline: none; }
+.pane-head-gap { order: 2; flex: 0 0 6px; }

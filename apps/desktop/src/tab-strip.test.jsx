@@ -80,4 +80,10 @@ describe('TabStrip', () => {
     fireEvent.wheel(list, { deltaY: 40 })
     expect(list.scrollLeft).toBe(40)
   })
+
+  it('marks the screen on show beside the current one', () => {
+    setup({ shown: ['a', 'b'] })
+    expect(screen.getAllByRole('tab').map(t => t.parentElement.dataset.shown)).toEqual(['true', undefined, undefined])
+    expect(screen.getAllByRole('tab').map(t => t.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false'])
+  })
 })
