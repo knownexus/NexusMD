@@ -27,6 +27,15 @@ export default function DesktopNotesView({ active = true }) {
     if (active && !wasActive.current) setNotesRaw(loadGlobalNotes())
     wasActive.current = active
   }, [active])
+  // Or beside another screen: when that one saves them.
+  React.useEffect(() => {
+    const onStored = e => {
+      if (!String(e.detail?.key).endsWith('.planner.globalNotes')) return
+      setNotesRaw(prev => { const next = loadGlobalNotes(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next })
+    }
+    window.addEventListener('nexusmd:persisted', onStored)
+    return () => window.removeEventListener('nexusmd:persisted', onStored)
+  }, [])
   const weekLabel = thisWeekShortLabel()
 
   return (

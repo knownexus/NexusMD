@@ -241,3 +241,62 @@ describe('the Planner kept open behind another screen', () => {
     expect(now).toBe(fresh.container.innerHTML) // as if opened with that choice
   })
 })
+
+describe('the Planner beside another screen', () => {
+  const now = () => weekKey(new Date())
+  const other = async (change) => { // the Dashboard's quick note, say: changes the week where it is stored
+    const { loadWeekPlanner, saveWeekPlanner } = await import('../planner/planner-storage.js')
+    const [year, wk] = now().split('-W').map(Number)
+    const saved = loadWeekPlanner(year, wk) || { data: {}, themes: {} }
+    await act(async () => { saveWeekPlanner(year, wk, change(saved.data), saved.themes) })
+  }
+  const text = (c) => c.textContent + [...c.querySelectorAll('input,textarea')].map(i => i.value).join()
+
+  it('shows a change made elsewhere at once, and keeps it with the next edit here', async () => {
+    setup({ [`nexusmd.planner.week.${now()}`]: week([meeting('m1', 'Standup')]) })
+    const { container } = render(<Harness active={false} visible/>)
+    await pass(100)
+    await other(d => ({ ...d, meetSched: [...d.meetSched, meeting('m2', 'From next door')] }))
+    await pass(100)
+    expect(text(container)).toContain('From next door')
+    act(() => { setPlannerData(d => ({ ...d, meetSched: [...d.meetSched, meeting('m3', 'Mine')] })) })
+    await pass(700)
+    expect(stored(now()).data.meetSched.map(m => m.id)).toEqual(['m1', 'm2', 'm3'])
+  })
+
+  it('an edit not saved yet survives a change from elsewhere, which is kept too', async () => {
+    setup({ [`nexusmd.planner.week.${now()}`]: week([meeting('m1', 'Standup')]) })
+    render(<Harness/>)
+    await pass(100)
+    editMeeting([meeting('m1', 'Standup moved')])
+    await other(d => ({ ...d, notes: 'quick' }))
+    await pass(700)
+    expect(stored(now()).data).toMatchObject({ meetSched: [{ meeting: 'Standup moved' }], notes: 'quick' })
+  })
+
+  it('its own save does not load the week again', async () => {
+    const reads = vi.fn()
+    setup({ [`nexusmd.planner.week.${now()}`]: week([meeting('m1', 'Standup')]) })
+    render(<Harness/>)
+    await pass(100)
+    let mine
+    act(() => { setPlannerData(d => (mine = { ...d, meetSched: [meeting('m1', 'Standup moved')] })) })
+    await pass(700)
+    act(() => { setPlannerData(d => { reads(d); return d }) })
+    expect(reads.mock.calls[0][0]).toBe(mine)
+  })
+
+  it('a note added in Notes shows here', async () => {
+    setup()
+    const { saveGlobalNotes } = await import('../planner/planner-notes.jsx')
+    const heard = vi.fn()
+    window.addEventListener('nexusmd:persisted', heard)
+    render(<Harness active={false} visible/>)
+    await pass(100)
+    const notes = [{ id: 'n1', title: 'Shared', body: 'x', status: 'open', createdAt: '2027-01-06T10:00:00Z', updatedAt: '2027-01-06T10:00:00Z' }]
+    await act(async () => { saveGlobalNotes(notes); saveGlobalNotes(notes) })
+    window.removeEventListener('nexusmd:persisted', heard)
+    expect(heard.mock.calls.map(c => c[0].detail)).toEqual([{ key: 'nexusmd.planner.globalNotes', raw: JSON.stringify(notes) }])
+    expect(text(document.body)).toContain('Shared')
+  })
+})

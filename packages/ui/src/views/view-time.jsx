@@ -1,5 +1,6 @@
 import React from 'react'
 import { formatClock, rendererLog, ignore, readJsonKeepingDamaged } from '@nexusmd/core'
+import { announceStored } from '../planner/runtime.js'
 import { Icon } from '../icons.jsx'
 import {
   emptyLog, runningEntries, startEntry, stopEntry, updateEntry, removeEntry, setTimes, addNote, removeNote, assignRef,
@@ -27,13 +28,27 @@ function useStoredLog(key, keep, active) {
     collection: 'timelog.v1', itemKey: 'data', empty: emptyLog(), what: 'the saved time log could not be read, so the view opens empty',
   })
   const [value, setValue] = useState(read)
-  useEffect(() => { try { window.localStorage.setItem(key, JSON.stringify(value)) } catch (err) { ignore(log, 'the time log could not be saved (quota or private mode)', err, 'warn') } }, [key, value])
-  // The Dashboard starts and stops timers in the same log while this page is kept open behind it: read it again on return.
+  useEffect(() => { try {
+    const raw = JSON.stringify(value)
+    if (window.localStorage.getItem(key) === raw) return
+    window.localStorage.setItem(key, raw)
+    announceStored(key, raw)
+  } catch (err) { ignore(log, 'the time log could not be saved (quota or private mode)', err, 'warn') } }, [key, value])
+  // The Dashboard starts and stops timers in the same log while this page is kept open behind it, or beside it: read it again on
+  // return, and when the log is saved elsewhere.
+  const latest = useRef(read)
+  latest.current = read
+  const readAgain = () => setValue(prev => { const next = latest.current(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next })
   const wasActive = useRef(active)
   useLayoutEffect(() => {
-    if (active && !wasActive.current) setValue(prev => { const next = read(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next })
+    if (active && !wasActive.current) readAgain()
     wasActive.current = active
   }, [active])
+  useEffect(() => {
+    const onStored = (e) => { if (e.detail?.key === key) readAgain() }
+    window.addEventListener('nexusmd:persisted', onStored)
+    return () => window.removeEventListener('nexusmd:persisted', onStored)
+  }, [key])
   return [value, setValue]
 }
 

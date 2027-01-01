@@ -7,7 +7,7 @@
 //
 // DOCX export (JSZip/DOM) stays in each app's part 1; it has no shared seam.
 import { weekKeyToOffset, PLANNER_SECTIONS, rendererLog, ignore, readJsonKeepingDamaged } from '@nexusmd/core';
-import { getPlannerRuntime } from './runtime.js';
+import { getPlannerRuntime, announceStored } from './runtime.js';
 
 
 const log = rendererLog('planner', 'storage');
@@ -37,7 +37,12 @@ export function saveWeekPlanner(year, week, data, themes) {
   const { storage, getProfileKey, pushPref, onWeekSaved } = getPlannerRuntime();
   const bare = weekKeyBare(year, week);
   const s = JSON.stringify({ data, themes });
-  try { storage.setItem(getProfileKey(bare), s); } catch (err) {
+  const key = getProfileKey(bare);
+  try {
+    const changed = storage.getItem(key) !== s;
+    storage.setItem(key, s);
+    if (changed) announceStored(key, s);
+  } catch (err) {
     ignore(log, 'a planner week could not be saved on this device (storage full or blocked), so it was not sent to the account either', err, 'warn', { year, week });
     return false;
   }
@@ -49,7 +54,12 @@ export function saveWeekPlanner(year, week, data, themes) {
 export function deleteWeekPlanner(year, week) {
   const { storage, getProfileKey, pushPref } = getPlannerRuntime();
   const bare = weekKeyBare(year, week);
-  try { storage.removeItem(getProfileKey(bare)); } catch (err) { ignore(log, 'a planner week could not be removed from this device', err, 'warn', { year, week }); }
+  const key = getProfileKey(bare);
+  try {
+    const had = storage.getItem(key) != null;
+    storage.removeItem(key);
+    if (had) announceStored(key, null);
+  } catch (err) { ignore(log, 'a planner week could not be removed from this device', err, 'warn', { year, week }); }
   pushPref?.(bare, null);
 }
 
