@@ -14,8 +14,23 @@ export function usePersistedState(key, initial) {
       return raw === null ? initial : JSON.parse(raw)
     } catch { return initial }
   })
+  const raw = JSON.stringify(value)
+  const rawRef = React.useRef(raw)
+  rawRef.current = raw
   React.useEffect(() => {
-    try { window.localStorage.setItem(sk, JSON.stringify(value)) } catch (err) { ignore(log, 'a view state could not be remembered (storage full or private mode)', err, 'debug') }
-  }, [sk, value])
+    try {
+      if (window.localStorage.getItem(sk) === raw) return
+      window.localStorage.setItem(sk, raw)
+    } catch (err) { ignore(log, 'a view state could not be remembered (storage full or private mode)', err, 'debug') }
+    window.dispatchEvent(new CustomEvent('nexusmd:persisted', { detail: { key: sk, raw } }))
+  }, [sk, raw])
+  // Another open screen changed the same choice (here or through @nexusmd/ui's usePersisted, which sends the same event).
+  React.useEffect(() => {
+    const onStored = (e) => {
+      if (e.detail?.key === sk && typeof e.detail.raw === 'string' && e.detail.raw !== rawRef.current) setValue(JSON.parse(e.detail.raw))
+    }
+    window.addEventListener('nexusmd:persisted', onStored)
+    return () => window.removeEventListener('nexusmd:persisted', onStored)
+  }, [sk])
   return [value, setValue]
 }

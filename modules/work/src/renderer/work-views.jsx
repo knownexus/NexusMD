@@ -1,9 +1,9 @@
 import React from 'react'
-import { core, nextHiddenIds, rendererLog, ignore } from '@nexusmd/core'
+import { core, nextHiddenIds } from '@nexusmd/core'
 import {
   useNexusData, DashboardView, WorkItemsView, PRView, BuildsView, TestsView, TeamView, TriageView, useProfile,
 } from '@nexusmd/ui'
-import { getProfileKey, linkAdapter, usePersistedState } from '@nexusmd/shell-sdk'
+import { linkAdapter, usePersistedState } from '@nexusmd/shell-sdk'
 import { isAdoConfigured } from './ado-client.js'
 import { isJiraActive } from './jira-client.js'
 import { isGithubConfigured } from './github-client.js'
@@ -12,8 +12,6 @@ import { useWork } from './work-context.js'
 import { useOffScreens } from './work-screens.js'
 import { HomeWidgets } from './home-widgets.jsx'
 
-const log = rendererLog('work', 'views')
-
 // Stable fallback so fullRoster (a memo dependency) doesn't change identity every render.
 const EMPTY = []
 
@@ -21,18 +19,16 @@ const EMPTY = []
 // plus the ones added there. The Team screen itself lists removed people too (to restore them).
 // Lists (lists-view.jsx) uses it for its owner picker.
 export function useTeamRoster(data) {
-  const [customTeam, setCustomTeam] = React.useState(() => {
-    try {
-      const k = getProfileKey('nexusmd.team.custom')
-      return JSON.parse(localStorage.getItem(k) || '[]')
-    } catch { return [] }
-  })
-  const [removedIds, setRemovedIds] = React.useState(() => {
-    try {
-      const k = getProfileKey('nexusmd.team.removed')
-      return JSON.parse(localStorage.getItem(k) || '[]')
-    } catch { return [] }
-  })
+  const [customTeam, setCustomTeam] = usePersistedState('nexusmd.team.custom', EMPTY)
+  const [removedIds, setRemovedIds] = usePersistedState('nexusmd.team.removed', EMPTY)
+  // Rebuild the snapshot so hidden/restored people apply immediately: from the screen that changed them, once it is stored
+  // (usePersistedState's own effect runs before this one).
+  const rebuild = React.useRef(false)
+  React.useEffect(() => {
+    if (!rebuild.current) return
+    rebuild.current = false
+    core._emit?.('data:updated')
+  }, [removedIds])
 
   // data.TEAM is already filtered by hidden people; TEAM_ALL is the full roster.
   const fullRoster = data.TEAM_ALL || data.TEAM || EMPTY
@@ -51,14 +47,10 @@ export function useTeamRoster(data) {
     const newCustom = newTeam.filter(m => !baseIds.has(m.id))
     const newRemoved = nextHiddenIds(removedIds, fullRoster, newTeam)
     setCustomTeam(newCustom)
-    setRemovedIds(newRemoved)
-    try {
-      localStorage.setItem(getProfileKey('nexusmd.team.custom'), JSON.stringify(newCustom))
-      localStorage.setItem(getProfileKey('nexusmd.team.removed'), JSON.stringify(newRemoved))
-    } catch (err) { ignore(log, 'the team members could not be saved (storage full or blocked)', err, 'warn') }
-    // Rebuild the snapshot so hidden/restored people apply immediately (skip no-op syncs)
+    // No rebuild for a change that leaves the same people hidden.
     if (newRemoved.length !== removedIds.length || newRemoved.some(id => !removedIds.includes(id))) {
-      core._emit?.('data:updated')
+      rebuild.current = true
+      setRemovedIds(newRemoved)
     }
   }
 

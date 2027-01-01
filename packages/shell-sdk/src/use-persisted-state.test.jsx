@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { usePersistedState } from './use-persisted-state.js'
 
@@ -32,5 +32,19 @@ describe('usePersistedState', () => {
     localStorage.setItem(key, '{oops')
     render(<Counter />)
     expect(screen.getByText('count 0')).toBeTruthy()
+  })
+  it('a change in one shows in the other, written once', () => {
+    render(<><Counter /><Counter /></>)
+    const set = vi.spyOn(Storage.prototype, 'setItem')
+    fireEvent.click(screen.getAllByText('count 0')[0])
+    expect(screen.getAllByText('count 1')).toHaveLength(2)
+    expect(set).toHaveBeenCalledTimes(1)
+    set.mockRestore()
+  })
+  it('leaves other keys alone', () => {
+    function Other() { const [n] = usePersistedState('nexusmd.test.other', 7); return <p>{`other ${n}`}</p> }
+    render(<><Counter /><Other /></>)
+    fireEvent.click(screen.getByText('count 0'))
+    expect(screen.getByText('other 7')).toBeTruthy()
   })
 })
