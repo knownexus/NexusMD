@@ -1,0 +1,21 @@
+/* The open screens (tab-strip.jsx). Which parts drag the window is set with the other title bar rules, in electron/main.cjs. */
+.tab-strip { display: flex; align-items: stretch; height: 38px; flex-shrink: 0; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+/* No wider than its tabs, so the rest of the row still drags the window. */
+.tab-strip-list { flex: 0 1 auto; min-width: 0; display: flex; align-items: stretch; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin-bottom: -1px; }
+.tab-strip-list::-webkit-scrollbar { display: none; }
+/* A strip for dragging the window stays however many tabs there are. */
+.tab-strip::after { content: ''; flex: 1 0 36px; order: 1; }
+.tab-strip > :last-child:not(.tab-strip-list) { order: 2; }
+.tab-strip-tab { position: relative; flex: 0 1 180px; min-width: 104px; display: flex; align-items: center; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); color: var(--text-muted); }
+.tab-strip-tab:hover { background: var(--surface); color: var(--text); }
+.tab-strip-tab[data-current] { background: var(--surface); color: var(--text); border-bottom-color: var(--surface); }
+.tab-strip-tab[data-current]::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: var(--accent); }
+.tab-strip-tab[data-dragging] { opacity: .5; }
+.tab-strip-tab[data-over] { box-shadow: inset 2px 0 0 var(--accent); }
+.tab-strip-tab [role="tab"] { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 12.5px; text-align: left; cursor: default; }
+.tab-strip-tab [role="tab"] span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-strip-tab [role="tab"] svg { flex-shrink: 0; }
+.tab-strip-tab [role="tab"]:focus-visible { outline-offset: -3px; }
+.tab-strip-x { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: default; opacity: 0; }
+.tab-strip-tab:hover .tab-strip-x, .tab-strip-tab[data-current] .tab-strip-x { opacity: .75; }
+.tab-strip-tab .tab-strip-x:hover { opacity: 1; background: var(--surface-2); }

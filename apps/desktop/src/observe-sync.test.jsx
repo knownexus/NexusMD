@@ -38,6 +38,15 @@ describe('useObserveOnSettingsChange', () => {
     expect(state.sync.observe).toHaveBeenCalledTimes(2)
   })
 
+  it('observes when Settings is hidden behind another screen, not when it is shown again', () => {
+    state.sync = { observe: vi.fn() }
+    const { rerender } = renderHook(({ active }) => useObserveOnSettingsChange('data', active), { initialProps: { active: true } })
+    rerender({ active: false })
+    expect(state.sync.observe).toHaveBeenCalledTimes(1)
+    rerender({ active: true })
+    expect(state.sync.observe).toHaveBeenCalledTimes(1)
+  })
+
   it('tolerates a null sync', () => {
     state.sync = null
     const { rerender, unmount } = renderHook(({ tab }) => useObserveOnSettingsChange(tab), { initialProps: { tab: 'a' } })

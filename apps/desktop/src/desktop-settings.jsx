@@ -504,7 +504,7 @@ export function DesktopSettings({ tweaks, setTweak, nav, defaultNavOrder, active
     return asked && visibleSettingsTabs().some(t => t.id === asked) ? asked : (readLastSettingsTab() || 'profile')
   })
   React.useEffect(() => { rememberSettingsTab(tab) }, [tab])
-  useObserveOnSettingsChange(tab)
+  useObserveOnSettingsChange(tab, active)
   // "Open Settings on this tab" from elsewhere (a toast's Review button, the sidebar's sync badge).
   React.useEffect(() => {
     const onOpen = (e) => {

@@ -994,14 +994,17 @@ function MarkdownViewer({ openNewest = false, openDocId = null, source = null, o
   // Drag-and-drop on the whole window
   useEffectMD(() => {
     if (!active) { setDragOver(false); return undefined; }
-    const onDragOver = (e) => { e.preventDefault(); setDragOver(true); };
+    // Only files: a tab of the desktop's strip, or some text, dragged across the page is not for here.
+    const hasFiles = (e) => !e.dataTransfer?.types || [...e.dataTransfer.types].includes("Files");
+    const onDragOver = (e) => { if (!hasFiles(e)) return; e.preventDefault(); setDragOver(true); };
     const onDragLeave = (e) => {
       if (!e.relatedTarget || e.relatedTarget === document.documentElement) setDragOver(false);
     };
     const onDrop = (e) => {
+      if (!hasFiles(e)) return;
       e.preventDefault();
       setDragOver(false);
-      const file = e.dataTransfer.files[0];
+      const file = e.dataTransfer?.files?.[0];
       if (file) loadFile(file);
     };
     document.addEventListener("dragover", onDragOver);

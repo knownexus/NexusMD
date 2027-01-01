@@ -63,4 +63,15 @@ describe('Documents behind another screen', () => {
     expect(document.querySelector('.m-sheet-overlay').style.display).toBe('')
     expect(input().value).toBe('typed')
   })
+  it('something dragged that is not a file is left alone', () => {
+    render(<DocumentsView/>)
+    const e = new Event('dragover', { bubbles: true, cancelable: true })
+    e.dataTransfer = { types: ['text/plain'], files: [] }
+    act(() => { document.body.dispatchEvent(e) })
+    expect(e.defaultPrevented).toBe(false)
+    const d = new Event('dragover', { bubbles: true, cancelable: true })
+    d.dataTransfer = { types: ['Files'], files: [] }
+    act(() => { document.body.dispatchEvent(d) })
+    expect(d.defaultPrevented).toBe(true)
+  })
 })

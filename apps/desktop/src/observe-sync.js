@@ -16,10 +16,10 @@ export function useObserveForSync(tweaks) {
   }, [sync])
 }
 
-// For the Settings screen: observe when the tab changes and when Settings is left.
-export function useObserveOnSettingsChange(tab) {
+// For the Settings screen: observe when the tab changes and when Settings is left (closed, or `active` false: hidden behind another screen).
+export function useObserveOnSettingsChange(tab, active = true) {
   const { sync } = useAccount()
   const ref = React.useRef(sync)
   ref.current = sync
-  React.useEffect(() => () => { ref.current?.observe() }, [tab])
+  React.useEffect(() => (active ? () => { ref.current?.observe() } : undefined), [tab, active])
 }

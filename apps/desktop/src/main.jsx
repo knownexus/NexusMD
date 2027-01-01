@@ -9,10 +9,13 @@ import {
   Icon, CardFrame, NexusDataProvider, ToastHost,
   TweaksPanel, TweakSection, TweakRadio, TweakToggle, TweakButton,
   THEME_MODES, paletteFor, ProfileGate, AccountGate, toast, listenForPins, OPEN_SETTINGS_EVENT,
-  HeaderSlotContext, tasksStore, startTaskReminders, intervalNotifier,
+  tasksStore, startTaskReminders, intervalNotifier,
 } from '@nexusmd/ui'
 import { startQueueFlushing } from './offline-queue-app.js'
-import { isBareStandalone, effectiveSidebar, ICON_RAIL_WIDTH, sidebarGroups, shortcutNav, SIDEBAR_BREAKPOINT, toggledSidebar, mountedViews } from './layout.js'
+import { isBareStandalone, effectiveSidebar, ICON_RAIL_WIDTH, sidebarGroups, shortcutNav, SIDEBAR_BREAKPOINT, toggledSidebar } from './layout.js'
+import { openTab, closeTab, moveTab, stepTab, dropTabs, restoreTabs, savedTabs } from './tabs.js'
+import { TabStrip } from './tab-strip.jsx'
+import { ScreenFrame } from './screen-frame.jsx'
 import { SidebarNav, useNumberKeys } from './sidebar-nav.jsx'
 import { SidebarSyncStatus } from './sync-indicator.jsx'
 import { DesktopSettings } from './desktop-settings.jsx'
@@ -40,7 +43,7 @@ import { deepLinkAdapter }      from './adapters/deepLink.js'
 import { updateAdapter }        from './adapters/update.js'
 import { secureStorageAdapter } from './adapters/secureStorage.js'
 import {
-  moduleAdapters, moduleView, findPopout, ModuleProviders, useModuleBadges, useModuleOffViews, ModuleTopbar, ModuleBanners,
+  moduleAdapters, moduleView, findPopout, ModuleProviders, useModuleBadges, useModuleOffViews, ModuleTopbar, ModuleBanners, closeWarning,
 } from './shell/modules.js'
 import { host, takeWaitingNavigation, onNavigate } from './shell/host.js'
 import { setActiveModule, reportRenderError, installRendererErrorHooks, installFetchLogging, installWindowRecording } from '@nexusmd/core'
@@ -132,9 +135,6 @@ const BASE_DATA = { storage: window.localStorage, getProfileKey, pushPref: () =>
 
 // The body of a screen: an installed app's own view, or the shell's Settings.
 function ViewBody({ view, active = true, tweaks = DEFAULT_TWEAKS, setTweak = () => {} }) {
-  // Set while rendering, not in an effect, so an error thrown by this very render is filed under the right app.
-  setActiveModule(registry.appForView(view)?.id)
-
   // A view from an app that isn't installed on this machine (stale saved view, deep link, tray).
   if (isUninstalledView(view)) return <Placeholder label={(ALL_NAV.find(n => n.id === view) || ALL_NAV[0]).label} />
 
@@ -142,39 +142,44 @@ function ViewBody({ view, active = true, tweaks = DEFAULT_TWEAKS, setTweak = () 
   if (ModuleView) return <ModuleView adapters={adapters} host={host} active={active} tweaks={tweaks} setTweak={setTweak} />
 
   if (view === 'settings') {
-    return <DesktopSettings tweaks={tweaks} setTweak={setTweak} nav={INSTALLED_NAV} defaultNavOrder={DEFAULT_TWEAKS.navOrder} />
+    return <DesktopSettings active={active} tweaks={tweaks} setTweak={setTweak} nav={INSTALLED_NAV} defaultNavOrder={DEFAULT_TWEAKS.navOrder} />
   }
   return <Placeholder label={(ALL_NAV.find(n => n.id === view) || ALL_NAV[0]).label} />
 }
 
 const FIRST_VIEW = INSTALLED_NAV[0]?.id || 'dashboard'
 
-// The screen this window is on, in session storage so a reload (Ctrl+R) comes back to it; a new
-// window or a fresh start still opens on the first screen.
-const VIEW_KEY = 'nexusmd.view'
-function readReloadedView() {
-  try {
-    const v = resolveView(sessionStorage.getItem(VIEW_KEY))
-    return v && !isUninstalledView(v) ? v : null
-  } catch (err) { ignore(log, 'the screen before the reload could not be read, so the first one opens', err, 'debug'); return null }
-}
-function rememberView(view) {
-  try { sessionStorage.setItem(VIEW_KEY, view) } catch (err) { ignore(log, 'the screen could not be kept for a reload', err, 'debug') }
-}
-
 // An install of one app with one screen has nothing to switch between, so it has no sidebar: Settings is
 // a gear in the title bar instead.
 const BARE = isBareStandalone(registry.mode, INSTALLED_NAV.length)
+
+// The open tabs, per profile, so a restart (or a reload, Ctrl+R) comes back to them. A bare window has one screen: nothing to save.
+const TABS_KEY = 'nexusmd.tabs'
+function startingTabs(key) {
+  let saved = null
+  try { if (!BARE) saved = JSON.parse(localStorage.getItem(key) || 'null') } catch (err) { ignore(log, 'the saved tabs could not be read, so the first screen opens', err, 'debug') }
+  const known = id => resolveView(id) === id && !isUninstalledView(id)
+  // A waiting link (the app was started by it) decides the screen shown.
+  return restoreTabs(saved, { launch: resolveView(takeWaitingNavigation()), first: FIRST_VIEW, known })
+}
+
+const navItem = id => ALL_NAV.find(n => n.id === id) || ALL_NAV[0]
+
+// Whether a dialog is showing (one left open in a hidden screen is not).
+const dialogShowing = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')].some(el => {
+  for (let n = el; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false
+  return true
+})
 
 const FULL_BLEED = new Set(['markdown', 'devenv', 'git', 'db-manager', 'editor'])
 // Views that hide the nav sidebar to give their own layout the width; the top bar's
 // nav button (or Ctrl+B) brings it back while on them. None at the moment.
 const NAV_HIDDEN = new Set([])
 
-function WindowControls() {
+function WindowControls({ style }) {
   if (windowControlsAdapter.platform() === 'darwin') return null;
   return (
-    <div style={{ display: 'flex', alignSelf: 'stretch', marginLeft: BARE ? 0 : 'auto', marginTop: -10, marginBottom: -10 }}>
+    <div style={{ display: 'flex', alignSelf: 'stretch', flexShrink: 0, ...style }}>
       <button className="wc-btn" onClick={() => windowControlsAdapter.minimize()} title="Minimize">
         <svg width="10" height="1" viewBox="0 0 10 1" aria-hidden="true">
           <rect width="10" height="1" fill="currentColor" />
@@ -196,13 +201,18 @@ function WindowControls() {
 }
 
 function App() {
-  // Start where a waiting link points, else where the window was before a reload, else on the first
-  // installed app's first view (Dashboard in a full install).
-  const [view, setView]         = React.useState(() => resolveView(takeWaitingNavigation()) || readReloadedView() || FIRST_VIEW)
-  React.useEffect(() => { rememberView(view) }, [view])
-  // Every view visited this session, in order; mountedViews keeps the kept-alive ones mounted.
-  const [visited, setVisited]   = React.useState(() => [view])
-  React.useEffect(() => { setVisited(v => (v.includes(view) ? v : [...v, view])) }, [view])
+  // The open screens (tabs.js): each keeps its place while another is in front. `view` is the one in use.
+  const [tabsKey]               = React.useState(() => getProfileKey(TABS_KEY))
+  const [tabs, setTabs]         = React.useState(() => startingTabs(tabsKey))
+  const view = tabs.current
+  const setView = React.useCallback(id => setTabs(s => openTab(s, id)), [])
+  const { open } = tabs
+  React.useEffect(() => {
+    if (BARE) return
+    try { localStorage.setItem(tabsKey, JSON.stringify(savedTabs({ open, current: view }))) } catch (err) { ignore(log, 'the open tabs could not be saved (storage full or blocked)', err, 'warn') }
+  }, [tabsKey, open, view])
+  // Errors outside a screen's own render are filed under the app in use. Set while rendering, so it holds for this very render.
+  setActiveModule(registry.appForView(view)?.id)
   const [sidebarWidth, setSidebarWidth] = usePersistedState('nexusmd.sidebar.width', 220)
   const [tweaks, setTweaksState] = React.useState(loadTweaks)
   useObserveForSync(tweaks)
@@ -221,8 +231,8 @@ function App() {
   const sidebarForced = winWidth < SIDEBAR_BREAKPOINT
   // Shown by hand on a NAV_HIDDEN view; resets whenever the view changes.
   const [navShown, setNavShown] = React.useState(false)
-  // The header's spare room: the showing page puts its summary and actions there instead of repeating its title.
-  const [headerSlot, setHeaderSlot] = React.useState(null)
+  // The header's spare room: each open screen has a place of its own in it (ScreenFrame) for its summary and actions.
+  const [headerHost, setHeaderHost] = React.useState(null)
   React.useEffect(() => { setNavShown(false) }, [view])
   const navHidden = BARE || (NAV_HIDDEN.has(view) && !navShown)
 
@@ -277,7 +287,7 @@ function App() {
   const offViewsRef = React.useRef(offViews)
   offViewsRef.current = offViews
 
-  const active = ALL_NAV.find(n => n.id === view) || ALL_NAV[0]
+  const active = navItem(view)
   // Task reminders while the app is running (minimised to the tray counts).
   React.useEffect(() => {
     const notifier = intervalNotifier({ send: (title, body, opts) => notificationAdapter.send(title, body, opts) })
@@ -297,6 +307,8 @@ function App() {
         // mirroring the web host's window.NexusMDNav mechanism.
         window.NexusMDNav = { pendingFilter: filter, view: next }
         setView(next)
+        // A screen already open does not mount again to find the link, so it is told.
+        window.dispatchEvent(new CustomEvent('nexusmd:nav-link'))
       }
     }
     return onNavigate(handler)
@@ -313,12 +325,29 @@ function App() {
   // counted across main, More and footer in the order shown (as the sidebar's hints number them).
   const navGroups = sidebarGroups(INSTALLED_NAV, { order: tweaks.navOrder, hidden: tweaks.navHidden, placement: tweaks.navPlacement, off: offViews })
   useNumberKeys(shortcutNav(navGroups), setView)
-  // On a screen that is switched off (it was the start screen, or a saved or linked one): move to the
-  // first one still on, or Settings if the sidebar is empty.
+  // The tab of a screen that is switched off goes. When nothing is left open: the first screen still on, or
+  // Settings if the sidebar is empty.
   const fallbackView = (navGroups.main[0] || navGroups.more[0] || navGroups.footer[0])?.id || SETTINGS_NAV.id
   React.useEffect(() => {
-    if (offViews.includes(view)) setView(fallbackView)
-  }, [offViews, view, fallbackView])
+    if (open.some(id => offViews.includes(id))) setTabs(s => dropTabs(s, offViews, fallbackView))
+  }, [offViews, open, fallbackView])
+  const closeScreen = id => {
+    const warning = closeWarning(id)
+    if (warning && !window.confirm(`Close ${navItem(id).label}? ${warning}`)) return
+    setTabs(s => closeTab(s, id, fallbackView))
+  }
+  // Ctrl+PageDown and Ctrl+PageUp go to the next and the previous tab.
+  React.useEffect(() => {
+    const handler = e => {
+      if (BARE || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return
+      const by = { PageDown: 1, PageUp: -1 }[e.key]
+      if (!by || dialogShowing()) return
+      e.preventDefault()
+      setTabs(s => stepTab(s, by))
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
   // Ctrl+B collapses the sidebar to icons, or expands it back to labels.
   React.useEffect(() => {
     const handler = e => {
@@ -397,6 +426,12 @@ function App() {
         </aside>}
 
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          {!BARE && (
+            <TabStrip tabs={open.map(id => ({ id, label: navItem(id).label, icon: navItem(id).icon }))} current={view}
+              canClose={open.length > 1 || open[0] !== fallbackView}
+              onSelect={setView} onClose={closeScreen} onMove={(id, to) => setTabs(s => moveTab(s, id, to))}
+              end={<WindowControls />} />
+          )}
           <header className="topbar" style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0 10px 18px', minHeight: 48, boxSizing: 'border-box',
             borderBottom: '1px solid var(--border)',
@@ -410,7 +445,7 @@ function App() {
             <Icon name={active.icon} size={16} />
             <h1 style={{ fontSize: 15, margin: 0 }}>{active.label}</h1>
             <ModuleTopbar view={view} />
-            <div ref={setHeaderSlot} className="topbar-slot" />
+            <div ref={setHeaderHost} style={{ flex: 1, minWidth: 0, display: 'flex' }} />
             {BARE && (
               <button className="btn sm ghost" style={{ marginLeft: 'auto' }}
                 aria-label={view === SETTINGS_NAV.id ? `Back to ${INSTALLED_NAV[0].label}` : 'Settings'}
@@ -419,24 +454,15 @@ function App() {
                 <Icon name={view === SETTINGS_NAV.id ? INSTALLED_NAV[0].icon : SETTINGS_NAV.icon} size={14} />
               </button>
             )}
-            <WindowControls />
+            {BARE && <WindowControls style={{ marginTop: -10, marginBottom: -10 }} />}
           </header>
           <AppUpdatesBanner />
           <ModuleBanners />
-          <section style={{
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            // These views lay out their own padding and scrolling (a scrolling page beside a fixed drawer).
-            overflow: FULL_BLEED.has(view) ? 'hidden' : 'auto',
-            padding: FULL_BLEED.has(view) ? 0 : 18,
-          }}>
-            {mountedViews(visited.filter(id => !offViews.includes(id)), view).map(id => (
-            <div key={id} style={{ display: id === view ? 'contents' : 'none' }}>
-            <HeaderSlotContext.Provider value={id === view ? headerSlot : null}>
-              <ViewBody view={id} active={id === view} tweaks={tweaks} setTweak={setTweak} />
-            </HeaderSlotContext.Provider>
-            </div>
+          <section style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            {tabs.shown.map(id => (
+              <ScreenFrame key={id} id={id} current={id === view} fullBleed={FULL_BLEED.has(id)} mod={registry.appForView(id)?.id} headerHost={headerHost}>
+                <ViewBody view={id} active={id === view} tweaks={tweaks} setTweak={setTweak} />
+              </ScreenFrame>
             ))}
           </section>
         </main>

@@ -8,7 +8,7 @@ const headings = () => [...document.querySelectorAll('h1,h2')].map(h => h.textCo
 const go = async (view) => {
   await act(async () => { window.dispatchEvent(new CustomEvent('nexusmd:navigate', { detail: view })); await tick() })
 }
-// A reload: the page and its modules start again; session storage is the window's and survives.
+// A reload: the page and its modules start again; the saved tabs survive.
 const load = async () => {
   vi.resetModules()
   document.body.innerHTML = '<div id="root"></div>'
@@ -35,7 +35,7 @@ describe('reloading the main window', () => {
   })
 
   it('ignores a remembered screen no installed app owns', async () => {
-    window.sessionStorage.setItem('nexusmd.view', 'no-such-app')
+    window.localStorage.setItem('nexusmd.p.P1.tabs', JSON.stringify({ open: ['no-such-app'], current: 'no-such-app' }))
     await load()
     expect(headings()).toContain('Dashboard')
   })

@@ -382,7 +382,8 @@ function createMainWindow() {
     win.webContents.setZoomFactor(clampZoomFactor(prefs.zoomFactor ?? ZOOM_DEFAULT))
     win.webContents.insertCSS(`
       html { box-sizing: border-box; }
-      .topbar, .sidebar-brand { -webkit-app-region: drag; }
+      .topbar, .sidebar-brand, .tab-strip { -webkit-app-region: drag; }
+      .tab-strip-list, .tab-strip button { -webkit-app-region: no-drag; }
       .topbar button, .topbar input, .topbar a, .topbar select,
       .topbar [role="button"] { -webkit-app-region: no-drag; }
 
