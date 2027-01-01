@@ -232,6 +232,28 @@ test('an editor made wide in Documents leaves room for its preview once split', 
   } finally { await close() }
 })
 
+test('Git in a 400px pane keeps its command line and has no sideways scrolling', async () => {
+  const repo = makeRepo()
+  const { win, close } = await start(withRepo(repo))
+  try {
+    await openRepoFile(win)
+    await win.locator('button.nav-item', { hasText: 'Documents' }).first().click()
+    await win.keyboard.press('Control+\\')
+    const box = await divider(win).boundingBox()
+    await win.mouse.move(box.x + 3, 500)
+    await win.mouse.down()
+    await win.mouse.move(1390, 500, { steps: 5 })
+    await win.mouse.up()
+    await expect.poll(() => widthOf(pane(win, 'git'))).toBe(400)
+    expect(await widthOf(pane(win, 'git').locator('.nx-gw-cmdbar input').first())).toBeGreaterThan(120)
+    expect(await pane(win, 'git').locator('.nx-gw-main').evaluate(n => n.scrollWidth - n.clientWidth)).toBe(0)
+    await expect(win.locator('.nx-gw-fx-preview')).toContainText('line of 3')
+  } finally {
+    await close()
+    rmSync(repo, { recursive: true, force: true })
+  }
+})
+
 test('no screen has controls out of reach in a 400px pane', async () => {
   test.setTimeout(60_000)
   const { win, close } = await start(split('dashboard', 'editor', 'dashboard', { ratio: 0.1 }))

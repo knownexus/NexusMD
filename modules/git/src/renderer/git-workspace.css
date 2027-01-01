@@ -445,6 +445,14 @@
 .nx-gw-cmdbar .nx-cmd { flex: 1 1 0; min-width: 0; height: 28px; align-items: center; background: var(--bg); border-radius: var(--radius-sm); }
 .nx-gw-cmdbar .nx-cmd input { padding: 0 8px !important; font-size: 12.5px; }
 .nx-gw-cmdbar .nx-chip { height: 24px; padding: 0 9px; border-radius: 6px; background: var(--surface-2); color: var(--text-muted); font: 11.5px var(--mono); }
+/* In a narrow pane the field has a row of its own, and the header's details go under the branch name. */
+@container nx-pane (max-width: 560px) {
+  .nx-gw-cmdbar { flex-wrap: wrap; gap: 6px; height: auto; padding: 6px 12px; }
+  .nx-gw-cmdbar .nx-cmd { flex: 1 0 100%; }
+  .nx-gw-dhead-meta { flex: 1 0 100%; }
+  .nx-gw-dhead-meta > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .nx-gw-dhead-meta > .nx-gw-pop { overflow: visible; }
+}
 .nx-cmd-prompt { flex: none; padding-left: 10px; font: 600 13px var(--mono); color: var(--accent); white-space: nowrap; }
 .nx-cmd-kbd { flex: none; margin: 0 2px 0 4px; }
 .nx-gw-act-retry { justify-self: start; margin: 2px 0 6px 92px; }
