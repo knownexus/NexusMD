@@ -27,10 +27,23 @@ export function defaultDotfiles() {
 }
 // Which right-hand panels are open, per tab kind, and how a long list of changes is grouped.
 export const DEFAULT_RAIL_OPEN = Object.freeze({ changes: true, files: true, githubFiles: true })
+// Whether the Files tab's list (the tree on the left) is open, on Local and on GitHub.
+export const DEFAULT_TREE_OPEN = Object.freeze({ files: true, githubFiles: true })
 export const DEFAULT_GIT_CONFIG = Object.freeze({
   version: 1, repos: [], groups: [], roots: null, dotfiles: null, remotes: Object.freeze({}),
-  view: Object.freeze({ group: ALL_PROJECTS, collapsed: [], selected: null, split: 0.45, panel: 'changes', list: 'shown', railOpen: DEFAULT_RAIL_OPEN, laneMode: 'folders' }),
+  view: Object.freeze({ group: ALL_PROJECTS, collapsed: [], selected: null, split: 0.45, panel: 'changes', list: 'shown', railOpen: DEFAULT_RAIL_OPEN, treeOpen: DEFAULT_TREE_OPEN, laneMode: 'folders' }),
 })
+
+// Saved open/closed choices, one per key of `defaults`; anything missing or not a boolean takes its default.
+const openFlags = (saved, defaults) => Object.fromEntries(Object.keys(defaults)
+  .map(k => [k, saved && typeof saved === 'object' && typeof saved[k] === 'boolean' ? saved[k] : defaults[k]]))
+
+/** `view.treeOpen` for carrying out a shortcut (shortcut-open.js, planOpen): one to a folder picks no file, so the
+ *  list it points into has to show. */
+export function treeShownFor(view, plan) {
+  if (plan.selected) return view.treeOpen
+  return { ...view.treeOpen, [plan.kind === 'github' ? 'githubFiles' : 'files']: true }
+}
 
 // The branch list's width: 272px unless dragged, never so narrow its rows are unreadable or so wide it
 // squeezes out the changes beside it (the page also caps it at half its width, in view-git.jsx).
@@ -65,7 +78,8 @@ function normalise(saved) {
       split: typeof view.split === 'number' && view.split >= 0.2 && view.split <= 0.8 ? view.split : DEFAULT_GIT_CONFIG.view.split,
       panel: view.panel === 'history' || view.panel === 'files' ? view.panel : 'changes',
       list: view.list === 'hidden' ? 'hidden' : 'shown',
-      railOpen: Object.fromEntries(Object.keys(DEFAULT_RAIL_OPEN).map(k => [k, view.railOpen && typeof view.railOpen === 'object' && typeof view.railOpen[k] === 'boolean' ? view.railOpen[k] : DEFAULT_RAIL_OPEN[k]])),
+      railOpen: openFlags(view.railOpen, DEFAULT_RAIL_OPEN),
+      treeOpen: openFlags(view.treeOpen, DEFAULT_TREE_OPEN),
       laneMode: view.laneMode === 'flat' ? 'flat' : 'folders',
       // Where the History tab's divider was dragged to, and the branch list's width in pixels. Left out
       // when not set, so the screens use their own defaults. Anything not listed here is dropped on

@@ -12,23 +12,21 @@ export function shown(el) {
   return true
 }
 
-/**
- * Whether a tab's right-hand panel is open (it starts open) and a toggle that saves the choice.
- * Ctrl+] toggles it while the tab is shown, except over a dialog: `active` is false while another tab of the
- * workspace is up, and `rootRef` (the tab's own element) says whether the page holding it is hidden. Tabs that stay
- * mounted behind others must not answer for them.
- */
-export function useRail(kind, { active = true, rootRef = null } = {}) {
+// An open/closed choice saved in the view state under `section` (railOpen, treeOpen), for one tab kind. Ctrl+`shortcut`
+// toggles it while the tab is shown, except over a dialog: `active` is false while another tab of the workspace is
+// up, and `rootRef` (the tab's own element) says whether the page holding it is hidden. Tabs that stay mounted
+// behind others must not answer for them.
+function useOpenFlag(section, shortcut, kind, { active = true, rootRef = null } = {}) {
   const key = KEYS[kind]
   const config = useGitConfig()
-  const open = config.view.railOpen[key] !== false
+  const open = config.view[section][key] !== false
   const toggle = React.useCallback(() => {
     const view = getGitConfig().view
-    setGitConfig({ view: { ...view, railOpen: { ...view.railOpen, [key]: !view.railOpen[key] } } })
-  }, [key])
+    setGitConfig({ view: { ...view, [section]: { ...view[section], [key]: !view[section][key] } } })
+  }, [section, key])
   React.useEffect(() => {
     const onKey = e => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key !== ']') return
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key !== shortcut) return
       if (!active || (rootRef && !shown(rootRef.current))) return
       if (document.querySelector('[aria-modal="true"]')) return
       e.preventDefault()
@@ -36,6 +34,12 @@ export function useRail(kind, { active = true, rootRef = null } = {}) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [toggle, active, rootRef])
+  }, [toggle, shortcut, active, rootRef])
   return { open, toggle }
 }
+
+/** Whether a tab's right-hand panel is open (it starts open) and a toggle that saves the choice; Ctrl+] too. */
+export const useRail = (kind, options) => useOpenFlag('railOpen', ']', kind, options)
+
+/** The same for the Files tab's list on the left ('files' or 'github-files'); Ctrl+[ too. */
+export const useTreeOpen = (kind, options) => useOpenFlag('treeOpen', '[', kind, options)
