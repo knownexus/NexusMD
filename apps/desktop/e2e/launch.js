@@ -12,10 +12,11 @@ export const appDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
  * "app ready") and no GPU. `seed` is a { storageKey: value } map written to localStorage
  * before the first render (a key starting with "profile:" goes under the active profile), so a test can start with repositories already registered.
  * `prefs` is written as the main process's prefs.json (e.g. { disabledApps: ['git'] }).
+ * `userDataDir` keeps the profile in a folder of the test's own, so a second launch finds what the first left; the test removes it.
  * The window stays off screen unless `headed` (or HEADED=1) is set. Returns { app, win, close }; close() removes the profile.
  */
-export async function launchApp({ seed = {}, prefs = null, args = [], headed = process.env.HEADED === '1' } = {}) {
-  const userData = mkdtempSync(join(tmpdir(), 'nexusmd-e2e-'))
+export async function launchApp({ seed = {}, prefs = null, args = [], userDataDir = null, headed = process.env.HEADED === '1' } = {}) {
+  const userData = userDataDir ?? mkdtempSync(join(tmpdir(), 'nexusmd-e2e-'))
   if (prefs) writeFileSync(join(userData, 'prefs.json'), JSON.stringify(prefs))
   const app = await electron.launch({
     args: [appDir, `--user-data-dir=${userData}`, '--disable-gpu', ...args],
@@ -45,7 +46,7 @@ export async function launchApp({ seed = {}, prefs = null, args = [], headed = p
     app, win,
     async close() {
       await app.close().catch(() => {})
-      rmSync(userData, { recursive: true, force: true })
+      if (!userDataDir) rmSync(userData, { recursive: true, force: true })
     },
   }
 }

@@ -344,9 +344,7 @@ function createMainWindow() {
   win.webContents.setWindowOpenHandler(createWindowOpenHandler({
     isAllowedUrl: linkWindow.isAllowedUrl,
     openLink:     linkWindow.openLink,
-    // No preload: the app fills the window itself, and an HTML page shown in the app can open one too, which must not
-    // hand it the desktop bridge.
-    popoutOptions: { title: 'NexusMD output', icon: windowIconPath(isDark), webPreferences: { preload: undefined } },
+    popoutOptions: { title: 'NexusMD output', icon: windowIconPath(isDark) },
   }));
   // The app window never navigates away from the app itself (a link in rendered content, a form, an image map).
   const guard = createNavigationGuard(() => win.webContents.getURL());
