@@ -165,8 +165,8 @@ function startingTabs(key) {
 
 const navItem = id => ALL_NAV.find(n => n.id === id) || ALL_NAV[0]
 
-// Whether a dialog is showing (one left open in a hidden screen is not).
-const dialogShowing = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')].some(el => {
+// Whether a dialog is showing. One left open in a hidden screen is not; the output drawer docked beside a page is not in the way.
+const dialogShowing = () => [...document.querySelectorAll('[role="dialog"]:not([data-mode="docked"]), [role="alertdialog"], [aria-modal="true"]')].some(el => {
   for (let n = el; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false
   return true
 })

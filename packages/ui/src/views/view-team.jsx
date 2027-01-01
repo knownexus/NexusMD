@@ -325,7 +325,7 @@ export function ScheduleOneOnOneModal({ open, dev, onClose, onSave }) {
   )
 }
 
-export function TeamView({ team, workItems, prs, onOpenItem, onOpenPerson, onTeamChange, onAddNote, onScheduleOneOnOne }) {
+export function TeamView({ team, workItems, prs, onOpenItem, onOpenPerson, onTeamChange, onAddNote, onScheduleOneOnOne, active = true }) {
   const { data: NexusMDData, storage, pushPref, getProfileKey } = useNexusData()
   // The hidden list is per profile (the desktop scopes it; web's getProfileKey is the identity).
   const removedKey = getProfileKey('nexusmd.team.removed')
@@ -344,6 +344,18 @@ export function TeamView({ team, workItems, prs, onOpenItem, onOpenPerson, onTea
   const [teamNotes, setTeamNotes] = useStateT(() => {
     try { return JSON.parse(storage.getItem(getProfileKey('nexusmd.team.notes')) || '[]') } catch { return [] }
   })
+
+  // Each change here writes a whole list, so what was stored while another screen was in front (a sync) is read on return.
+  const wasActive = React.useRef(active)
+  React.useLayoutEffect(() => {
+    if (active && !wasActive.current) {
+      const read = (key, keep) => { try { return JSON.parse(storage.getItem(key) || '[]') } catch { return keep } }
+      setRemovedIds(prev => read(removedKey, prev))
+      setCustomMembers(prev => read(getProfileKey('nexusmd.team.custom'), prev))
+      setTeamNotes(prev => read(getProfileKey('nexusmd.team.notes'), prev))
+    }
+    wasActive.current = active
+  }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const persistNotes = (next) => {
     setTeamNotes(next)

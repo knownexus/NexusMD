@@ -202,4 +202,38 @@ describe('the Planner kept open behind another screen', () => {
     act(() => { window.dispatchEvent(new Event('nexusmd:nav-link')) })
     expect(window.NexusMDNav).toBe(link)
   })
+
+  it('names, and deletes, the week it shows after the calendar moved on', async () => {
+    const before = weekKey(new Date()), after = shift(7)
+    setup({ [`nexusmd.planner.week.${before}`]: week([meeting('m1', 'Old')]), [`nexusmd.planner.week.${after}`]: week([meeting('m2', 'New')]) })
+    const { rerender, container } = render(<Harness/>)
+    await pass(100)
+    expect(container.textContent).toContain('4 Jan')
+    rerender(<Harness active={false}/>)
+    vi.setSystemTime(new Date(2027, 0, 13, 10))
+    rerender(<Harness/>)
+    await pass(100)
+    expect(container.textContent).toContain('11 Jan')
+    expect(container.textContent).not.toContain('4 Jan')
+  })
+
+  it('takes up the layout chosen in Settings meanwhile', async () => {
+    setup({ [`nexusmd.planner.week.${weekKey(new Date())}`]: week([meeting('m1', 'Standup')]) })
+    const { rerender, container } = render(<Harness/>)
+    await pass(700)
+    const before = container.innerHTML
+    rerender(<Harness active={false}/>)
+    storage.setItem('nexusmd.planner.nav', 'rail')
+    storage.setItem('nexusmd.planner.entry', 'quickadd')
+    rerender(<Harness/>)
+    await pass(100)
+    expect(container.innerHTML).not.toBe(before)
+    const now = container.innerHTML
+    expect([storage.getItem('nexusmd.planner.nav'), storage.getItem('nexusmd.planner.entry')]).toEqual(['rail', 'quickadd'])
+    cleanup()
+    const fresh = render(<Harness/>)
+    await pass(100)
+    await pass(600)
+    expect(now).toBe(fresh.container.innerHTML) // as if opened with that choice
+  })
 })

@@ -102,6 +102,13 @@ export function HomeWidgets({
     return () => document.removeEventListener('nexusmd:sync-applied', onApplied)
   }, [])
 
+  // And on return from another screen, which may have changed them.
+  const wasActive = React.useRef(active)
+  React.useLayoutEffect(() => {
+    if (active && !wasActive.current) setStamp(n => n + 1)
+    wasActive.current = active
+  }, [active])
+
   // Lists are a manual profile's (as in lists-view.jsx's useListsHidden).
   const listsHidden = activeProfile?.type !== 'manual'
   const offScreens = desktopOffPages({ workOff, listsHidden, isInstalled: id => !!host?.isInstalled?.(id) })

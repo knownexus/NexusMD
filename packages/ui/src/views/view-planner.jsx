@@ -284,6 +284,9 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
       setModal(m => (m === 'unlock' ? null : m))
       return
     }
+    // Settings may have changed how the page is laid out.
+    setNavMode(m => rt.storage.getItem(`${ns}.planner.nav`) || m)
+    setEntryMode(m => rt.storage.getItem(`${ns}.planner.entry`) || m)
     setGNotesRaw(loadGlobalNotes())
     setConfCfg(loadConfidentialConfig())
     setWeeksWithData(getWeeksWithData())
@@ -360,7 +363,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6)
     const wk = getIsoWeek(monday)
     return { short: `W${wk}`, full: `Week ${wk} · ${fmtDateShort(monday)} - ${fmtDateShort(sunday)}` }
-  }, [weekOffset])
+  }, [weekOffset, shownWeek]) // the same offset is another week once the calendar moves on
 
   const { year: cYear, week: cWeek } = getYearWeekForOffset(weekOffset)
   const currentHasData = weeksWithData.has(`${cYear}-W${String(cWeek).padStart(2, '0')}`)
@@ -417,7 +420,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     showFlash('Snapshot restored.')
   }
   const handleDeleteWeek = () => {
-    const { year, week } = getYearWeekForOffset(weekOffset)
+    const { year, week } = weekParts(loadedWeekRef.current)
     deleteWeekPlanner(year, week)
     setData({})
     setThemes({})

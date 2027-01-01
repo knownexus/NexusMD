@@ -145,6 +145,10 @@ describe('tabs for open screens', () => {
     dialog.setAttribute('role', 'dialog')
     document.body.appendChild(dialog)
     await press('PageUp'); expect(current()).toBe('Documents')
+    dialog.dataset.mode = 'docked' // the output drawer beside a page: not in the way
+    await press('PageDown'); expect(current()).toBe('Team')
+    await press('PageUp'); expect(current()).toBe('Documents')
+    delete dialog.dataset.mode
     dialog.style.display = 'none' // one left open in a hidden screen
     await press('PageUp'); expect(current()).toBe('Dashboard')
   })

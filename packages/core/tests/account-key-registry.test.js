@@ -37,6 +37,9 @@ describe('skip rules', () => {
     'nexusmd.sec.account.keys',
     'nexusmd.lists',
     'nexusmd.timelog.v1',
+    // the open tabs are this computer's: taking another one's would reload the window
+    'nexusmd.p.1.tabs',
+    'nexusmd.tabs',
     'nexusmd.oauth.pending',
     'nexusmd.ado.cache.v1',
     'nexusmd.workitems.status.v2',

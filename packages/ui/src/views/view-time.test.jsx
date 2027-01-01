@@ -368,3 +368,15 @@ describe('Time kept open behind another screen', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 })
+
+describe('the tickets Time offers', () => {
+  const offered = () => { fireEvent.focus(field()); fireEvent.change(field(), { target: { value: 'refund' } }); return screen.queryByRole('option', { name: /refund rounding/i }) }
+  it('are found when they arrive after the page opened', () => {
+    let now = []
+    const late = () => now
+    render(<TimeView storageKey="test.late" getTickets={late}/>)
+    expect(offered()).toBeNull()
+    now = tickets
+    expect(offered()).toBeTruthy()
+  })
+})

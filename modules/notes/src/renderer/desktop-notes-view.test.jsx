@@ -35,4 +35,17 @@ describe('DesktopNotesView', () => {
     act(() => gvProps.current.setNotes(n => [...n, { id: 'gn3', title: 'Here' }]))
     expect(store.notes.map(n => n.id)).toEqual(['gn2', 'gn1', 'gn3'])
   })
+
+  it('names the week it is now, also when left open into a new one', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2027, 0, 6, 10))
+      const { rerender } = render(<DesktopNotesView />)
+      expect(gvProps.current.weekLabel).toBe('W1')
+      rerender(<DesktopNotesView active={false} />)
+      vi.setSystemTime(new Date(2027, 0, 13, 10))
+      rerender(<DesktopNotesView />)
+      expect(gvProps.current.weekLabel).toBe('W2')
+    } finally { vi.useRealTimers() }
+  })
 })

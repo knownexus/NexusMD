@@ -27,7 +27,7 @@ export default function DesktopNotesView({ active = true }) {
     if (active && !wasActive.current) setNotesRaw(loadGlobalNotes())
     wasActive.current = active
   }, [active])
-  const weekLabel = React.useMemo(thisWeekShortLabel, [])
+  const weekLabel = thisWeekShortLabel()
 
   return (
     <div style={{ padding: 4 }}>

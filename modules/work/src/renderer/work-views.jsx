@@ -159,7 +159,7 @@ export function TestsApp() {
   )
 }
 
-export function TeamApp({ host }) {
+export function TeamApp({ host, active = true }) {
   const { data } = useNexusData()
   const { openItem, openPerson } = useWork()
   const { teamViewTeam, handleTeamChange } = useTeamRoster(data)
@@ -178,6 +178,7 @@ export function TeamApp({ host }) {
 
   return (
     <TeamView
+      active={active}
       team={teamViewTeam}
       workItems={data.WORK_ITEMS || []}
       prs={data.PRS || []}

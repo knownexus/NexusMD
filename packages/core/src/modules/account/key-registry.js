@@ -70,6 +70,8 @@ const NEVER_SYNC = [
   // Device-local state: queued unsent mutations (must not replay on another device), large
   // virtual-file blobs, SAF folder URIs that mean nothing elsewhere, and migration markers.
   /^(?:nexusmd|helm)\.(?:p\.[^.]+\.)?offlineQueue$/,
+  // The desktop's open tabs: where this window is. Taken from another computer they would reload this one.
+  /^nexusmd\.(?:p\.[^.]+\.)?tabs$/,
   /^(?:nexusmd|helm)\.(?:p\.[^.]+\.)?tasks\.(?:migrated|migrationLog|bannerDismissed|reminded)$/,
   /\.android\.(?:editorfs|apifs):/,
   /\.android\.editor\.safFolders$/,

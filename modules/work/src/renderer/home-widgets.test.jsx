@@ -404,3 +404,19 @@ describe('the widget sheet when another screen comes in front', () => {
     expect(overlay().style.display).toBe('')
   })
 })
+
+describe('the widgets on return from another screen', () => {
+  it('show lists and the planner week as they are now', () => {
+    const KEY = 'nexusmd.p.p1.nexusmd.lists'
+    const keep = lists => localStorage.setItem(KEY, JSON.stringify({ lists }))
+    profile = { activeProfile: { id: 'p1', type: 'manual' } }
+    keep([{ id: 'l1', name: 'First', items: [] }])
+    const ui = (active) => <NexusDataProvider value={{ data: DATA }}><WorkContext.Provider value={{ openItem: vi.fn(), openPR: vi.fn() }}><Harness active={active} initial={[{ id: 'w1', type: 'lists', config: {} }]}/></WorkContext.Provider></NexusDataProvider>
+    const { rerender, container } = render(ui(true))
+    expect(container.textContent).toContain('First')
+    rerender(ui(false))
+    keep([{ id: 'l1', name: 'Renamed', items: [] }])
+    rerender(ui(true))
+    expect(container.textContent).toContain('Renamed')
+  })
+})

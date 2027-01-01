@@ -161,7 +161,7 @@ const VIEWS = [
 
 // msAuth: the shell's Microsoft sign-in ({ isConnected, getToken }). onNavigatePlanner: omitted when
 // the Planner isn't installed, which hides "Open in Planner".
-export function CalendarView({ calendarEvents, setCalendarEvents, onNavigatePlanner, msAuth }) {
+export function CalendarView({ calendarEvents, setCalendarEvents, onNavigatePlanner, msAuth, active = true }) {
   const [calView, setCalView] = React.useState('week')
   const [offset, setOffset] = React.useState(0)
   const [selectedEvent, setSelectedEvent] = React.useState(null)
@@ -211,14 +211,25 @@ export function CalendarView({ calendarEvents, setCalendarEvents, onNavigatePlan
       startD = days[0]; endD = new Date(days[days.length - 1].getTime() + 86400000)
     }
     return { startD, endD }
-  }, [calView, offset])
+  }, [calView, offset, today])
 
   React.useEffect(() => {
     setMsConnected(msAuth.isConnected())
   }, [msAuth])
 
+  // On return from another screen: an account may have been connected or left in Settings, and events added elsewhere.
+  const wasActive = React.useRef(active)
   React.useEffect(() => {
-    if (!msConnected) return
+    if (active && !wasActive.current) {
+      setMsConnected(msAuth.isConnected())
+      setOutlookTick((t) => t + 1)
+      setGoogleTick((t) => t + 1)
+    }
+    wasActive.current = active
+  }, [active, msAuth])
+
+  React.useEffect(() => {
+    if (!msConnected) { setOutlookEvents([]); return }
     let cancelled = false
     setOutlookSyncing(true); setOutlookError(null)
     const { startD, endD } = rangeForView()
@@ -227,10 +238,10 @@ export function CalendarView({ calendarEvents, setCalendarEvents, onNavigatePlan
       .catch((e) => { if (!cancelled) setOutlookError(e.message) })
       .finally(() => { if (!cancelled) setOutlookSyncing(false) })
     return () => { cancelled = true }
-  }, [msConnected, calView, offset, outlookTick]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [msConnected, calView, offset, today, outlookTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   React.useEffect(() => {
-    if (!isGoogleConnected()) return
+    if (!isGoogleConnected()) { setGoogleEvents([]); return }
     let cancelled = false
     setGoogleSyncing(true); setGoogleError(null)
     const { startD, endD } = rangeForView()
@@ -239,7 +250,7 @@ export function CalendarView({ calendarEvents, setCalendarEvents, onNavigatePlan
       .catch((e) => { if (!cancelled) setGoogleError(e.message) })
       .finally(() => { if (!cancelled) setGoogleSyncing(false) })
     return () => { cancelled = true }
-  }, [calView, offset, googleTick]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [calView, offset, today, googleTick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openNewGoogleEvent = (date, time) => {
     setNewGoogleDate(date || today)
@@ -304,7 +315,7 @@ export function CalendarView({ calendarEvents, setCalendarEvents, onNavigatePlan
     if (calView === 'month') return getMonthGrid(offset).days
     if (calView === 'agenda') return getAgendaDays(offset)
     return []
-  }, [calView, offset])
+  }, [calView, offset, today])
 
   const eventsByDay = React.useMemo(() => {
     const map = {}
@@ -338,13 +349,13 @@ export function CalendarView({ calendarEvents, setCalendarEvents, onNavigatePlan
       return `${MONTH_SHORT[ds[0].getMonth()]} – ${MONTH_SHORT[ds[ds.length - 1].getMonth()]} ${ds[ds.length - 1].getFullYear()}`
     }
     return ''
-  }, [calView, offset])
+  }, [calView, offset, today])
 
   const isCurrentPeriod = offset === 0
-  const monthGrid = React.useMemo(() => (calView === 'month' ? getMonthGrid(offset) : null), [calView, offset])
-  const yearMonths = React.useMemo(() => (calView === 'year' ? getYearMonths(offset) : null), [calView, offset])
-  const agendaDays = React.useMemo(() => (calView === 'agenda' ? getAgendaDays(offset) : null), [calView, offset])
-  const weekDays = React.useMemo(() => ((calView === 'week' || calView === 'workweek') ? getWeekDays(offset, calView === 'workweek') : null), [calView, offset])
+  const monthGrid = React.useMemo(() => (calView === 'month' ? getMonthGrid(offset) : null), [calView, offset, today])
+  const yearMonths = React.useMemo(() => (calView === 'year' ? getYearMonths(offset) : null), [calView, offset, today])
+  const agendaDays = React.useMemo(() => (calView === 'agenda' ? getAgendaDays(offset) : null), [calView, offset, today])
+  const weekDays = React.useMemo(() => ((calView === 'week' || calView === 'workweek') ? getWeekDays(offset, calView === 'workweek') : null), [calView, offset, today])
 
   const handleViewChange = (v) => { setCalView(v); setOffset(0) }
 

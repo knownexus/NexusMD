@@ -521,9 +521,13 @@ export function TimeView({ storageKey, getProfileKey, namespace, getTickets, act
   const [bulkPick, setBulkPick] = useState(false)
   const undoTimer = useRef(null)
 
-  useEffect(() => {
-    try { setTickets(getTickets ? getTickets() || [] : []) } catch { setTickets([]) }
-  }, [getTickets, running.length])
+  // Asked again whenever something in the page is used, since the tickets can arrive, or change, after it opened.
+  const loadTickets = useCallback(() => {
+    let next = []
+    try { next = (getTickets && getTickets()) || [] } catch { /* none to offer */ }
+    setTickets(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+  }, [getTickets])
+  useEffect(loadTickets, [loadTickets, running.length, active])
   useEffect(() => () => clearTimeout(undoTimer.current), [])
   useEffect(() => { if (!active) setUndo(null) }, [active]) // Undo puts the whole log back, which would drop what other screens add meanwhile
 
@@ -572,7 +576,7 @@ export function TimeView({ storageKey, getProfileKey, namespace, getTickets, act
   }, [log.entries])
 
   return (
-    <div className="tl-page">
+    <div className="tl-page" onFocusCapture={loadTickets}>
       <RunningPanel running={running} now={now} onStop={stop} onNote={note} onRemoveNote={dropNote}
         onMark={mark} onMarkNote={markNote} onRemoveMark={dropMark}/>
 
