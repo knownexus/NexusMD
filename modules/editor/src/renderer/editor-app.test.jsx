@@ -1,12 +1,12 @@
 import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor, within, act } from '@testing-library/react'
 import { createEditorStore } from './editor-store.js'
 
 // CodeMirror is its own thing to test; here the editor is a plain textarea.
 vi.mock('@nexusmd/editor-kit/code-editor.jsx', () => ({
-  languageForPath: p => (String(p).endsWith('.md') ? 'markdown' : 'plaintext'),
-  CodeEditor: ({ value, onChange, ariaLabel, readOnly }) => <textarea aria-label={ariaLabel} value={value} readOnly={readOnly} onChange={e => onChange?.(e.target.value)} />,
+  languageForPath: p => (String(p).endsWith('.md') ? 'markdown' : String(p).endsWith('.html') ? 'html' : 'plaintext'),
+  CodeEditor: ({ value, onChange, ariaLabel, readOnly, language }) => <textarea data-language={language ?? 'none'} aria-label={ariaLabel} value={value} readOnly={readOnly} onChange={e => onChange?.(e.target.value)} />,
 }))
 
 import { EditorApp } from './editor-app.jsx'
@@ -321,5 +321,60 @@ describe('Pin to Home', () => {
     store.openText({ id: 'github:acme/web:a.js', name: 'a.js', text: 'copy', origin: 'GitHub' })
     await screen.findByDisplayValue('copy')
     expect(screen.queryByRole('button', { name: 'Pin' })).toBeNull()
+  })
+})
+
+describe('HTML files', () => {
+  const page = () => screen.queryByTitle('Preview of a.html')
+  const files = { '/work/a.html': '<p>hi</p>', '/work/b.md': '# beta' }
+
+  it('opens as a page, with its source a click away', async () => {
+    const { store } = setup({ files })
+    await act(() => store.openFile('/work/a.html'))
+    expect(page().getAttribute('srcdoc')).toContain('<p>hi</p>')
+    // Text size is for rendered Markdown.
+    expect(screen.queryByRole('button', { name: /larger|smaller/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(textbox('a.html').value).toBe('<p>hi</p>')
+  })
+  it('shows unsaved edits in the preview', async () => {
+    const { store } = setup({ files })
+    await act(() => store.openFile('/work/a.html'))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.change(textbox('a.html'), { target: { value: '<p>edited</p>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    expect(page().getAttribute('srcdoc')).toContain('<p>edited</p>')
+  })
+  it('opens read-only HTML from elsewhere as source, so its scripts wait for a click', () => {
+    const { store } = setup({ files })
+    act(() => store.openText({ id: 'gh:1', name: 'a.html', text: '<script>x()</script>' }))
+    expect(page()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    expect(page()).toBeTruthy()
+  })
+  it('shows the source when opened at a line', async () => {
+    const { store } = setup({ files })
+    await act(() => store.openPath('/work/a.html', { line: 3 }))
+    expect(page()).toBeNull()
+    expect(textbox('a.html')).toBeTruthy()
+  })
+  it('tells the desktop where the file is, so files beside it load', async () => {
+    const open = vi.fn(async () => ({ url: 'nexus-page://x/a.html', token: 't' }))
+    window.electronAPI = { pages: { open, close: async () => {} } }
+    try {
+      const { store } = setup({ files })
+      await act(() => store.openFile('/work/a.html'))
+      expect(open).toHaveBeenCalledWith({ path: '/work/a.html', name: 'a.html', text: '<p>hi</p>' })
+    } finally { cleanup(); delete window.electronAPI }
+  })
+  it('leaves colouring and Prettify off above 5 MB', async () => {
+    const big = 'x'.repeat(5 * 1024 * 1024 + 1)
+    const { store } = setup({ files: { '/work/a.html': big, '/work/c.html': '<p>c</p>' } })
+    await act(() => store.openPath('/work/a.html', { line: 1 }))
+    expect(textbox('a.html').dataset.language).toBe('none')
+    expect(screen.getByRole('button', { name: 'Prettify' }).disabled).toBe(true)
+    await act(() => store.openPath('/work/c.html', { line: 1 }))
+    expect(textbox('c.html').dataset.language).toBe('html')
+    expect(screen.getByRole('button', { name: 'Prettify' }).disabled).toBe(false)
   })
 })

@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const files = require('./editor-files.cjs')
-const { checkPath, stat, read, write, list, pathsFromArgv, MAX_READ_BYTES } = files
+const { checkPath, stat, read, write, list, pathsFromArgv, maxBytesFor, MAX_READ_BYTES } = files
 
 let dir
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexusmd-editor-')) })
@@ -60,6 +60,16 @@ describe('read', () => {
     await expect(read(at('bin.dat'))).rejects.toThrow(/isn't a text file/)
     await expect(read(at('latin.txt'))).rejects.toThrow(/UTF-8/)
     await expect(read(at('big.txt'))).rejects.toThrow(/too large/)
+  })
+  it('reads and saves HTML up to 25 MB, other files up to 5 MB', async () => {
+    const text = 'x'.repeat(MAX_READ_BYTES + 1)
+    fs.writeFileSync(at('big.HTML'), text)
+    fs.writeFileSync(at('big.html.txt'), text)
+    const r = await read(at('big.HTML'))
+    expect((await write(at('big.HTML'), r.text + 'y', { expectedStamp: r.stamp })).ok).toBe(true)
+    await expect(read(at('big.html.txt'))).rejects.toThrow(/too large/)
+    await expect(write(at('new.txt'), text)).rejects.toThrow(/too large/)
+    expect(maxBytesFor('a.htm')).toBe(25 * 1024 * 1024)
   })
   it('works for a path outside any particular folder', async () => {
     fs.mkdirSync(at('deep', 'er'), { recursive: true })

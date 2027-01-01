@@ -1,7 +1,8 @@
 import React from 'react'
 import { CodeEditor, languageForPath } from '@nexusmd/editor-kit/code-editor.jsx'
 import { canPrettify, prettify } from '@nexusmd/editor-kit/prettify.js'
-import { MarkdownPreview, TextSizeControls, useMarkdownTextSize, useCtrlWheelTextSize, pinToHome } from '@nexusmd/ui'
+import { HtmlPreview, MarkdownPreview, TextSizeControls, useMarkdownTextSize, useCtrlWheelTextSize, pinToHome } from '@nexusmd/ui'
+import { isHtmlFile, MAX_TEXT_BYTES } from '@nexusmd/core'
 import { FolderTree } from './folder-tree.jsx'
 import { editorApi, editorStore, useEditorStore } from './editor-singleton.js'
 import { isDirty, baseName } from './editor-store.js'
@@ -41,9 +42,18 @@ function Empty({ recent, onOpen }) {
   )
 }
 
-// Markdown opens rendered, as the Documents app shows it; its source (where editing happens) is a
-// click away. Other files have only their source, so no choice.
-const viewOf = doc => (languageForPath(doc.name) === 'markdown' ? doc.view ?? 'preview' : null)
+// Markdown and HTML open rendered, as the Documents app shows them; their source (where editing happens) is a
+// click away. Other files have only their source, so no choice. An HTML page runs its scripts, so one that came
+// from somewhere else (read-only text, e.g. a file on GitHub) opens as source and runs only when asked to.
+const isPage = doc => isHtmlFile({ name: doc.name })
+function viewOf(doc) {
+  if (isPage(doc)) return doc.view ?? (doc.readOnly ? 'source' : 'preview')
+  return languageForPath(doc.name) === 'markdown' ? doc.view ?? 'preview' : null
+}
+
+// Very large files (an HTML page with its pictures inside) are edited as plain text: colouring and tidying them would stall the app.
+const isHuge = doc => doc.text.length > MAX_TEXT_BYTES
+const languageOf = doc => (isHuge(doc) ? null : languageForPath(doc.name))
 
 function ViewToggle({ doc, view, store }) {
   const option = (value, label) => (
@@ -53,8 +63,13 @@ function ViewToggle({ doc, view, store }) {
   return <div role="group" aria-label="Show as" className="nx-ed-views">{option('preview', 'Preview')}{option('source', doc.readOnly ? 'Source' : 'Edit')}</div>
 }
 
-// Ctrl+scroll anywhere over the pane changes the text size, shared with the Documents app's previews.
 function Preview({ doc }) {
+  if (!isPage(doc)) return <RenderedMarkdown doc={doc} />
+  return <div className="nx-ed-page"><HtmlPreview html={doc.text} name={doc.name} {...(doc.readOnly ? { pageKey: `text:${doc.path}` } : { path: doc.path })} /></div>
+}
+
+// Ctrl+scroll anywhere over the pane changes the text size, shared with the Documents app's previews.
+function RenderedMarkdown({ doc }) {
   const pane = React.useRef(null)
   const [size, setSize] = useMarkdownTextSize()
   useCtrlWheelTextSize(pane, size, setSize)
@@ -84,10 +99,10 @@ function DocPane({ doc, store }) {
   if (doc.readOnly) {
     return (
       <>
-        {view === 'preview' ? <Preview doc={doc} /> : <CodeEditor value={doc.text} language={languageForPath(doc.name)} ariaLabel={`Reading ${doc.name}`} readOnly minHeight={EDIT_MIN_HEIGHT} />}
+        {view === 'preview' ? <Preview doc={doc} /> : <CodeEditor value={doc.text} language={languageOf(doc)} ariaLabel={`Reading ${doc.name}`} readOnly minHeight={EDIT_MIN_HEIGHT} />}
         <div className="nx-ed-status">
           <span className="nx-ed-path" title={doc.origin}>{doc.origin}</span>
-          {view === 'preview' && <PreviewTextSize />}
+          {view === 'preview' && !isPage(doc) && <PreviewTextSize />}
           {view && <ViewToggle doc={doc} view={view} store={store} />}
           <span className="nx-ed-readonly">Read-only</span>
         </div>
@@ -137,18 +152,18 @@ function EditPane({ doc, store, view }) {
       {doc.error && <div role="alert" className="nx-ed-banner nx-ed-bad">{doc.error}</div>}
       {tidyNote?.bad && <div role="alert" className="nx-ed-banner nx-ed-bad">{tidyNote.text}</div>}
       {view === 'preview' ? <Preview doc={doc} /> : (
-        <CodeEditor value={doc.text} language={languageForPath(doc.path)} ariaLabel={`Editing ${doc.name}`} line={doc.line}
+        <CodeEditor value={doc.text} language={languageOf(doc)} ariaLabel={`Editing ${doc.name}`} line={doc.line}
           onChange={text => store.setText(doc.path, text)} apiRef={apiRef} minHeight={EDIT_MIN_HEIGHT} />
       )}
       <div className="nx-ed-status">
         <span className="nx-ed-path" title={doc.path}>{doc.path}</span>
-        {view === 'preview' && <PreviewTextSize />}
+        {view === 'preview' && !isPage(doc) && <PreviewTextSize />}
         {view && <ViewToggle doc={doc} view={view} store={store} />}
         {tidyNote && !tidyNote.bad && <span role="status">{tidyNote.text}</span>}
         <span>{eolLabel(doc.eol)}{doc.bom ? ' · BOM' : ''}</span>
         <span>{doc.saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}</span>
         {!doc.readOnly && <button type="button" className="btn sm" title="Put a shortcut to this file on Home" onClick={() => pinToHome({ target: 'editor', kind: 'file', path: doc.path, name: doc.name })}>Pin</button>}
-        {canPrettify(doc.path) && <button type="button" className="btn sm" disabled={doc.saving || tidying} onClick={tidy}>Prettify</button>}
+        {canPrettify(doc.path) && <button type="button" className="btn sm" disabled={doc.saving || tidying || isHuge(doc)} title={isHuge(doc) ? 'Too large to tidy here' : undefined} onClick={tidy}>Prettify</button>}
         <button type="button" className="btn sm primary" disabled={!dirty || doc.saving} onClick={() => store.save(doc.path)}>Save</button>
       </div>
     </>

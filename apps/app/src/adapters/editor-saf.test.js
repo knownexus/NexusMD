@@ -63,6 +63,17 @@ describe('SAF editor api', () => {
     expect(plugin.files['sub/new.txt']).toBe('x')
   })
 
+  it('opens and saves HTML up to 25 MB, other files up to 5 MB', async () => {
+    const root = await saf.pickFolder()
+    const text = 'x'.repeat(5 * 1024 * 1024 + 1)
+    plugin.files['big.html'] = text
+    plugin.files['big.txt'] = text
+    const r = await saf.read(`${root}/big.html`)
+    expect((await saf.write(`${root}/big.html`, r.text + 'y', { expectedStamp: r.stamp })).ok).toBe(true)
+    await expect(saf.read(`${root}/big.txt`)).rejects.toThrow(/too large/)
+    await expect(saf.write(`${root}/new.txt`, text)).rejects.toThrow(/too large/)
+  })
+
   it('errors for a folder it no longer has', async () => {
     await expect(saf.list('/saf/Gone')).rejects.toThrow(/no longer available/)
   })
