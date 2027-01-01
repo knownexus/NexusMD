@@ -524,7 +524,7 @@ export function TimeView({ storageKey, getProfileKey, namespace, getTickets, act
   // Asked again whenever something in the page is used, since the tickets can arrive, or change, after it opened.
   const loadTickets = useCallback(() => {
     let next = []
-    try { next = (getTickets && getTickets()) || [] } catch { /* none to offer */ }
+    try { next = (getTickets && getTickets()) || [] } catch (err) { ignore(log, 'the tickets could not be listed, so none are offered', err, 'debug') }
     setTickets(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
   }, [getTickets])
   useEffect(loadTickets, [loadTickets, running.length, active])

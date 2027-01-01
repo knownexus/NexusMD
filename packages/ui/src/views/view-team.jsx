@@ -1,10 +1,12 @@
 import React from 'react'
 import { Avatar, MenuButton, TypeIcon } from '../app-components.jsx'
 import { Icon } from '../icons.jsx'
-import { enrichTeamMember, formatDuration, formatClock, displayIdOf } from '@nexusmd/core'
+import { enrichTeamMember, formatDuration, formatClock, displayIdOf, rendererLog, ignore } from '@nexusmd/core'
 import { useNexusData } from '../data-context.jsx'
 import { PageHead } from '../page-head.jsx'
 import { useStopwatch } from '../use-timer.js'
+
+const log = rendererLog('work', 'team')
 
 // view-team.jsx — Team / People view. Shared across web + desktop.
 // team/workItems/prs arrive via props; the live team singleton + pref sync come
@@ -349,7 +351,7 @@ export function TeamView({ team, workItems, prs, onOpenItem, onOpenPerson, onTea
   const wasActive = React.useRef(active)
   React.useLayoutEffect(() => {
     if (active && !wasActive.current) {
-      const read = (key, keep) => { try { return JSON.parse(storage.getItem(key) || '[]') } catch { return keep } }
+      const read = (key, keep) => { try { return JSON.parse(storage.getItem(key) || '[]') } catch (err) { ignore(log, 'the saved team could not be read again, so the page keeps what it had', err, 'warn'); return keep } }
       setRemovedIds(prev => read(removedKey, prev))
       setCustomMembers(prev => read(getProfileKey('nexusmd.team.custom'), prev))
       setTeamNotes(prev => read(getProfileKey('nexusmd.team.notes'), prev))

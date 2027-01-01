@@ -197,7 +197,7 @@
   "packages/ui/src/views/view-regex-tester.jsx": 2,
   "packages/ui/src/views/view-settings.jsx": 11,
   "packages/ui/src/views/view-team.jsx": 3,
-  "packages/ui/src/views/view-time.jsx": 2,
+  "packages/ui/src/views/view-time.jsx": 1,
   "packages/ui/src/views/view-triage.jsx": 3,
   "packages/ui/src/views/view-workitems.jsx": 6,
   "packages/ui/src/views/ViewDbManager.jsx": 26,
