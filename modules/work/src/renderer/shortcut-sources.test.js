@@ -32,10 +32,10 @@ beforeEach(() => vi.clearAllMocks())
 
 describe('the desktop Dashboard’s shortcut sources', () => {
   it('offers each kind only when the app behind it is installed', () => {
-    expect(ids(make())).toEqual(['git', 'doc-markdown', 'doc-json', 'editor'])
+    expect(ids(make())).toEqual(['git', 'doc-markdown', 'doc-html', 'doc-json', 'editor'])
     expect(ids(make({ caps: caps(['git.listRepos', 'git.listFiles']) }))).toEqual(['git'])
     expect(ids(make({ caps: caps(['git.listRepos']) }))).toEqual([])
-    expect(ids(make({ caps: caps(['documents.openDoc']) }))).toEqual(['doc-markdown', 'doc-json'])
+    expect(ids(make({ caps: caps(['documents.openDoc']) }))).toEqual(['doc-markdown', 'doc-html', 'doc-json'])
     expect(ids(make({ caps: caps(['editor.openPath']) }))).toEqual(['editor'])
     expect(ids(make({ caps: caps(['editor.openPath']), picker: null }))).toEqual([])
     expect(ids(createTargetSources({}))).toEqual([])
@@ -94,6 +94,8 @@ describe('the desktop Dashboard’s shortcut sources', () => {
       const sources = make({ storage })
       expect((await by(sources, 'doc-markdown').roots()).map(r => r.title)).toEqual(['Plan', 'Old'])
       expect((await by(sources, 'doc-json').roots()).map(r => r.title)).toEqual(['cfg'])
+      storage.setItem('p1:html_documents', JSON.stringify([{ id: 'h', autoName: 'Guide', updatedAt: 1 }]))
+      expect((await by(sources, 'doc-html').roots()).map(r => r.title)).toEqual(['Guide'])
     })
     it('picks a document in its own tool, with nothing to browse', async () => {
       const storage = memStorage()

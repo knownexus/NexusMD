@@ -150,7 +150,7 @@ describe('readTarget', () => {
   })
   it('refuses anything unusable', () => {
     for (const bad of [null, 'x', {}, { target: 'nope' }, { target: 'git', path: '/a' }, { target: 'git', repo: { name: '' } },
-      { target: 'doc', tool: 'html', docId: 'd' }, { target: 'doc', tool: 'json', docId: '' }, { target: 'editor', path: '' }]) {
+      { target: 'doc', tool: 'regex', docId: 'd' }, { target: 'doc', tool: 'json', docId: '' }, { target: 'editor', path: '' }]) {
       expect(readTarget(bad)).toBe(null)
     }
   })
@@ -243,12 +243,14 @@ describe('titles, icons and pages', () => {
     expect(shortcutTitle(gitFile({ label: 'Main entry' }))).toBe('Main entry')
     expect(shortcutTitle({ target: 'doc', tool: 'markdown', docId: 'a' })).toBe('Document')
     expect(shortcutTitle({ target: 'doc', tool: 'json', docId: 'a' })).toBe('JSON document')
+    expect(shortcutTitle({ target: 'doc', tool: 'html', docId: 'a' })).toBe('HTML document')
     expect(shortcutTitle(null)).toBe('Shortcut')
   })
   it('says where it is', () => {
     expect(shortcutSub(gitFile())).toBe('nexus / src')
     expect(shortcutSub(gitFile({ kind: 'folder', path: '/' }))).toBe('nexus')
     expect(shortcutSub({ target: 'doc', tool: 'json', docId: 'a' })).toBe('JSON')
+    expect(shortcutSub({ target: 'doc', tool: 'html', docId: 'a' })).toBe('HTML')
     expect(shortcutSub({ target: 'editor', kind: 'file', path: '/editor/notes/a.md' })).toBe('editor/notes')
   })
   it('picks an icon and a page', () => {
@@ -291,7 +293,7 @@ describe('makeLinkWidget', () => {
 
 describe('resolveLink', () => {
   const repos = [{ name: 'nexus', provider: 'github', project: 'knownexus', fullName: 'knownexus/nexus', id: 'gh:knownexus/nexus' }]
-  const docs = { markdown: [{ id: 'm1' }], json: [{ id: 'j1' }] }
+  const docs = { markdown: [{ id: 'm1' }], json: [{ id: 'j1' }], html: [{ id: 'h1' }] }
 
   it('finds the repo for a git target', () => {
     expect(resolveLink(gitFile(), { repos })).toEqual({ ok: true, repo: repos[0] })
@@ -299,6 +301,7 @@ describe('resolveLink', () => {
   })
   it('checks a document is still there, in its own tool', () => {
     expect(resolveLink({ target: 'doc', tool: 'json', docId: 'j1' }, { docs }).ok).toBe(true)
+    expect(resolveLink({ target: 'doc', tool: 'html', docId: 'h1' }, { docs }).ok).toBe(true)
     expect(resolveLink({ target: 'doc', tool: 'json', docId: 'm1' }, { docs })).toEqual({ ok: false, reason: LINK_UNAVAILABLE.doc })
     expect(resolveLink({ target: 'doc', tool: 'markdown', docId: 'm1' }, {})).toEqual({ ok: false, reason: LINK_UNAVAILABLE.doc })
   })

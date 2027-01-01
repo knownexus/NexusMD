@@ -1,6 +1,6 @@
 // shortcut-sources.js — what the phone can offer when making a File-or-folder shortcut in the Add widget sheet (the shape
 // is documented in @nexusmd/ui's target-picker.jsx): a repository file or folder (GitHub or Azure DevOps, on the default
-// branch), a saved Markdown or JSON document, or a file or folder of the Editor's workspace.
+// branch), a saved Markdown, HTML or JSON document, or a file or folder of the Editor's workspace.
 import { relativeTime } from '@nexusmd/ui';
 import { listRepoChoices, listRepoFolder } from './git-view.jsx';
 import { listEditorFolder } from './editor-screen.jsx';
@@ -26,6 +26,7 @@ export const targetSources = [
     }),
   },
   docSource('markdown', 'Markdown document', 'A saved Markdown document'),
+  docSource('html', 'HTML document', 'A saved HTML document'),
   docSource('json', 'JSON document', 'A saved JSON document'),
   {
     id: 'editor', label: 'Editor file or folder', desc: 'In the Editor’s workspace', icon: 'doc',

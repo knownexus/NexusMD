@@ -480,7 +480,7 @@ describe('registry v2 (nexusmd): profile scope, collections, field maps, machine
   it('COLLECTIONS has the exact name -> path table', () => {
     const want = {
       'planner.globalNotes': null, 'planner.versions': null, 'calendar.events': null, lists: 'lists',
-      'timelog.v1': 'entries', md_documents: 'docs', json_editor_documents: null,
+      'timelog.v1': 'entries', md_documents: 'docs', json_editor_documents: null, html_documents: null,
       regex_tester_documents: null, 'dbManager.savedQueries': null, tasks: null,
     }
     expect(COLLECTIONS).toHaveLength(Object.keys(want).length)

@@ -24,6 +24,8 @@ describe('resolveTarget on the phone', () => {
     localStorage.setItem('json_editor_documents', JSON.stringify([{ id: 'j1' }]))
     expect(resolveTarget({ target: 'doc', tool: 'markdown', docId: 'm1' }).ok).toBe(true)
     expect(resolveTarget({ target: 'doc', tool: 'json', docId: 'j1' }).ok).toBe(true)
+    localStorage.setItem('html_documents', JSON.stringify([{ id: 'h1' }]))
+    expect(resolveTarget({ target: 'doc', tool: 'html', docId: 'h1' }).ok).toBe(true)
     expect(resolveTarget({ target: 'doc', tool: 'json', docId: 'm1' }).ok).toBe(false)
   })
   it('opens an editor path made on the phone, not one made on desktop', () => {

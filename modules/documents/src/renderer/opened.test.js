@@ -102,7 +102,10 @@ describe('showing one saved document (a Home shortcut)', () => {
     expect(opened.getSnapshot()).toMatchObject({ count: 1, tool: 'markdown', docId: 'm1' })
     expect(opened.openDoc({ tool: 'json', docId: 'j1' })).toEqual({ ok: true })
     expect(opened.getSnapshot()).toMatchObject({ count: 2, tool: 'json', docId: 'j1' })
-    expect(seen).toHaveBeenCalledTimes(2)
+    storage.setItem('p1:html_documents', JSON.stringify([{ id: 'h1' }]))
+    expect(opened.openDoc({ tool: 'html', docId: 'h1' })).toEqual({ ok: true })
+    expect(opened.getSnapshot()).toMatchObject({ count: 3, tool: 'html', docId: 'h1' })
+    expect(seen).toHaveBeenCalledTimes(3)
   })
 
   it('says no, and changes nothing, for a document that is gone or in the other tool', () => {

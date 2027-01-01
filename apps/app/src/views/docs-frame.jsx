@@ -1,4 +1,4 @@
-// docs-frame.jsx — the shared frame of the phone Documents page. One tool at a time (Markdown, JSON, Regex),
+// docs-frame.jsx — the shared frame of the phone Documents page. One tool at a time (Markdown, HTML, JSON, Regex),
 // each a single focused pane instead of the desktop's side-by-side panes, with the saved documents
 // in a sheet. The tools reuse the shared logic and storage keys, so documents made on the desktop
 // layout are still here. The desktop layout (@nexusmd/ui's DocumentsView) is unchanged.
@@ -7,7 +7,15 @@ import { relativeTime, pinToHome } from '@nexusmd/ui';
 import { Icon } from '../icons.jsx';
 import { Sheet } from '../components.jsx';
 
-export const TOOLS = [['markdown', 'Markdown'], ['json', 'JSON'], ['regex', 'Regex']];
+export const TOOLS = [['markdown', 'Markdown'], ['html', 'HTML'], ['json', 'JSON'], ['regex', 'Regex']];
+
+// Opens the most recently edited saved document on first show, so the tool resumes where it was left.
+export function useResume(docs, currentDocId, openDoc) {
+  React.useEffect(() => {
+    if (currentDocId || !docs.length) return;
+    openDoc([...docs].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0].id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 // "Pin to Home" for the open saved document (nothing to pin until it is saved).
 export function PinDocButton({ tool, doc }) {

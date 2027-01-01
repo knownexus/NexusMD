@@ -252,3 +252,49 @@ describe('Pin to Home from the phone Documents page', () => {
     expect(pinned).toEqual([{ target: 'doc', tool: 'json', docId: 'j1', name: 'cfg' }])
   })
 })
+
+describe('HTML on a phone', () => {
+  const seed = docs => localStorage.setItem('html_documents', JSON.stringify(docs))
+  const page = name => screen.queryByTitle(`Preview of ${name}`)
+  const importing = async (name, text, props) => {
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () {
+      Object.defineProperty(this, 'files', { value: [{ name, text: async () => text }] })
+      this.onchange()
+    })
+    render(<DocumentsPhone {...props}/>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Import a file' }))
+    click.mockRestore()
+  }
+  beforeEach(() => { localStorage.clear(); localStorage.setItem('documents_active_tab', JSON.stringify('html')) })
+
+  it('edits, previews and saves an HTML document', async () => {
+    render(<DocumentsPhone/>)
+    fireEvent.change(await screen.findByLabelText('HTML'), { target: { value: '<title>Guide</title>' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    expect(page('Guide')).toBeTruthy()
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('html_documents'))[0].autoName).toBe('Guide'), { timeout: 3000 })
+  })
+  it('resumes the newest document as a page', () => {
+    seed([{ id: 'a', autoName: 'Old', content: 'old', updatedAt: 1 }, { id: 'b', autoName: 'New', content: 'new', updatedAt: 2 }])
+    render(<DocumentsPhone/>)
+    expect(page('New')).toBeTruthy()
+  })
+  it('opens the document a Home shortcut names', () => {
+    seed([{ id: 'a', autoName: 'Old', content: 'old', updatedAt: 1 }, { id: 'b', autoName: 'New', content: 'new', updatedAt: 2 }])
+    localStorage.setItem('documents_active_tab', JSON.stringify('markdown'))
+    render(<DocumentsPhone opened={1} openedTool="html" openDocId="a"/>)
+    expect(page('Old')).toBeTruthy()
+  })
+  it('imports a page as a document of its own', async () => {
+    seed([{ id: 'a', autoName: 'Old', content: 'old', updatedAt: 1 }])
+    await importing('guide.html', '<p>x</p>')
+    await waitFor(() => expect(page('guide')).toBeTruthy())
+    expect(JSON.parse(localStorage.getItem('html_documents')).map(d => d.content)).toEqual(['old', '<p>x</p>'])
+  })
+  it('refuses an import over 2 MB and says where to open it', async () => {
+    const onFlash = vi.fn()
+    await importing('big.html', 'x'.repeat(2 * 1024 * 1024 + 1), { onFlash })
+    await waitFor(() => expect(onFlash).toHaveBeenCalledWith('That page is over 2 MB. Open its folder in Editor instead.', 'alert'))
+    expect(localStorage.getItem('html_documents') ?? '[]').toBe('[]')
+  })
+})

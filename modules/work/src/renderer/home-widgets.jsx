@@ -41,6 +41,7 @@ const PLATFORM = 'desktop'
 const savedDocs = () => ({
   markdown: savedDocIds(localStorage.getItem(getProfileKey('md_documents'))),
   json: savedDocIds(localStorage.getItem(getProfileKey('json_editor_documents'))),
+  html: savedDocIds(localStorage.getItem(getProfileKey('html_documents'))),
 })
 const GIT_PAGE_APP = 'git'
 

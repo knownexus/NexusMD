@@ -24,11 +24,12 @@ const unique = (docs) => [...new Map(docs.map(d => [d.id, d])).values()];
 export const savedDocs = () => ({
   markdown: unique([...idsAt(getProfileKey('md_documents')), ...idsAt('md_documents')]),
   json: unique(idsAt(getProfileKey('json_editor_documents'))),
+  html: unique(idsAt(getProfileKey('html_documents'))),
 });
 
 // The saved documents of a tool, newest first, as { id, name, updatedAt } (read from the same stores as savedDocs).
 export function listSavedDocs(tool) {
-  const keys = tool === 'json' ? [getProfileKey('json_editor_documents')] : [getProfileKey('md_documents'), 'md_documents'];
+  const keys = { json: [getProfileKey('json_editor_documents')], html: [getProfileKey('html_documents')] }[tool] ?? [getProfileKey('md_documents'), 'md_documents'];
   const docs = [...new Map(keys.flatMap(k => {
     let raw = null;
     try { raw = localStorage.getItem(k); } catch { /* storage unavailable: no documents */ }
