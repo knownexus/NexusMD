@@ -108,7 +108,7 @@
   "modules/work/src/renderer/work-data.js": 2,
   "modules/work/src/renderer/work-provider.jsx": 2,
   "modules/work/src/renderer/work-screens.js": 1,
-  "modules/work/src/renderer/work-views.jsx": 3,
+  "modules/work/src/renderer/work-views.jsx": 1,
   "packages/core/src/core.js": 3,
   "packages/core/src/log-fetch.js": 4,
   "packages/core/src/log.js": 3,
