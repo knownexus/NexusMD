@@ -9,6 +9,7 @@ vi.mock('@nexusmd/editor-kit/code-editor.jsx', () => ({
 import { getGithubFile } from '@nexusmd/core'
 import { GithubFiles } from './github-files.jsx'
 import { forgetExplorerViews } from '../file-explorer.jsx'
+import { getGitConfig } from '../git-config.js'
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); forgetExplorerViews() })
 const TREE = { tree: [{ path: 'src', type: 'tree' }, { path: 'src/b.js', type: 'blob' }, { path: 'a.js', type: 'blob' }, { path: 'big.bin', type: 'blob' }, { path: 'vendor/lib', type: 'commit' }], truncated: false }
@@ -286,5 +287,18 @@ describe('GithubFiles tabs', () => {
     fireEvent.click(await row('b.js'))
     await screen.findByRole('textbox', { name: 'Preview of src/b.js' })
     expect(screen.queryByRole('textbox', { name: 'Find in file' })).toBeNull()
+  })
+})
+
+describe('GithubFiles hiding its file list', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => localStorage.clear())
+
+  it("hides its file list separately from Local's", async () => {
+    render(<GithubFiles repo="acme/web" client={clientWith()} branch="main" sha="abc" />)
+    await row('src')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide file list' }))
+    expect(getGitConfig().view.treeOpen).toEqual({ files: true, githubFiles: false })
+    expect(screen.getByRole('button', { name: 'Show file list' })).toBeTruthy()
   })
 })

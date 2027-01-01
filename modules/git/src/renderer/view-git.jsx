@@ -3,7 +3,7 @@ import {
   ALL_PROJECTS, findGroup, scopeSnapshot, unregisteredGroupRepos, renameGroup, duplicateGroup, deleteGroup, worktreeId, pruneSelection, commitTargets,
   actionTargets, branchState,
 } from '@nexusmd/core'
-import { setGitConfig, getGitConfig, effectiveRoots, effectiveDotfiles, LIST_WIDTH } from './git-config.js'
+import { setGitConfig, getGitConfig, effectiveRoots, effectiveDotfiles, LIST_WIDTH, treeShownFor } from './git-config.js'
 import { ListResizer } from './list-resizer.jsx'
 import { useGitConfig } from './use-git-config.js'
 import { useGitSnapshot } from './use-git-snapshot.js'
@@ -132,12 +132,13 @@ function GitWorkspace({ adapter, host, active }) {
     const plan = planOpen(openReq, { repos: config.repos, trees: snapshot.worktrees ?? [], github: !!github })
     setOpenReq(null)
     const current = getGitConfig().view
+    const treeOpen = treeShownFor(current, plan)
     if (plan.kind === 'local') {
       seedExplorerView(plan.viewKey, plan)
-      setGitConfig({ view: { ...current, tab: undefined, group: ALL_PROJECTS, selected: worktreeId(plan.tree), panel: 'files', collapsed: current.collapsed.filter(n => n !== plan.repo.name) } })
+      setGitConfig({ view: { ...current, tab: undefined, group: ALL_PROJECTS, selected: worktreeId(plan.tree), panel: 'files', collapsed: current.collapsed.filter(n => n !== plan.repo.name), treeOpen } })
     } else if (plan.kind === 'github' && github) {
       requestGithubView(plan)
-      setGitConfig({ view: { ...current, tab: 'github', githubRepo: plan.githubRepo } })
+      setGitConfig({ view: { ...current, tab: 'github', githubRepo: plan.githubRepo, treeOpen } })
     } else {
       toast('That repository is not available here.', 'error')
     }

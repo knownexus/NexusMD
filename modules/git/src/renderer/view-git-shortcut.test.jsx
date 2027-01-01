@@ -59,6 +59,15 @@ describe('ViewGit opened from a Home shortcut', () => {
     for (const r of screen.getAllByRole('treeitem')) expect(r.getAttribute('aria-selected')).not.toBe('true')
   })
 
+  it('brings a hidden file list back for a folder', async () => {
+    configure()
+    setGitConfig({ view: { ...getGitConfig().view, treeOpen: { files: false, githubFiles: false } } })
+    requestOpen({ repoPath: 'C:/repos/A', path: '/docs', kind: 'folder' })
+    render(<ViewGit adapters={{ git: adapter() }} />)
+    expect(await treeItem('guide.md')).toBeTruthy()
+    expect(getGitConfig().view.treeOpen).toEqual({ files: true, githubFiles: false })
+  })
+
   it('takes a request made while the page is already showing, and moves to that repository', async () => {
     configure()
     setGitConfig({ view: { ...getGitConfig().view, selected: 'C:/repos/B', panel: 'changes' } })

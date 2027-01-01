@@ -8,6 +8,7 @@ vi.mock('@nexusmd/editor-kit/code-editor.jsx', () => ({
 
 import { FilesPane, forgetFilesView } from './files-pane.jsx'
 import { forgetRecentFiles } from './use-recent-files.js'
+import { getGitConfig } from './git-config.js'
 
 // The tab remembers open folders per worktree for the session; each test starts afresh.
 afterEach(() => { cleanup(); forgetFilesView(); forgetRecentFiles() })
@@ -783,5 +784,24 @@ describe('FilesPane Markdown preview', () => {
     fireEvent.click((await screen.findByText('README.md', { selector: '.nx-gw-search-file' })).closest('[role="group"]').querySelector('button'))
     await waitFor(() => expect(screen.getByLabelText('Find in file').value).toBe('two'))
     expect(selected()).toEqual(['Source'])
+  })
+})
+
+describe('FilesPane hiding its file list', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(() => localStorage.clear())
+
+  it('hides the file list and remembers it', async () => {
+    setup()
+    await row('docs')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide file list' }))
+    expect(getGitConfig().view.treeOpen).toEqual({ files: false, githubFiles: true })
+    expect(screen.getByRole('button', { name: 'Show file list' })).toBeTruthy()
+    cleanup()
+    setup()
+    expect(await screen.findByRole('button', { name: 'Show file list' })).toBeTruthy()
+    fireEvent.keyDown(window, { key: '[', ctrlKey: true })
+    expect(screen.getByRole('button', { name: 'Hide file list' })).toBeTruthy()
+    await row('docs')
   })
 })

@@ -5,7 +5,7 @@ import { Segmented, pinToHome } from '@nexusmd/ui'
 import { FileExplorer } from '../file-explorer.jsx'
 import { PathBar } from '../path-bar.jsx'
 import { PopoverMenu } from '../popover-menu.jsx'
-import { useRail } from '../use-rail.js'
+import { useRail, useTreeOpen } from '../use-rail.js'
 import { GithubFileRail } from './github-file-rail.jsx'
 import { useFilePrs, useFileCommits } from './use-file-prs.js'
 import { TextPreview, PreviewTextSize, isMarkdownPath, renderMarkdown } from '../file-preview.jsx'
@@ -58,6 +58,7 @@ export function GithubFiles({
   const [note, setNote] = React.useState(null)
   const rootRef = React.useRef(null)
   const rail = useRail('github-files', { rootRef })
+  const tree = useTreeOpen('github-files', { rootRef })
   const key = `${repo}@${sha || branch}#${refreshKey}`
   React.useEffect(() => {
     let live = true
@@ -117,6 +118,7 @@ export function GithubFiles({
           { label: 'Pin to Dashboard', onSelect: () => pinToHome({ target: 'git', kind: row.kind === 'file' ? 'file' : 'folder', path: `/${row.path}`, branch, from: 'github', repo: { provider: 'github', name: repo.split('/').pop(), fullName: repo } }) },
         ]}
         preview={preview} highlightMatches previewHead={head} rail={details} railLabel="File details" railOpen={rail.open} onRailToggle={rail.toggle}
+        treeOpen={tree.open} onTreeToggle={tree.toggle}
         // Searches exactly the shown commit, so it is offered once that commit is known.
         pins={({ pick }) => (sha ? (
           <RepoSearchPanel key={`github:${repo}@${sha}`} scopeId={`github:${repo}`} search={runSearch}
