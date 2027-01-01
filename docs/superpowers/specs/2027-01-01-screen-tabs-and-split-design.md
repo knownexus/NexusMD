@@ -45,8 +45,9 @@ Points marked *My call* were not asked for; they are proposals to correct.
 - The sidebar, number keys and links open a screen's tab, or switch to it if it is open. Settings is a tab too.
 - Tabs can be dragged to reorder. × or middle-click closes one.
 - Closing the current tab shows its right neighbour, else its left. Closing the last opens the first sidebar screen.
-- Closing unmounts the screen. If it reports unsaved edits or running work, the user is asked first. Screens report this
-  through a new shell hook; Documents, Editor, Git, Database and Dev Environment are the ones to cover.
+- Closing unmounts the screen. The user is asked first only when closing would lose something: an unsaved JSON file in
+  Documents, a running query or typed SQL in Database. Unsaved edits in Documents' file tabs, the Editor and Git, and
+  Dev Environment runs, outlive their screen, so closing those does not ask.
 - *My call:* Ctrl+PageUp / Ctrl+PageDown move between screen tabs. Ctrl+Tab and Ctrl+W already belong to file tabs.
 - *My call:* no limit on open tabs.
 - Switching an app off in Settings removes its tabs.

@@ -26,7 +26,7 @@
 - **New tabs open at the end of the strip.**
 - **The × is hidden when the only tab is already the first sidebar screen,** since closing it would reopen it.
 - **Settings keeps its tab and scroll, but its cards are rebuilt each time it is shown,** as today. Many read storage once, and the Confidential card would write old data back.
-- **The close question says what really happens.** Unsaved edits in Documents tabs, the Editor and Git, and Dev Environment runs, live outside the screen and survive closing it; an unsaved JSON file, a running query and typed SQL do not.
+- **Closing asks only when something would be lost** (the user's decision): an unsaved JSON file, a running query or typed SQL. Unsaved edits in Documents tabs, the Editor and Git, and Dev Environment runs, live outside the screen and survive closing it, so those close without asking.
 
 ## Review Focus
 
@@ -195,32 +195,27 @@ Dashboard and Pull Requests both hold "needs me" rules; Settings and the Work sc
 - [ ] **Step 4:** Run the files, then `npx vitest run packages/ui modules/git modules/devenv modules/documents modules/work`. Expected: PASS.
 - [ ] **Step 5: Commit** `fix: hidden screens leave keys, paste, drops and dialogs alone`
 
-### Task 7: Screens say what closing them would interrupt
+### Task 7: Screens say what closing them would lose
 
 **Files:**
-- Modify: `apps/desktop/src/shell/modules.js`; `modules/{documents,editor,git,database,devenv}/src/renderer/index.js`; `modules/documents/src/renderer/documents-app.jsx`, `packages/ui/src/views/{view-documents,view-json-editor,ViewDbManager}.jsx`, `modules/database/src/renderer/database-app.jsx`, `modules/devenv/src/renderer/devenv-run-context.jsx`
-- Test: create `apps/desktop/src/shell/close-warning.test.js` and one `close-warning.test.jsx` beside each app's `index.js`
+- Modify: `apps/desktop/src/shell/modules.js`; `modules/{documents,database}/src/renderer/index.js`; `modules/documents/src/renderer/documents-app.jsx`, `packages/ui/src/views/{view-documents,view-json-editor,ViewDbManager}.jsx`, `modules/database/src/renderer/database-app.jsx`
+- Test: create `apps/desktop/src/shell/close-warning.test.js` and one `close-warning.test.jsx` beside each of the two apps' `index.js`
 
 **Interfaces:**
-- Consumes: `hasAnyWorktreeDrafts()` (Git), `editorStore` + `isDirty` (Editor), `openedFiles.getSnapshot().tabs` (Documents).
 - Produces: an optional app export `closeWarning(viewId) -> string | null`, ignored by older shells. In `modules.js`: `closeWarning(viewId, mods = modules) -> string | null`; a function that throws is logged and counts as null. New optional props `onUnsavedChange(name | null)` (JSON editor, through `DocumentsView`) and `onBusyChange({ running, typed })` (`ViewDbManager`), both reset on unmount.
 
-- [ ] **Step 1: Write the failing tests** with this exact copy, and `null` when there is nothing to say:
+- [ ] **Step 1: Write the failing tests** with this exact copy, and `null` when nothing would be lost (including unsaved Documents file tabs, which are kept):
 
 | App | When | Text |
 |---|---|---|
-| Documents | unsaved file tabs | `Documents has unsaved changes. They are kept until you quit NexusMD.` |
-| Documents | unsaved JSON file (wins over the line above) | `Unsaved changes to data.json will be lost.` |
-| Editor | a dirty file | `The Editor has unsaved changes. They are kept until you quit NexusMD.` |
-| Git | any draft | `Git Workspace has unsaved changes. They are kept until you quit NexusMD.` |
+| Documents | unsaved JSON file | `Unsaved changes to data.json will be lost.` |
 | Database | a running query | `A query is still running. Its result will be lost.` |
 | Database | SQL the user typed | `The queries you typed will be lost.` |
-| Dev Environment | a run in progress | `A run is still in progress. It carries on after you close this tab.` |
 
 - [ ] **Step 2:** Run the new files. Expected: FAIL, no `closeWarning`.
 - [ ] **Step 3: Implement.** SQL counts as typed once `onSqlChange` has fired for a query tab that still has text; a query filled in by the app does not count.
 - [ ] **Step 4:** Same files. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(desktop): apps say what closing their screen would interrupt`
+- [ ] **Step 5: Commit** `feat(desktop): apps say what closing their screen would lose`
 
 ### Task 8: The tab strip
 
@@ -265,7 +260,7 @@ Dashboard and Pull Requests both hold "needs me" rules; Settings and the Work sc
   - `'Documents and Git keep their place'`: open and scroll a long document, open Git, pick a file, switch back and forth; same document, `scrollTop` and Git file.
   - `'a screen that used the shared scroller keeps its scroll'`: Settings is rebuilt, so use Time or Notes seeded with enough to scroll.
   - `'tabs survive a restart'`: reload; same tabs, order and current tab, and only one screen frame in the page.
-  - `'closing with unsaved Editor changes asks first'`: dismiss keeps the tab, accept closes it, and reopening shows the edit.
+  - `'closing with unsaved Editor changes does not ask, and reopening shows the edit'`.
   - `'the window buttons stay in the top right corner'`: the Close button's box touches the window's top and right edges (skip on macOS).
 - [ ] **Step 2:** `npm -w apps/desktop run build:renderer`, then from `apps/desktop`: `npx playwright test e2e/screen-tabs.spec.js`. Expected: PASS. For each test, break the behaviour once to see it fail (for example, render only the current frame).
 - [ ] **Step 3: Run everything**, in parallel parts: `npx vitest run --shard=1/2` and `--shard=2/2`; then all desktop e2e specs in separate processes, each with its own `--output`. Expected: no failures. `split.spec.js` needs `npm -w apps/desktop run build:split` first; it proves the apps load without a new shell export.
