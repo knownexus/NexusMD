@@ -208,13 +208,13 @@ describe('the Planner kept open behind another screen', () => {
     setup({ [`nexusmd.planner.week.${before}`]: week([meeting('m1', 'Old')]), [`nexusmd.planner.week.${after}`]: week([meeting('m2', 'New')]) })
     const { rerender, container } = render(<Harness/>)
     await pass(100)
-    expect(container.textContent).toContain('4 Jan')
+    expect(container.textContent).toMatch(/\b4 Jan|Jan 4\b/) // the day and month in either order: it follows the computer's language
     rerender(<Harness active={false}/>)
     vi.setSystemTime(new Date(2027, 0, 13, 10))
     rerender(<Harness/>)
     await pass(100)
-    expect(container.textContent).toContain('11 Jan')
-    expect(container.textContent).not.toContain('4 Jan')
+    expect(container.textContent).toMatch(/\b11 Jan|Jan 11\b/)
+    expect(container.textContent).not.toMatch(/\b4 Jan|Jan 4\b/)
   })
 
   it('takes up the layout chosen in Settings meanwhile', async () => {
