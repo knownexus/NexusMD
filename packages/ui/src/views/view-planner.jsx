@@ -44,7 +44,7 @@ const mergeEdits = (before = {}, mine = {}, theirs = {}, empty = {}) => {
 
 // `active` is false while another screen is in front (the desktop shell keeps this one mounted, hidden): what is pending is
 // saved and confidential sections lock again, as leaving the page does; coming back takes in what changed meanwhile.
-function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGlobalNotesTab = true, onCloudSync, active = true, visible = active }) {
+function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGlobalNotesTab = true, onCloudSync, active = true, visible = active, narrow = false }) {
   const rt = getPlannerRuntime()
   const ns = rt.namespace
 
@@ -66,7 +66,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     if (stored) return stored
     return window.matchMedia('(max-width:600px)').matches ? 'quickadd' : 'inline'
   })
-  const effectiveNavMode = isPhone && navMode === 'rail' ? 'tabs' : navMode
+  const effectiveNavMode = (isPhone || narrow) && navMode === 'rail' ? 'tabs' : navMode // `narrow`: in a narrow pane of a wide window
   useEffect(() => { rt.storage.setItem(`${ns}.planner.nav`, navMode); rt.pushPref?.(`${ns}.planner.nav`, navMode) }, [navMode])
   useEffect(() => { rt.storage.setItem(`${ns}.planner.entry`, entryMode); rt.pushPref?.(`${ns}.planner.entry`, entryMode) }, [entryMode])
 

@@ -300,3 +300,19 @@ describe('the Planner beside another screen', () => {
     expect(text(document.body)).toContain('Shared')
   })
 })
+
+describe('the Planner in a narrow pane', () => {
+  it('has tabs instead of the rail, without changing the saved choice', async () => {
+    setup({ 'nexusmd.planner.nav': 'rail', [`nexusmd.planner.week.${weekKey(new Date())}`]: week([meeting('m1', 'Standup')]) })
+    const ui = (narrow) => <PlannerView data={{ meetSched: [meeting('m1', 'Standup')] }} setData={() => {}} themes={{}} setThemes={() => {}} narrow={narrow}/>
+    const { rerender, container } = render(ui(false))
+    await pass(100)
+    expect(container.querySelector('.pl-seg')).toBeNull()
+    rerender(ui(true))
+    expect(container.querySelector('.pl-seg')).not.toBeNull()
+    expect(container.querySelector('.m-fab')).toBeNull() // the phone's button is not for here
+    expect(storage.getItem('nexusmd.planner.nav')).toBe('rail')
+    rerender(ui(false))
+    expect(container.querySelector('.pl-seg')).toBeNull()
+  })
+})

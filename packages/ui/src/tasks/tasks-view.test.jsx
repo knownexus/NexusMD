@@ -240,3 +240,14 @@ describe('TasksView kept open behind another screen', () => {
     expect(window.NexusMDNav.view).toBe('planner')
   })
 })
+
+describe('TasksView in a narrow pane', () => {
+  it('uses the narrow layout in a wide window', () => {
+    setNarrow(false)
+    seed([T({ id: 'a', title: 'Mine', week: NOW })])
+    const { rerender, container } = render(<TasksView/>)
+    expect(container.querySelector('.tk-page.narrow')).toBeNull()
+    rerender(<TasksView narrow/>)
+    expect(container.querySelector('.tk-page.narrow')).not.toBeNull()
+  })
+})

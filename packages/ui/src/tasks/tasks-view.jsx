@@ -81,11 +81,12 @@ function SearchResults({ tasks, query, currentWeek, today, selectedId, isLocked,
 }
 
 // `active` is false while another screen is in front (the desktop shell keeps this one mounted, hidden).
-export function TasksView({ store = tasksStore, active = true, visible = active }) {
+export function TasksView({ store = tasksStore, active = true, visible = active, narrow: narrowPane = false }) {
   const tasks = useTasks(store)
   const today = new Date()
   const currentWeek = weekKey(today)
-  const narrow = useNarrow()
+  const narrowWindow = useNarrow()
+  const narrow = narrowWindow || narrowPane
   const [nav] = useState(() => takeNav(store.getTasks()))
   const [list, setList] = useState(nav?.list || 'week:' + currentWeek)
   const [filter, setFilter] = useState(nav?.filter || 'open')

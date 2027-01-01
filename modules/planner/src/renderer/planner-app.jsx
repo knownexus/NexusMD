@@ -4,8 +4,8 @@ import { getProfileKey } from '@nexusmd/shell-sdk'
 import { usePlannerStore } from './planner-store.js'
 
 // The Planner screen: PlannerView bound to the Planner's own store, with the user's Planner
-// preferences (set in Settings) read when the screen opens.
-export function PlannerApp({ host, active = true, visible = active }) {
+// preferences (set in Settings) read when the screen opens. `paneWidth` is set while it is beside another screen.
+export function PlannerApp({ host, active = true, visible = active, paneWidth }) {
   const [data, setData, themes, setThemes] = usePlannerStore()
 
   const pk = k => { try { return getProfileKey(k) } catch { return k } }
@@ -32,6 +32,7 @@ export function PlannerApp({ host, active = true, visible = active }) {
     <PlannerView
       active={active}
       visible={visible}
+      narrow={paneWidth < 600}
       data={data}
       setData={setData}
       themes={themes}
