@@ -2,6 +2,7 @@ import React from 'react'
 import { ViewDbManager } from '@nexusmd/ui'
 import { CodeEditor } from '@nexusmd/editor-kit/code-editor.jsx'
 import '@nexusmd/editor-kit/devenv-git.css'
+import { setBusy } from './busy.js'
 import { listSavedConnections, getConnectionSecret, saveConnection } from './db-manager-config.js'
 
 // The Query tab's editor: the shared CodeMirror editor with SQL highlighting.
@@ -27,6 +28,7 @@ export function DatabaseApp({ adapters, host }) {
       onResolveSecret={id => getConnectionSecret(secureStorage, id)}
       onSaveConnection={onSaveConnection}
       SqlEditor={SqlEditor}
+      onBusyChange={setBusy}
     />
   )
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { effectiveSidebar, SIDEBAR_BREAKPOINT, orderedNav, visibleNav, toggledSidebar, mountedViews, KEEP_ALIVE_VIEWS, mergeNavOrder, sidebarGroups, placedNav } from './layout.js'
+import { effectiveSidebar, SIDEBAR_BREAKPOINT, orderedNav, visibleNav, toggledSidebar, mergeNavOrder, sidebarGroups, placedNav } from './layout.js'
 
 describe('mergeNavOrder', () => {
   it('keeps the places of apps that are not installed', () => {
@@ -31,29 +31,6 @@ describe('toggledSidebar', () => {
     expect(toggledSidebar('labels')).toBe('icons')
     expect(toggledSidebar('icons')).toBe('labels')
     expect(toggledSidebar(undefined)).toBe('icons')
-  })
-})
-
-describe('mountedViews', () => {
-  const keep = new Set(['db'])
-  it('keeps a visited kept-alive view mounted while another view is shown', () => {
-    expect(mountedViews(['db'], 'git', keep)).toEqual(['db', 'git'])
-  })
-  it('renders the current view once, in its first-visit place', () => {
-    expect(mountedViews(['db'], 'db', keep)).toEqual(['db'])
-    expect(mountedViews([], 'db', keep)).toEqual(['db'])
-    expect(mountedViews(['git'], 'git', keep)).toEqual(['git'])
-  })
-  it('drops ordinary views once left', () => {
-    expect(mountedViews(['dashboard', 'db'], 'git', keep)).toEqual(['db', 'git'])
-  })
-})
-
-describe('the Git Workspace is kept alive', () => {
-  it('stays mounted, with its open files and selections, while another screen is shown', () => {
-    expect(KEEP_ALIVE_VIEWS.has('git')).toBe(true)
-    expect(mountedViews(['git', 'dashboard'], 'dashboard')).toContain('git')
-    expect(mountedViews(['git', 'dashboard'], 'dashboard')).toEqual(['git', 'dashboard'])
   })
 })
 

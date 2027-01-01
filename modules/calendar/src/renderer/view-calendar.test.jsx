@@ -164,3 +164,35 @@ describe('CalendarView Outlook + Google wiring', () => {
     expect(screen.queryByTitle('New Google Calendar event')).toBe(null)
   })
 })
+
+describe('the Calendar kept open behind another screen', () => {
+  const ms = (on) => ({ isConnected: () => on.now, getToken: async () => null })
+  it('fetches again on return, and notices a Microsoft sign-in made meanwhile', async () => {
+    const on = { now: false }
+    const auth = ms(on)
+    const fetchMs = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, status: 200, json: async () => ({ value: [] }) })
+    const ui = (active) => <CalendarView active={active} calendarEvents={[]} setCalendarEvents={() => {}} msAuth={auth} />
+    const { rerender } = render(ui(true))
+    await waitFor(() => expect(googleCalendar.fetchGoogleCalendarEvents).toHaveBeenCalledTimes(1))
+    rerender(ui(false))
+    expect(googleCalendar.fetchGoogleCalendarEvents).toHaveBeenCalledTimes(1)
+    on.now = true
+    rerender(ui(true))
+    await waitFor(() => expect(googleCalendar.fetchGoogleCalendarEvents).toHaveBeenCalledTimes(2))
+    expect(screen.getByTitle('Refresh Outlook Calendar')).toBeTruthy()
+    fetchMs.mockRestore()
+  })
+  it('shows this week, not the week it was opened in', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2027, 0, 6, 10))
+      const ui = (active) => <CalendarView active={active} calendarEvents={[]} setCalendarEvents={() => {}} msAuth={noMicrosoft} />
+      const { rerender, container } = render(ui(true))
+      expect(container.textContent).toMatch(/4 Jan|Jan 4/)
+      rerender(ui(false))
+      vi.setSystemTime(new Date(2027, 0, 13, 10))
+      rerender(ui(true))
+      expect(container.textContent).toMatch(/11 Jan|Jan 11/)
+    } finally { vi.useRealTimers() }
+  })
+})

@@ -13,14 +13,21 @@ function thisWeekShortLabel() {
   return `W${getIsoWeek(monday)}`
 }
 
-export default function DesktopNotesView() {
+// `active` is false while another screen is in front (the shell keeps this one mounted, hidden).
+export default function DesktopNotesView({ active = true }) {
   const [notes, setNotesRaw] = React.useState(() => loadGlobalNotes())
   const setNotes = React.useCallback((fn) => setNotesRaw(prev => {
     const next = typeof fn === 'function' ? fn(prev) : fn
     saveGlobalNotes(next)
     return next
   }), [])
-  const weekLabel = React.useMemo(thisWeekShortLabel, [])
+  // Notes can be added elsewhere meanwhile (the Dashboard, the Planner), and a save here writes the whole list: read it again on return.
+  const wasActive = React.useRef(active)
+  React.useLayoutEffect(() => {
+    if (active && !wasActive.current) setNotesRaw(loadGlobalNotes())
+    wasActive.current = active
+  }, [active])
+  const weekLabel = thisWeekShortLabel()
 
   return (
     <div style={{ padding: 4 }}>

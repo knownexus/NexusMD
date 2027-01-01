@@ -1,4 +1,5 @@
 import React from 'react'
+import { overlayOpen } from './overlay-open.js'
 import { getGitConfig, setGitConfig } from './git-config.js'
 import { useGitConfig } from './use-git-config.js'
 
@@ -28,7 +29,7 @@ function useOpenFlag(section, shortcut, kind, { active = true, rootRef = null } 
     const onKey = e => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key !== shortcut) return
       if (!active || (rootRef && !shown(rootRef.current))) return
-      if (document.querySelector('[aria-modal="true"]')) return
+      if (overlayOpen('[aria-modal="true"]')) return
       e.preventDefault()
       toggle()
     }

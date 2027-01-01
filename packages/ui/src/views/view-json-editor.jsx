@@ -38,7 +38,7 @@ function parseOr(text, fallback) {
 // `openNewest`: the app was opened with a file, which is the newest saved document. It is shown as it is, and a
 // document that is not valid JSON shows its error over an empty tree rather than the sample. `openDocId` opens that
 // saved document the same way (a Home shortcut to it).
-export function JsonEditorView({ openNewest = false, openDocId = null, source = null }) {
+export function JsonEditorView({ openNewest = false, openDocId = null, source = null, active = true, onUnsavedChange = null }) {
   const { slot: inDocumentsBar } = React.useContext(DocumentsBarContext)
   const {
     content: rawText, setContent: setRawText, docs, currentDocId, hasUnsavedContent,
@@ -73,6 +73,14 @@ export function JsonEditorView({ openNewest = false, openDocId = null, source = 
   const draggingRef = useRef(false)
   const sourceRef = useRef(externalSource)
   const rawTextRef = useRef(rawText)
+  // What the original file holds, as far as this editor knows: anything else in the editor is unsaved.
+  const [fileText, setFileText] = useState(() => String(externalSource?.text ?? ''))
+  useEffect(() => { setFileText(String(externalSource?.text ?? '')) }, [externalSource])
+  const unsavedName = externalSource?.path && rawText !== fileText ? externalSource.name || 'this file' : null
+  const onUnsavedRef = useRef(onUnsavedChange)
+  onUnsavedRef.current = onUnsavedChange
+  useEffect(() => { onUnsavedRef.current?.(unsavedName) }, [unsavedName])
+  useEffect(() => () => onUnsavedRef.current?.(null), [])
   const [autosaveMs, setAutosaveMs] = useState(() => source?.path ? Number(localStorage.getItem(`nexusmd.documents.autosave.${source.path}`)) || 0 : 0)
 
   useEffect(() => { sourceRef.current = externalSource }, [externalSource])
@@ -207,9 +215,11 @@ export function JsonEditorView({ openNewest = false, openDocId = null, source = 
     const api = window.electronAPI?.editor
     if (!openSource?.path || !api?.write) { showToast('This file cannot be saved from this platform'); return }
     try {
-      const result = await api.write(openSource.path, rawTextRef.current, { expectedStamp: openSource.stamp, overwrite: false, bom: !!openSource.bom })
+      const text = rawTextRef.current
+      const result = await api.write(openSource.path, text, { expectedStamp: openSource.stamp, overwrite: false, bom: !!openSource.bom })
       if (!result?.ok) { showToast(result?.conflict ? 'File changed on disk — your edits are still here' : 'Original file is unavailable — your edits are still here'); return }
       sourceRef.current = { ...openSource, stamp: result.stamp }
+      setFileText(text)
       showToast('Saved ✓')
     } catch (err) { log.warn('saving the original file failed', err); showToast(err?.message || 'Could not save the original file') }
   }, [])
@@ -254,6 +264,7 @@ export function JsonEditorView({ openNewest = false, openDocId = null, source = 
   const latestRef = useRef(null)
   latestRef.current = { undo, redo, save: externalSource?.path ? saveOriginal : downloadJSON, sheet }
   useEffect(() => {
+    if (!active) return undefined
     function onKeyDown(e) {
       const cur = latestRef.current
       if (cur.sheet) return // the sheet handles its own keys (Escape closes it)
@@ -263,7 +274,7 @@ export function JsonEditorView({ openNewest = false, openDocId = null, source = 
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [active])
 
   // Find in the raw JSON. Ctrl+F only works while that panel is showing; the visual editor keeps its own search box.
   const find = useFind()
@@ -438,7 +449,7 @@ export function JsonEditorView({ openNewest = false, openDocId = null, source = 
         </div>
       </div>
 
-      <JsonNodeSheet overlay data={data} path={sheet?.path ?? null} startAdding={!!sheet?.adding}
+      <JsonNodeSheet overlay hidden={!active} data={data} path={sheet?.path ?? null} startAdding={!!sheet?.adding}
         onClose={closeSheet} onApply={applySheet}/>
 
       {showDocsModal && (

@@ -7,8 +7,9 @@
 import React from 'react'
 import { PL_STATUSES, PL_PRIOS, plParseYmd, plIsOverdueYmd, plIsTodayYmd } from '@nexusmd/core'
 import { Icon } from './icons.jsx'
+import { isShown } from './find/use-find-shortcut.js'
 
-const { useEffect } = React
+const { useEffect, useRef } = React
 
 /** Status select rendered as a coloured chip. */
 export function StatusChip({ value, onChange, stopClick, readOnly }) {
@@ -43,15 +44,16 @@ export function PrioChip({ value, onChange, stopClick, readOnly }) {
 // closeOnBackdrop=false is for dialogs where closing has consequences (e.g. it aborts a
 // running command); Esc and the close button still call onClose.
 export function PlModal({ open, onClose, icon, title, sub, wide, className, children, footer, footerLeft, closeOnBackdrop = true }) {
+  const veilRef = useRef(null)
   useEffect(() => {
     if (!open) return
-    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e) => { if (e.key === 'Escape' && isShown(veilRef.current)) onClose() } // not one left open in a hidden screen
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="plm-veil" onMouseDown={(e) => { if (closeOnBackdrop && e.target === e.currentTarget) onClose() }}>
+    <div ref={veilRef} className="plm-veil" onMouseDown={(e) => { if (closeOnBackdrop && e.target === e.currentTarget) onClose() }}>
       <div className={`plm ${wide ? 'wide' : ''} ${className || ''}`} role="dialog" aria-modal="true">
         <div className="plm-head">
           {icon && <span className="plm-ic"><Icon name={icon} size={16}/></span>}

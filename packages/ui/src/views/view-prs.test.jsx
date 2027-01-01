@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { PRView } from './view-prs.jsx'
 import { NexusDataProvider } from '../data-context.jsx'
@@ -144,5 +144,32 @@ describe('PRView All and Mine tabs', () => {
     expect(screen.queryByText('Mine, draft')).toBeNull()
     fireEvent.click(chip('Needs my review'))
     expect(screen.getByText('No pull requests match.')).toBeTruthy()
+  })
+})
+
+describe('PRView already open when a link comes', () => {
+  afterEach(() => { window.NexusMDNav = null })
+  const prs = [basePr, { ...basePr, id: 43, title: 'A draft', status: 'draft' }]
+  const link = (nav) => act(() => { window.NexusMDNav = nav; window.dispatchEvent(new Event('nexusmd:nav-link')) })
+
+  it('takes a preset link', () => {
+    renderPRView({ prs, onOpen: vi.fn() })
+    expect(screen.getByText('Fix the thing')).toBeTruthy()
+    link({ view: 'prs', pendingFilter: { preset: 'drafts' } })
+    expect(screen.queryByText('Fix the thing')).toBeNull()
+    expect(screen.getByText('A draft')).toBeTruthy()
+    expect(window.NexusMDNav).toBeNull()
+  })
+  it('takes a work item link', () => {
+    renderPRView({ prs, onOpen: vi.fn() })
+    link({ view: 'prs', pendingFilter: { workItemId: 7 } })
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy()
+    expect(window.NexusMDNav).toBeNull()
+  })
+  it('leaves a link for another screen alone', () => {
+    renderPRView({ prs, onOpen: vi.fn() })
+    link({ view: 'planner', pendingFilter: { preset: 'drafts' } })
+    expect(screen.getByText('Fix the thing')).toBeTruthy()
+    expect(window.NexusMDNav.view).toBe('planner')
   })
 })

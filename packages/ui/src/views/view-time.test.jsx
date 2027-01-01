@@ -338,3 +338,45 @@ describe('a damaged saved time log is kept aside before the view saves over it',
     expect(copies()).toHaveLength(0)
   })
 })
+
+describe('Time kept open behind another screen', () => {
+  const KEY = 'test.timelog'
+  const labels = () => JSON.parse(localStorage.getItem(KEY)).entries.map(e => e.label).sort()
+  const start = (text) => { fireEvent.change(field(), { target: { value: text } }); fireEvent.keyDown(field(), { key: 'Enter' }) }
+
+  it('a timer started elsewhere while hidden shows, and survives the next change here', () => {
+    const { rerender } = render(<TimeView storageKey={KEY}/>)
+    start('Mine')
+    rerender(<TimeView storageKey={KEY} active={false}/>)
+    const log = JSON.parse(localStorage.getItem(KEY))
+    localStorage.setItem(KEY, JSON.stringify({ ...log, entries: [...log.entries, { ...log.entries[0], id: 'other', label: 'From the Dashboard' }] }))
+    rerender(<TimeView storageKey={KEY}/>)
+    expect(screen.getAllByText('From the Dashboard').length).toBeGreaterThan(0)
+    start('Another')
+    expect(labels()).toEqual(['Another', 'From the Dashboard', 'Mine'])
+  })
+
+  it('does not offer an Undo from before, which would drop what was added meanwhile', () => {
+    const { rerender } = render(<TimeView storageKey={KEY}/>)
+    start('Mine')
+    vi.setSystemTime(at(9, 5))
+    fireEvent.click(screen.getAllByRole('button', { name: /^Stop/ })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: /^Delete/ })[0])
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy()
+    rerender(<TimeView storageKey={KEY} active={false}/>)
+    rerender(<TimeView storageKey={KEY}/>)
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+})
+
+describe('the tickets Time offers', () => {
+  const offered = () => { fireEvent.focus(field()); fireEvent.change(field(), { target: { value: 'refund' } }); return screen.queryByRole('option', { name: /refund rounding/i }) }
+  it('are found when they arrive after the page opened', () => {
+    let now = []
+    const late = () => now
+    render(<TimeView storageKey="test.late" getTickets={late}/>)
+    expect(offered()).toBeNull()
+    now = tickets
+    expect(offered()).toBeTruthy()
+  })
+})

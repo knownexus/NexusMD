@@ -1,9 +1,10 @@
 import React from 'react'
+import { ScreenVisibleContext } from './screen-visible.js'
 
 const ACTIVE = ['starting', 'running']
 
 // A read-only devenv query (devenv:query never takes the exclusive slot), reloaded when the
-// provider's run finishes and, with intervalMs, polled while the document is visible.
+// provider's run finishes and, with intervalMs, polled while the document and the screen are visible.
 export function useDevenvQuery({ adapter, config, argv, kind, normalise, runStatus, intervalMs = null }) {
   const [data, setData] = React.useState(null)
   const [error, setError] = React.useState(null)
@@ -42,8 +43,13 @@ export function useDevenvQuery({ adapter, config, argv, kind, normalise, runStat
 
   const refresh = React.useCallback(() => load(false), [load])
 
+  // Hidden, it neither loads nor polls; shown again it reads once, keeping what is there meanwhile.
+  const onScreen = React.useContext(ScreenVisibleContext)
+  const wasHidden = React.useRef(false)
   React.useEffect(() => {
-    load(false)
+    if (!onScreen) { wasHidden.current = true; return undefined }
+    load(wasHidden.current)
+    wasHidden.current = false
     if (!intervalMs) return undefined
     const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible'
     const id = setInterval(() => { if (visible()) load(true, true) }, intervalMs)
@@ -54,7 +60,7 @@ export function useDevenvQuery({ adapter, config, argv, kind, normalise, runStat
       clearInterval(id)
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [load, intervalMs])
+  }, [load, intervalMs, onScreen])
 
   const prev = React.useRef(runStatus)
   React.useEffect(() => {

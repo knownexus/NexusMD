@@ -1,10 +1,12 @@
 import React from 'react'
 import { Avatar, MenuButton, TypeIcon } from '../app-components.jsx'
 import { Icon } from '../icons.jsx'
-import { enrichTeamMember, formatDuration, formatClock, displayIdOf } from '@nexusmd/core'
+import { enrichTeamMember, formatDuration, formatClock, displayIdOf, rendererLog, ignore } from '@nexusmd/core'
 import { useNexusData } from '../data-context.jsx'
 import { PageHead } from '../page-head.jsx'
 import { useStopwatch } from '../use-timer.js'
+
+const log = rendererLog('work', 'team')
 
 // view-team.jsx — Team / People view. Shared across web + desktop.
 // team/workItems/prs arrive via props; the live team singleton + pref sync come
@@ -325,7 +327,7 @@ export function ScheduleOneOnOneModal({ open, dev, onClose, onSave }) {
   )
 }
 
-export function TeamView({ team, workItems, prs, onOpenItem, onOpenPerson, onTeamChange, onAddNote, onScheduleOneOnOne }) {
+export function TeamView({ team, workItems, prs, onOpenItem, onOpenPerson, onTeamChange, onAddNote, onScheduleOneOnOne, active = true }) {
   const { data: NexusMDData, storage, pushPref, getProfileKey } = useNexusData()
   // The hidden list is per profile (the desktop scopes it; web's getProfileKey is the identity).
   const removedKey = getProfileKey('nexusmd.team.removed')
@@ -344,6 +346,18 @@ export function TeamView({ team, workItems, prs, onOpenItem, onOpenPerson, onTea
   const [teamNotes, setTeamNotes] = useStateT(() => {
     try { return JSON.parse(storage.getItem(getProfileKey('nexusmd.team.notes')) || '[]') } catch { return [] }
   })
+
+  // Each change here writes a whole list, so what was stored while another screen was in front (a sync) is read on return.
+  const wasActive = React.useRef(active)
+  React.useLayoutEffect(() => {
+    if (active && !wasActive.current) {
+      const read = (key, keep) => { try { return JSON.parse(storage.getItem(key) || '[]') } catch (err) { ignore(log, 'the saved team could not be read again, so the page keeps what it had', err, 'warn'); return keep } }
+      setRemovedIds(prev => read(removedKey, prev))
+      setCustomMembers(prev => read(getProfileKey('nexusmd.team.custom'), prev))
+      setTeamNotes(prev => read(getProfileKey('nexusmd.team.notes'), prev))
+    }
+    wasActive.current = active
+  }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const persistNotes = (next) => {
     setTeamNotes(next)

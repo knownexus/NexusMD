@@ -6,6 +6,7 @@
 import React from 'react'
 import { Icon } from './icons.jsx'
 import { useNexusData } from './data-context.jsx'
+import { isShown } from './find/use-find-shortcut.js'
 import { slugify, rendererLog, ignore } from '@nexusmd/core'
 
 const log = rendererLog('core', 'app-components')
@@ -36,19 +37,40 @@ export function usePersisted(key, initial, { sync = false, enabled = true } = {}
     }
   })
 
+  const raw = JSON.stringify(value instanceof Set ? [...value] : value)
+  const rawRef = useRef(raw)
+  rawRef.current = raw
+  const received = useRef(null) // a value another screen stored: that screen sends it on, this one does not
   useEffect(() => {
     if (!enabled) return
     try {
-      storage.setItem(k, JSON.stringify(value instanceof Set ? [...value] : value))
+      if (storage.getItem(k) === raw) return
+      storage.setItem(k, raw)
     } catch (err) { ignore(log, 'a choice could not be remembered (storage full or private mode)', err, 'debug') }
-  }, [k, value, enabled])
+    if (typeof raw === 'string') window.dispatchEvent(new CustomEvent('nexusmd:persisted', { detail: { key: k, raw } }))
+  }, [k, raw, enabled])
+  // Another open screen changed the same choice (here or through shell-sdk's usePersistedState, which sends the same event).
+  useEffect(() => {
+    if (!enabled) return undefined
+    const onStored = (e) => {
+      const next = e.detail?.raw
+      if (e.detail?.key !== k || typeof next !== 'string' || next === rawRef.current) return
+      received.current = next
+      setValue(isSet ? new Set(JSON.parse(next)) : JSON.parse(next))
+    }
+    window.addEventListener('nexusmd:persisted', onStored)
+    return () => window.removeEventListener('nexusmd:persisted', onStored)
+  }, [k, enabled, isSet])
 
   useEffect(() => {
     if (!sync || !enabled) return
+    const fromElsewhere = received.current === raw
+    received.current = null
+    if (fromElsewhere) return
     const serialised = storage.getItem(k)
     if (serialised === null || serialised === undefined) return
     pushPref(key, serialised)
-  }, [k, value, sync, enabled])
+  }, [k, raw, sync, enabled])
 
   return [value, setValue]
 }
@@ -208,7 +230,7 @@ export function Drawer({ open, onClose, title, badges, children, actions, header
 
   useEffect(() => {
     if (!open) return
-    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e) => { if (e.key === 'Escape' && isShown(drawerRef.current)) onClose() } // not one left open in a hidden screen
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
@@ -348,16 +370,17 @@ export function MenuButton({ items }) {
 
 // ─── Sheet — mobile bottom sheet ─────────────────────────────────────────────
 export function Sheet({ open, onClose, icon, title, sub, children, footer, size }) {
+  const sheetRef = useRef(null);
   useEffect(() => {
     if (!open) return;
-    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    const onKey = e => { if (e.key === 'Escape' && isShown(sheetRef.current)) onClose(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose]);
   if (!open) return null;
   const labelId = title ? 'm-sheet-title' : undefined;
   return (
-    <div className="m-sheet-veil"
+    <div ref={sheetRef} className="m-sheet-veil"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="m-sheet" style={size === 'tall' ? { maxHeight: '92%' } : null}
         role="dialog" aria-modal="true" aria-labelledby={labelId}

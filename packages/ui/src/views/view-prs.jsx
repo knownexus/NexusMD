@@ -7,6 +7,7 @@ import { Avatar, NotificationBanner, usePersisted } from '../app-components.jsx'
 import { Icon } from '../icons.jsx'
 import { useNexusData, useEffectiveNeedsMe, useEffectiveTeamActivity, useIsAuthoredByMe } from '../data-context.jsx'
 import { PageHead } from '../page-head.jsx'
+import { useNewSinceVisit } from './use-new-since-visit.js'
 import { resolveFields, PR_CARD_FIELDS, rendererLog, ignored } from '@nexusmd/core'
 
 const log = rendererLog('work', 'prs')
@@ -133,13 +134,12 @@ function TeamActivityCriteriaPopover({ criteria, onChange, onClose }) {
 // The filter tabs a link can open the PR list on (`{ preset }` in its filter).
 const PR_PRESETS = new Set(['all', 'mine', 'needsMe', 'teamActivity', 'active', 'drafts', 'merged', 'stale', 'failing'])
 
-export function PRView({ prs, onOpen, onOpenLink, needsMeCriteria, setNeedsMeCriteria, newItemIds = new Set() }) {
+export function PRView({ prs, onOpen, onOpenLink, needsMeCriteria, setNeedsMeCriteria, newItemIds = new Set(), active = true }) {
   const { data: NexusMDData, api: NexusMDApi } = useNexusData()
   const effectiveNeedsMe = useEffectiveNeedsMe()
   const effectiveTeamActivity = useEffectiveTeamActivity()
   const isMine = useIsAuthoredByMe()
-  const [initialNewCount] = useStatePR(() => newItemIds.size)
-  const [bannerDismissed, setBannerDismissed] = useStatePR(false)
+  const { count: newCount, dismiss: dismissNew } = useNewSinceVisit(newItemIds, active)
   const [filter,   setFilter]   = usePersisted('nexusmd.pr.filter',   'needsMe')
   const [search,   setSearch]   = useStatePR('')
   const [grouping, setGrouping] = usePersisted('nexusmd.pr.grouping', 'author')
@@ -149,15 +149,22 @@ export function PRView({ prs, onOpen, onOpenLink, needsMeCriteria, setNeedsMeCri
   const [showTeamActivityPopover, setShowTeamActivityPopover] = useStatePR(false)
   const [focusedWI, setFocusedWI] = useStatePR(null)
   React.useEffect(() => {
-    const nav = window.NexusMDNav
-    if (nav?.pendingFilter?.workItemId != null) {
-      setFocusedWI(nav.pendingFilter.workItemId)
-      window.NexusMDNav = null   // consume, like the planner view does
-    } else if (PR_PRESETS.has(nav?.pendingFilter?.preset)) {
-      // The Dashboard's PR tile and its segments open the matching tab.
-      setFilter(nav.pendingFilter.preset)
-      window.NexusMDNav = null
+    const takeLink = () => {
+      const nav = window.NexusMDNav
+      if (nav?.pendingFilter?.workItemId != null) {
+        setFocusedWI(nav.pendingFilter.workItemId)
+        window.NexusMDNav = null   // consume, like the planner view does
+      } else if (PR_PRESETS.has(nav?.pendingFilter?.preset)) {
+        // The Dashboard's PR tile and its segments open the matching tab.
+        setFilter(nav.pendingFilter.preset)
+        window.NexusMDNav = null
+      }
     }
+    takeLink()
+    // A link while this page is already open: the host says there is one to take.
+    const onLink = () => { if (window.NexusMDNav?.view === 'prs') takeLink() }
+    window.addEventListener('nexusmd:nav-link', onLink)
+    return () => window.removeEventListener('nexusmd:nav-link', onLink)
   }, [])
   const criteria = needsMeCriteria || { votes: [0], includeDrafts: false }
   const { TEAM } = NexusMDData
@@ -251,10 +258,10 @@ export function PRView({ prs, onOpen, onOpenLink, needsMeCriteria, setNeedsMeCri
         </div>
       )}
 
-      {initialNewCount > 0 && !bannerDismissed && (
+      {newCount > 0 && (
         <NotificationBanner
-          label={`${initialNewCount} pull request${initialNewCount !== 1 ? 's' : ''} updated since your last visit`}
-          onDismiss={() => setBannerDismissed(true)}
+          label={`${newCount} pull request${newCount !== 1 ? 's' : ''} updated since your last visit`}
+          onDismiss={dismissNew}
         />
       )}
 

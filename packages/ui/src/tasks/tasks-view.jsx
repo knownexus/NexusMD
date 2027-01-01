@@ -80,7 +80,8 @@ function SearchResults({ tasks, query, currentWeek, today, selectedId, isLocked,
   })
 }
 
-export function TasksView({ store = tasksStore }) {
+// `active` is false while another screen is in front (the desktop shell keeps this one mounted, hidden).
+export function TasksView({ store = tasksStore, active = true }) {
   const tasks = useTasks(store)
   const today = new Date()
   const currentWeek = weekKey(today)
@@ -96,6 +97,9 @@ export function TasksView({ store = tasksStore }) {
   const searchRef = useRef(null)
   // Confidential tasks stay hidden behind the Planner's password until it is given on this page.
   const isLocked = (t) => !!t.confidential && !unlocked
+  const activeRef = useRef(active)
+  activeRef.current = active
+  useEffect(() => { if (!active) { setUnlocked(false); setUnlockOpen(false) } }, [active]) // hidden counts as left
 
   useEffect(() => {
     if (!nav) return
@@ -150,6 +154,18 @@ export function TasksView({ store = tasksStore }) {
     window.addEventListener('helm:navigate', on)
     return () => { window.removeEventListener('nexusmd:navigate', on); window.removeEventListener('helm:navigate', on) }
   }, [store])
+  // Any link while this page is already open, on the desktop: the shell puts it in window.NexusMDNav, then says so.
+  useEffect(() => {
+    const on = () => {
+      const n = takeNav(store.getTasks())
+      if (!n) return
+      window.NexusMDNav = null
+      if (n.list) { setList(n.list); setFilter(n.filter || 'open'); setSelectedId(n.selectedId || null); setDrawer(false); setQuery('') }
+      if (n.action === 'new-task') keyState.current.addTask()
+    }
+    window.addEventListener('nexusmd:nav-link', on)
+    return () => window.removeEventListener('nexusmd:nav-link', on)
+  }, [store])
   const quickAdd = (text) => {
     const parsed = parseQuickAdd(text, { today, currentWeek })
     store.add({ ...parsed, week: 'week' in parsed ? parsed.week : defaultWeek })
@@ -161,6 +177,7 @@ export function TasksView({ store = tasksStore }) {
   const keyState = useRef({})
   keyState.current = { shown, selectedId, addTask }
   useEffect(() => {
+    if (!active) return undefined
     const onKey = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const el = e.target
@@ -178,7 +195,7 @@ export function TasksView({ store = tasksStore }) {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [store])
+  }, [store, active])
   const toPlanner = (filter) => {
     window.dispatchEvent(new CustomEvent('nexusmd:navigate', { detail: { view: 'planner', filter } }))
     window.dispatchEvent(new CustomEvent('helm:navigate', { detail: { view: 'planner', filter } }))
@@ -269,7 +286,7 @@ export function TasksView({ store = tasksStore }) {
       </div>
       )}
       {narrow && !selected && <button type="button" className="tk-fab" onClick={addTask}><Icon name="plus" size={14}/> Task</button>}
-      <ConfidentialUnlockModal open={unlockOpen} onClose={() => setUnlockOpen(false)} onUnlocked={() => setUnlocked(true)}/>
+      <ConfidentialUnlockModal open={unlockOpen} onClose={() => setUnlockOpen(false)} onUnlocked={() => { if (activeRef.current) setUnlocked(true) }}/>
     </div>
   )
 }
