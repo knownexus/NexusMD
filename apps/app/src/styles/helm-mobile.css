@@ -400,6 +400,11 @@
 .m-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 8px; font-size: 13px; color: var(--text-subtle); }
 .m-crumbs button { border: 0; background: none; padding: 6px 2px; min-height: 32px; font: inherit; color: var(--accent); cursor: pointer; }
 .m-code { font-family: var(--mono); font-size: 12px; line-height: 1.55; overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 8px 0; }
+.m-picture { overflow: auto; line-height: 0; text-align: center; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: repeating-conic-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0% 25%, transparent 0% 50%) 0 0 / 16px 16px; }
+.m-picture img { max-width: 100%; max-height: 70vh; object-fit: contain; }
+.m-picture.actual { text-align: left; }
+.m-picture.actual img { max-width: none; max-height: none; }
 .m-code .ln { display: flex; }
 .m-code .no { flex: none; width: 42px; padding-right: 10px; text-align: right; color: var(--text-subtle); user-select: none; }
 .m-code .tx { white-space: pre; padding-right: 12px; }

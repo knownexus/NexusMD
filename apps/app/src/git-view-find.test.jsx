@@ -5,15 +5,15 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 vi.mock('@capacitor/core', () => ({ CapacitorHttp: undefined }))
 
 const fake = vi.hoisted(() => {
-  const files = { '/a.txt': 'foo bar\nFoo baz\nqux foo', '/README.md': '# Title\n\nfoo and foo' }
+  const files = { '/a.txt': 'foo bar\nFoo baz\nqux foo', '/README.md': '# Title\n\nfoo and foo', '/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg">\n<!-- pear -->\n</svg>' }
   return {
     backend: {
       listRepos: async () => ({ repos: [{ id: 'r1', name: 'alpha', project: 'P', provider: 'ado' }], errors: [] }),
       listBranches: async () => [{ name: 'main', isDefault: true }],
-      listItems: async () => [{ name: 'a.txt', path: '/a.txt', isFolder: false }, { name: 'README.md', path: '/README.md', isFolder: false }],
+      listItems: async () => [{ name: 'a.txt', path: '/a.txt', isFolder: false }, { name: 'README.md', path: '/README.md', isFolder: false }, { name: 'logo.svg', path: '/logo.svg', isFolder: false }],
       getFile: async (_r, _b, path) => files[path],
       listCommits: async () => [],
-      listTree: async () => ({ files: ['a.txt', 'README.md'], commit: 'c1' }),
+      listTree: async () => ({ files: ['a.txt', 'README.md', 'logo.svg'], commit: 'c1' }),
     },
   }
 })
@@ -130,5 +130,45 @@ describe('Git repo search', () => {
     const group = (await screen.findByText('README.md', { selector: '.lbl' })).closest('[role="group"]')
     fireEvent.click(within(group).getByText('3').closest('button'))
     await waitFor(() => expect(document.querySelector('.m-code')).toBeTruthy())
+  })
+  it('shows an SVG result as raw text too', async () => {
+    render(<GitView />)
+    await openRepo()
+    await runSearch('pear')
+    const group = (await screen.findByText('logo.svg', { selector: '.lbl' })).closest('[role="group"]')
+    fireEvent.click(within(group).getByText('2').closest('button'))
+    await waitFor(() => expect(document.querySelector('.m-code')).toBeTruthy())
+    expect(screen.queryByRole('img', { name: 'logo.svg' })).toBeNull()
+  })
+})
+
+describe('Git file viewer SVG', () => {
+  it('draws it through an <img>, with the source under Raw', async () => {
+    render(<GitView />)
+    await openFile('logo.svg')
+    const img = await screen.findByRole('img', { name: 'logo.svg' })
+    expect(img.tagName).toBe('IMG')
+    expect(img.getAttribute('src')).toMatch(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/)
+    fireEvent.click(screen.getByText('Raw'))
+    expect(document.querySelector('.m-code').textContent).toContain('pear')
+    fireEvent.click(screen.getByText('Rendered'))
+    expect(screen.getByRole('img', { name: 'logo.svg' })).toBeTruthy()
+  })
+  it('says so when it cannot be drawn', async () => {
+    render(<GitView />)
+    await openFile('logo.svg')
+    fireEvent.error(await screen.findByRole('img', { name: 'logo.svg' }))
+    expect(screen.getByText(/can’t be drawn/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Raw'))
+    expect(document.querySelector('.m-code')).toBeTruthy()
+  })
+  it('Find in file goes to the source, where there is text to find', async () => {
+    render(<GitView />)
+    await openFile('logo.svg')
+    await screen.findByRole('img', { name: 'logo.svg' })
+    openFind()
+    query('pear')
+    await waitFor(() => expect(status()).toBe('1 of 1'))
+    expect(document.querySelectorAll('.m-code mark[data-find]')).toHaveLength(1)
   })
 })

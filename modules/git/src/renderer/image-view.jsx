@@ -1,5 +1,5 @@
 import React from 'react'
-import { diffSides } from '@nexusmd/core'
+import { diffSides, svgDataUrl } from '@nexusmd/core'
 import { ipcMessage } from './use-git-actions.js'
 
 const kb = n => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.ceil(n / 1024))} KB`)
@@ -29,21 +29,33 @@ export function ImageView({ load, loadKey, name, emptyText = 'No image.' }) {
   const s = useLoaded(load, loadKey)
   const [actual, setActual] = React.useState(false)
   const [dims, setDims] = React.useState(null)
+  // The image that failed to draw, by its URL, so the next one is tried afresh.
+  const [broken, setBroken] = React.useState(null)
   if (s.status === 'loading') return <div className="nx-muted">Loading…</div>
   if (s.status === 'error') return <div role="alert" className="nx-alert bad">{s.error}</div>
   if (s.status === 'missing') return <div role="note" className="nx-muted">{emptyText}</div>
+  if (broken === s.url) return <div role="alert" className="nx-muted">This image can’t be drawn.</div>
   return (
     <figure className="nx-img">
       <div className="nx-img-frame" data-actual={actual || undefined}>
         <img src={s.url} alt={name} title={actual ? 'Click to fit' : 'Click for actual size'}
           onClick={() => setActual(a => !a)}
-          onLoad={e => setDims({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
-          onError={() => setDims(null)} />
+          // An SVG with a viewBox but no width has no size of its own, and the frame shrinks it to nothing: give it one.
+          style={dims?.collapsed ? { width: dims.w } : undefined}
+          onLoad={e => { const i = e.currentTarget; setDims({ w: i.naturalWidth, h: i.naturalHeight, collapsed: i.offsetWidth === 0 }) }}
+          onError={() => { setDims(null); setBroken(s.url) }} />
       </div>
       <figcaption>{`${dims ? `${dims.w} × ${dims.h} · ` : ''}${kb(s.size)}`}</figcaption>
     </figure>
   )
 }
+
+/** An SVG's text, drawn (a TextPreview's `renderText`). Through an <img>, as the file may be someone else's. */
+export const renderSvg = text => (
+  <div className="nx-gw-fx-pad">
+    <ImageView name="SVG preview" loadKey={text} load={async () => ({ url: svgDataUrl(text), size: new Blob([text]).size })} />
+  </div>
+)
 
 // Where each side of a change's diff comes from.
 const SOURCES = {
