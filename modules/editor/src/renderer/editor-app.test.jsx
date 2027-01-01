@@ -378,3 +378,59 @@ describe('HTML files', () => {
     expect(screen.getByRole('button', { name: 'Prettify' }).disabled).toBe(false)
   })
 })
+
+describe('a new file', () => {
+  const newButton = () => screen.queryByRole('button', { name: 'New' })
+  const typeIn = text => fireEvent.change(textbox('Untitled'), { target: { value: text } })
+
+  it('is offered only where a save location can be picked', () => {
+    setup()
+    expect(newButton()).toBeNull()
+    cleanup()
+    setup({ picker: { pickSavePath: vi.fn() } })
+    expect(newButton()).toBeTruthy()
+    expect(screen.getByText('Start a new file, or open a file or a folder.')).toBeTruthy()
+  })
+  it('asks where on the first save, starting in the open folder', async () => {
+    const picker = { pickSavePath: vi.fn(async () => '/work/new.txt') }
+    const { api, store } = setup({ picker, folders: { '/work': [] } })
+    act(() => store.openFolder('/work'))
+    fireEvent.click(newButton())
+    expect(screen.getByText('Not saved yet')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Pin' })).toBeNull()
+    typeIn('hello')
+    const box = textbox('Untitled')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('tab', { name: /new\.txt/ })).toBeTruthy()
+    expect(picker.pickSavePath).toHaveBeenCalledWith({ name: 'Untitled', folder: '/work' })
+    expect(api.disk.get('/work/new.txt')).toBe('hello')
+    // The same text box, so undo and the cursor carry on.
+    expect(textbox('new.txt')).toBe(box)
+  })
+  it('can be saved while empty', async () => {
+    const { api } = setup({ picker: { pickSavePath: async () => '/work/e.txt' } })
+    fireEvent.click(newButton())
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.disk.get('/work/e.txt')).toBe(''))
+  })
+  it('changes nothing when the save is cancelled', async () => {
+    const picker = { pickSavePath: vi.fn(async () => null) }
+    const { api } = setup({ picker })
+    fireEvent.click(newButton())
+    typeIn('x')
+    fireEvent.keyDown(textbox('Untitled'), { key: 's', ctrlKey: true })
+    await waitFor(() => expect(picker.pickSavePath).toHaveBeenCalled())
+    expect(api.write).not.toHaveBeenCalled()
+    expect(textbox('Untitled').value).toBe('x')
+  })
+  it('asks before closing one with text, and not an empty one', () => {
+    setup({ picker: { pickSavePath: vi.fn() } })
+    fireEvent.click(newButton())
+    fireEvent.click(screen.getByRole('button', { name: 'Close Untitled' }))
+    expect(screen.queryByRole('tab')).toBeNull()
+    fireEvent.click(newButton())
+    typeIn('x')
+    fireEvent.click(screen.getByRole('button', { name: 'Close Untitled' }))
+    expect(screen.getByText('Discard your changes to Untitled?')).toBeTruthy()
+  })
+})

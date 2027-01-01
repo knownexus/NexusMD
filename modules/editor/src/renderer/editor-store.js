@@ -10,6 +10,9 @@ const log = rendererLog('editor', 'store')
 // A file's text is held LF-only; its line ending and BOM come from the read and go back on save.
 // A save carries the stamp (SHA-256) of the read it is based on, so a file changed on disk since is
 // reported as a conflict instead of overwritten.
+//
+// A new file is `untitled` until its first save: it has no path on disk, so `path` holds an id (untitled:<uid>) instead.
+// `uid` stays the same when it gets its real path, so the screen keeps the same text box (undo, cursor) through that save.
 
 const RECENT_MAX = 12
 
@@ -41,6 +44,7 @@ export function createEditorStore({ api, storage = null, recentKey = 'nexusmd.ed
   const find = path => state.docs.find(d => sameDoc(d.path, path))
   // Reads that finished after their file was reloaded or closed must not overwrite newer state.
   const gen = new Map()
+  let lastUid = 0
   const nextGen = path => { const n = (gen.get(path) ?? 0) + 1; gen.set(path, n); return n }
   const current = (path, n) => gen.get(path) === n && !!find(path)
 
@@ -79,7 +83,7 @@ export function createEditorStore({ api, storage = null, recentKey = 'nexusmd.ed
       if (line != null) patchDoc(existing.path, { line: { line }, view: 'source' })
       return
     }
-    const doc = { path, name: baseName(path), status: 'loading', text: '', saved: '', eol: '\n', bom: false, stamp: null, error: null, conflict: false, saving: false, line: line != null ? { line } : null, view: line != null ? 'source' : null }
+    const doc = { uid: ++lastUid, untitled: false, path, name: baseName(path), status: 'loading', text: '', saved: '', eol: '\n', bom: false, stamp: null, error: null, conflict: false, saving: false, line: line != null ? { line } : null, view: line != null ? 'source' : null }
     set({ docs: [...state.docs, doc], active: path, notice: null })
     remember('files', path)
     await load(path, { line: line != null ? { line } : null })
@@ -116,10 +120,54 @@ export function createEditorStore({ api, storage = null, recentKey = 'nexusmd.ed
     // `origin` says where it came from.
     openText({ id, name, text, origin = '' }) {
       const doc = {
-        path: id, name: name || baseName(id), status: 'ready', text: toLf(text), saved: toLf(text), eol: majorityEol(text), bom: false,
+        uid: find(id)?.uid ?? ++lastUid, untitled: false, path: id, name: name || baseName(id), status: 'ready', text: toLf(text), saved: toLf(text), eol: majorityEol(text), bom: false,
         stamp: null, error: null, conflict: false, saving: false, line: null, view: find(id)?.view ?? null, readOnly: true, origin,
       }
       set({ docs: find(id) ? state.docs.map(d => (sameDoc(d.path, id) ? doc : d)) : [...state.docs, doc], active: id, notice: null })
+    },
+
+    // An empty file in a tab of its own, with no place on disk yet. Returns its id.
+    newFile() {
+      const uid = ++lastUid
+      const taken = new Set(state.docs.filter(d => d.untitled).map(d => d.name))
+      let name = 'Untitled'
+      for (let n = 2; taken.has(name); n++) name = `Untitled ${n}`
+      const doc = {
+        uid, untitled: true, path: `untitled:${uid}`, name, status: 'ready', text: '', saved: '', eol: '\n', bom: false,
+        stamp: null, error: null, conflict: false, saving: false, line: null, view: 'source',
+      }
+      set({ docs: [...state.docs, doc], active: doc.path, notice: null })
+      return doc.path
+    },
+
+    // The first save of a new file, at the path the person chose (the save dialog has asked about replacing a file there).
+    async saveAs(id, path) {
+      const d = find(id)
+      if (!d?.untitled || d.saving) return false
+      if (isDirty(find(path))) {
+        patchDoc(id, { error: `${baseName(path)} is open with unsaved changes. Save or close it first.` })
+        return false
+      }
+      const written = d.text
+      patchDoc(id, { saving: true, error: null })
+      try {
+        const r = await api.write(path, fromLf(written, d.eol), { expectedStamp: null, overwrite: true, bom: d.bom })
+        if (!find(id)) return false
+        if (!r?.ok) { patchDoc(id, { saving: false, error: 'Save failed.' }); return false }
+        // A tab that had the replaced file open is out of date now; this one takes its place.
+        const old = find(path)
+        if (old) gen.delete(old.path)
+        const showing = [id, old?.path].includes(state.active)
+        set({
+          docs: state.docs.filter(x => x !== old).map(x => (x.path === id ? { ...x, path, name: baseName(path), untitled: false, saving: false, saved: written, stamp: r.stamp } : x)),
+          active: showing ? path : state.active,
+        })
+        remember('files', path)
+        return true
+      } catch (e) {
+        if (find(id)) patchDoc(id, { saving: false, error: ipcMessage(e) || 'Save failed.' })
+        return false
+      }
     },
 
     activate(path) { const d = find(path); if (d) set({ active: d.path }) },
@@ -144,11 +192,11 @@ export function createEditorStore({ api, storage = null, recentKey = 'nexusmd.ed
     },
 
     // Throws away the edits and reads the file again.
-    reload(path) { const d = find(path); return d && !d.readOnly ? load(path) : Promise.resolve() },
+    reload(path) { const d = find(path); return d && !d.readOnly && !d.untitled ? load(path) : Promise.resolve() },
 
     async save(path, { overwrite = false } = {}) {
       const d = find(path)
-      if (!d || d.status !== 'ready' || d.saving || d.readOnly) return false
+      if (!d || d.status !== 'ready' || d.saving || d.readOnly || d.untitled) return false
       // Typing continues during the write, so only what was actually sent counts as saved.
       const written = d.text
       patchDoc(path, { saving: true, error: null })

@@ -19,7 +19,7 @@ function Tab({ doc, active, onSelect, onClose }) {
   // With many files open the strip scrolls sideways; the open file's tab is kept in view.
   React.useEffect(() => { if (active) ref.current?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }) }, [active])
   return (
-    <div ref={ref} role="tab" aria-selected={active} className={`nx-ed-tab${active ? ' nx-ed-active' : ''}`} title={doc.readOnly ? `${doc.origin} (read-only)` : doc.path}>
+    <div ref={ref} role="tab" aria-selected={active} className={`nx-ed-tab${active ? ' nx-ed-active' : ''}`} title={doc.readOnly ? `${doc.origin} (read-only)` : doc.untitled ? 'Not saved yet' : doc.path}>
       <button type="button" className="nx-ed-tab-name" onClick={onSelect}>
         {doc.name}{isDirty(doc) && <span className="nx-ed-dirty" title="Unsaved changes" aria-label="unsaved changes"> ●</span>}
       </button>
@@ -28,10 +28,10 @@ function Tab({ doc, active, onSelect, onClose }) {
   )
 }
 
-function Empty({ recent, onOpen }) {
+function Empty({ recent, onOpen, canCreate }) {
   return (
     <div className="nx-ed-empty">
-      <p>Open a file or a folder to start editing.</p>
+      <p>{canCreate ? 'Start a new file, or open a file or a folder.' : 'Open a file or a folder to start editing.'}</p>
       {[['Recent files', recent.files], ['Recent folders', recent.folders]].map(([title, list]) => list.length > 0 && (
         <div key={title}>
           <h3>{title}</h3>
@@ -85,7 +85,7 @@ function PreviewTextSize() {
   return <TextSizeControls size={size} onChange={setSize} />
 }
 
-function DocPane({ doc, store }) {
+function DocPane({ doc, store, onSave }) {
   if (doc.status === 'loading') return <div className="nx-ed-empty">Loading {doc.name}…</div>
   if (doc.status === 'error') {
     return (
@@ -109,12 +109,12 @@ function DocPane({ doc, store }) {
       </>
     )
   }
-  return <EditPane key={doc.path} doc={doc} store={store} view={view} />
+  return <EditPane key={doc.uid} doc={doc} store={store} view={view} onSave={onSave} />
 }
 
 // The editable file: its text in CodeEditor, and the status bar with Save and, for the types it can tidy, Prettify.
 // Prettify only changes the text when it is tapped; the tidy text goes in as an ordinary, undoable edit, unsaved until Save.
-function EditPane({ doc, store, view }) {
+function EditPane({ doc, store, view, onSave }) {
   const apiRef = React.useRef(null)
   const [tidying, setTidying] = React.useState(false)
   const [tidyNote, setTidyNote] = React.useState(null) // { text, bad }: "Already tidy", or why the file could not be tidied
@@ -156,15 +156,15 @@ function EditPane({ doc, store, view }) {
           onChange={text => store.setText(doc.path, text)} apiRef={apiRef} minHeight={EDIT_MIN_HEIGHT} />
       )}
       <div className="nx-ed-status">
-        <span className="nx-ed-path" title={doc.path}>{doc.path}</span>
+        <span className="nx-ed-path" title={doc.untitled ? undefined : doc.path}>{doc.untitled ? 'Not saved yet' : doc.path}</span>
         {view === 'preview' && !isPage(doc) && <PreviewTextSize />}
         {view && <ViewToggle doc={doc} view={view} store={store} />}
         {tidyNote && !tidyNote.bad && <span role="status">{tidyNote.text}</span>}
         <span>{eolLabel(doc.eol)}{doc.bom ? ' · BOM' : ''}</span>
-        <span>{doc.saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}</span>
-        {!doc.readOnly && <button type="button" className="btn sm" title="Put a shortcut to this file on Home" onClick={() => pinToHome({ target: 'editor', kind: 'file', path: doc.path, name: doc.name })}>Pin</button>}
+        <span>{doc.saving ? 'Saving…' : dirty ? 'Unsaved changes' : doc.untitled ? '' : 'Saved'}</span>
+        {!doc.readOnly && !doc.untitled && <button type="button" className="btn sm" title="Put a shortcut to this file on Home" onClick={() => pinToHome({ target: 'editor', kind: 'file', path: doc.path, name: doc.name })}>Pin</button>}
         {canPrettify(doc.path) && <button type="button" className="btn sm" disabled={doc.saving || tidying || isHuge(doc)} title={isHuge(doc) ? 'Too large to tidy here' : undefined} onClick={tidy}>Prettify</button>}
-        <button type="button" className="btn sm primary" disabled={!dirty || doc.saving} onClick={() => store.save(doc.path)}>Save</button>
+        <button type="button" className="btn sm primary" disabled={(!dirty && !doc.untitled) || doc.saving} onClick={() => onSave(doc)}>Save</button>
       </div>
     </>
   )
@@ -180,6 +180,13 @@ export function EditorApp({ host, store = editorStore, api = editorApi }) {
 
   const openFile = async () => { const r = await picker?.pickFile({ pathOnly: true }); if (r?.path) store.openPath(r.path) }
   const openFolder = async () => { const p = await picker?.pickDirectory(); if (p) store.openFolder(p) }
+  // Starting a file needs somewhere to ask where it goes, which the phone and tablet don't have (they name it first).
+  const canCreate = !!picker?.pickSavePath
+  const save = async doc => {
+    if (!doc.untitled) return store.save(doc.path)
+    const path = await picker.pickSavePath({ name: doc.name, folder: s.folder })
+    return path ? store.saveAs(doc.path, path) : false
+  }
   const requestClose = doc => (isDirty(doc) ? setClosing(doc.path) : store.close(doc.path))
   const closingDoc = closing ? s.docs.find(d => d.path === closing) : null
 
@@ -194,13 +201,14 @@ export function EditorApp({ host, store = editorStore, api = editorApi }) {
   const onKeyDown = e => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's' && active) {
       e.preventDefault()
-      store.save(active.path)
+      save(active)
     }
   }
 
   return (
     <div className={`nx-ed${typing ? ' nx-ed-typing' : ''}`} onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur}>
       <div className="nx-ed-bar">
+        {canCreate && <button type="button" className="btn sm" onClick={() => store.newFile()}>New</button>}
         <button type="button" className="btn sm" onClick={openFile}>Open file…</button>
         <button type="button" className="btn sm" onClick={openFolder}>Open folder…</button>
         <select aria-label="Recent" className="nx-ed-recent" value="" onChange={e => e.target.value && store.openPath(e.target.value)}>
@@ -229,7 +237,7 @@ export function EditorApp({ host, store = editorStore, api = editorApi }) {
         <section className="nx-ed-main">
           {s.docs.length > 0 && (
             <div role="tablist" className="nx-ed-tabs">
-              {s.docs.map(d => <Tab key={d.path} doc={d} active={d.path === s.active} onSelect={() => store.activate(d.path)} onClose={() => requestClose(d)} />)}
+              {s.docs.map(d => <Tab key={d.uid} doc={d} active={d.path === s.active} onSelect={() => store.activate(d.path)} onClose={() => requestClose(d)} />)}
             </div>
           )}
           {closingDoc && (
@@ -239,7 +247,7 @@ export function EditorApp({ host, store = editorStore, api = editorApi }) {
               <button type="button" className="btn sm" onClick={() => setClosing(null)}>Keep editing</button>
             </div>
           )}
-          {active ? <DocPane key={active.path} doc={active} store={store} /> : <Empty recent={s.recent} onOpen={p => store.openPath(p)} />}
+          {active ? <DocPane key={active.uid} doc={active} store={store} onSave={save} /> : <Empty canCreate={canCreate} recent={s.recent} onOpen={p => store.openPath(p)} />}
         </section>
       </div>
     </div>
