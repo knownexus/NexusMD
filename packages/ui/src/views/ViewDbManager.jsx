@@ -222,14 +222,14 @@ const displayed = el => {
 const overlayOpen = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"]')].some(displayed)
 
 // The page's keys. Views stay mounted (hidden) when the user navigates away, so a key only
-// counts while the page is actually on screen.
+// counts while the page is actually on screen, and not beside the screen in use.
 function useDbShortcuts(rootRef, handlers) {
   const ref = useRef(handlers)
   ref.current = handlers
   useEffect(() => {
     const onKey = e => {
       const root = rootRef.current
-      if (!root || !root.getClientRects().length || e.defaultPrevented || e.isComposing) return
+      if (!root || !root.getClientRects().length || root.closest('[data-pane="other"]') || e.defaultPrevented || e.isComposing) return
       const h = ref.current
       const mod = e.ctrlKey || e.metaKey
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key

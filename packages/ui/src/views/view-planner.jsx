@@ -35,7 +35,7 @@ const storedWeek = (key) => { const { year, week } = weekParts(key); return JSON
 
 // `active` is false while another screen is in front (the desktop shell keeps this one mounted, hidden): what is pending is
 // saved and confidential sections lock again, as leaving the page does; coming back takes in what changed meanwhile.
-function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGlobalNotesTab = true, onCloudSync, active = true }) {
+function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGlobalNotesTab = true, onCloudSync, active = true, visible = active }) {
   const rt = getPlannerRuntime()
   const ns = rt.namespace
 
@@ -271,6 +271,14 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     }, 600)
   }, [data, themes])
 
+  // Hidden counts as left: locked again. Beside the screen in use it is still on show.
+  useEffect(() => {
+    if (visible) return
+    setUnlockedSections(new Set())
+    setPendingUnlockSectionId(null)
+    setModal(m => (m === 'unlock' ? null : m))
+  }, [visible])
+
   const wasActive = useRef(active)
   const activeRef = useRef(active)
   activeRef.current = active
@@ -278,12 +286,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     if (wasActive.current === active) return
     wasActive.current = active
     flushSave.current()
-    if (!active) {
-      setUnlockedSections(new Set())
-      setPendingUnlockSectionId(null)
-      setModal(m => (m === 'unlock' ? null : m))
-      return
-    }
+    if (!active) return
     // Settings may have changed how the page is laid out.
     setNavMode(m => rt.storage.getItem(`${ns}.planner.nav`) || m)
     setEntryMode(m => rt.storage.getItem(`${ns}.planner.entry`) || m)

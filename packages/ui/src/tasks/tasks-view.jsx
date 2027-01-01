@@ -81,7 +81,7 @@ function SearchResults({ tasks, query, currentWeek, today, selectedId, isLocked,
 }
 
 // `active` is false while another screen is in front (the desktop shell keeps this one mounted, hidden).
-export function TasksView({ store = tasksStore, active = true }) {
+export function TasksView({ store = tasksStore, active = true, visible = active }) {
   const tasks = useTasks(store)
   const today = new Date()
   const currentWeek = weekKey(today)
@@ -99,7 +99,7 @@ export function TasksView({ store = tasksStore, active = true }) {
   const isLocked = (t) => !!t.confidential && !unlocked
   const activeRef = useRef(active)
   activeRef.current = active
-  useEffect(() => { if (!active) { setUnlocked(false); setUnlockOpen(false) } }, [active]) // hidden counts as left
+  useEffect(() => { if (!visible) { setUnlocked(false); setUnlockOpen(false) } }, [visible]) // hidden counts as left; beside another screen does not
 
   useEffect(() => {
     if (!nav) return

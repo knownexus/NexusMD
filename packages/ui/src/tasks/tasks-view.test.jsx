@@ -207,6 +207,8 @@ describe('TasksView kept open behind another screen', () => {
     fireEvent.change(document.querySelector('input[type=password]'), { target: { value: 'pw' } })
     fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
     expect(await screen.findByText('Secret thing')).toBeTruthy()
+    rerender(<TasksView active={false} visible/>) // another pane is in use: still on show, still unlocked
+    expect(screen.getByText('Secret thing')).toBeTruthy()
     rerender(<TasksView active={false}/>)
     expect(screen.queryByText('Secret thing')).toBeNull()
     rerender(<TasksView/>)

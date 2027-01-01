@@ -14,11 +14,11 @@ const meeting = (id, title) => ({ id, meeting: title, status: 'To Do' })
 const shift = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return weekKey(d) }
 
 let storage, setPlannerData
-function Harness({ active = true }) {
+function Harness({ active = true, visible }) {
   const [data, setData] = React.useState({})
   const [themes, setThemes] = React.useState({})
   setPlannerData = setData
-  return <PlannerView data={data} setData={setData} themes={themes} setThemes={setThemes} active={active}/>
+  return <PlannerView data={data} setData={setData} themes={themes} setThemes={setThemes} active={active} visible={visible}/>
 }
 function setup(extra = {}) {
   storage = memStorage({ 'nexusmd.planner.landing': 'sections', 'nexusmd.planner.entry': 'inline', 'nexusmd.planner.nav': 'scroll', 'nexusmd.planner.legacyMigrated': '1', 'nexusmd.tasks.migrated': '1', ...extra })
@@ -62,6 +62,10 @@ describe('the Planner kept open behind another screen', () => {
     fireEvent.change(container.querySelector('input[type=password]') || document.querySelector('input[type=password]'), { target: { value: 'pw' } })
     fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
     await vi.waitFor(() => expect(text()).toContain('Secret talk'))
+    rerender(<Harness active={false} visible/>) // another pane is in use: still on show, still unlocked
+    expect(text()).toContain('Secret talk')
+    rerender(<Harness/>)
+    expect(text()).toContain('Secret talk')
     rerender(<Harness active={false}/>)
     expect(text()).not.toContain('Secret talk')
     rerender(<Harness/>)
