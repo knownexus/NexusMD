@@ -1,7 +1,7 @@
 import React from 'react'
 import { useDevenvRunContext } from './devenv-run-context.jsx'
 import { DevenvDashboard } from './devenv-dashboard.jsx'
-import { ScreenVisibleContext } from './use-devenv-query.js'
+import { ScreenVisibleContext } from './screen-visible.js'
 import '@nexusmd/editor-kit/devenv-git.css'
 
 // A run started before the window reloaded can't be watched or answered any more (its

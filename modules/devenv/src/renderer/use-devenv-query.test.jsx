@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { renderHook, act, cleanup, waitFor } from '@testing-library/react'
 import React from 'react'
-import { useDevenvQuery, ScreenVisibleContext } from './use-devenv-query.js'
+import { useDevenvQuery } from './use-devenv-query.js'
+import { ScreenVisibleContext } from './screen-visible.js'
 
 afterEach(cleanup)
 const CFG = { root: 'C:\\repos\\dev-environment', pwsh: 'pwsh', profile: '' }

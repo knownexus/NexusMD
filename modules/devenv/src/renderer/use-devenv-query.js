@@ -1,9 +1,7 @@
 import React from 'react'
+import { ScreenVisibleContext } from './screen-visible.js'
 
 const ACTIVE = ['starting', 'running']
-
-// Whether the Dev Environment screen is on screen (the shell keeps it mounted, hidden, behind others).
-export const ScreenVisibleContext = React.createContext(true)
 
 // A read-only devenv query (devenv:query never takes the exclusive slot), reloaded when the
 // provider's run finishes and, with intervalMs, polled while the document and the screen are visible.
