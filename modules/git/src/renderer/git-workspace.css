@@ -707,6 +707,12 @@
 
 /* ---------- Files tab right-hand panel ---------- */
 .nx-gw-fx[data-rail] { grid-template-columns: min(var(--gw-fx, 300px), 35%) 6px minmax(0, 1fr) min(var(--gw-rail, 290px), 30%); transition: grid-template-columns .22s cubic-bezier(0.4, 0, 0.2, 1); }
+/* The file list hidden: a 40px strip in its place, no divider. */
+.nx-gw-fx[data-tree="closed"] { grid-template-columns: 40px minmax(0, 1fr); }
+.nx-gw-fx[data-rail][data-tree="closed"] { grid-template-columns: 40px minmax(0, 1fr) min(var(--gw-rail, 290px), 30%); }
+.nx-gw-fx-strip { border-left: 0; border-right: 1px solid var(--border); }
+/* The icons are drawn for a right-hand panel; this one is on the left. */
+.nx-gw-fx-strip > svg, .nx-gw-fx-hide > svg { transform: scaleX(-1); }
 .nx-gw-rail-head { padding-right: 28px; min-height: 24px; }
 .nx-gw-rail-file { font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .nx-gw-rail-dir { font: 11px var(--mono); color: var(--text-muted); overflow-wrap: anywhere; }

@@ -1,3 +1,4 @@
+import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import { FileExplorer, forgetExplorerViews } from './file-explorer.jsx'
@@ -154,6 +155,57 @@ describe('FileExplorer rail', () => {
   it('has no rail unless given one', () => {
     show()
     expect(screen.queryByRole('complementary')).toBeNull()
+  })
+})
+
+describe('FileExplorer hiding its list', () => {
+  function Hideable() {
+    const [open, setOpen] = React.useState(true)
+    return <FileExplorer rootName="A" files={FILES} viewKey="k" preview={p => <div>{`preview of ${p}`}</div>} treeOpen={open} onTreeToggle={() => setOpen(o => !o)} />
+  }
+  const hide = () => fireEvent.click(screen.getByRole('button', { name: 'Hide file list' }))
+  const reveal = () => fireEvent.click(screen.getByRole('button', { name: 'Show file list' }))
+
+  it('hides the list and its divider behind a strip, and keeps the open file', () => {
+    render(<Hideable />)
+    fireEvent.click(row('README.md'))
+    hide()
+    expect(screen.queryByRole('tree')).toBeNull()
+    expect(screen.queryByRole('separator', { name: 'Resize file tree' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show file list' }).getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByText('preview of README.md')).toBeTruthy()
+  })
+
+  it('comes back with its filter and rows', () => {
+    render(<Hideable />)
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter files' }), { target: { value: 'ref' } })
+    hide()
+    reveal()
+    expect(screen.getByRole('searchbox', { name: 'Filter files' }).value).toBe('ref')
+    expect(rows()).toEqual(['docs', 'api', 'ref.md'])
+  })
+
+  it('moves focus from the list to the strip, and back to the filter', () => {
+    render(<Hideable />)
+    screen.getByRole('button', { name: 'Hide file list' }).focus()
+    hide()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show file list' }))
+    reveal()
+    expect(document.activeElement).toBe(screen.getByRole('searchbox', { name: 'Filter files' }))
+  })
+
+  it('leaves focus alone when it is not in the list', () => {
+    render(<><input aria-label="elsewhere" /><Hideable /></>)
+    screen.getByRole('textbox', { name: 'elsewhere' }).focus()
+    hide()
+    reveal()
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'elsewhere' }))
+  })
+
+  it('offers no hide button unless it can be toggled', () => {
+    show({ treeOpen: false })
+    expect(screen.queryByRole('button', { name: 'Hide file list' })).toBeNull()
+    expect(screen.getByRole('tree')).toBeTruthy()
   })
 })
 

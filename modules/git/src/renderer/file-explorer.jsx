@@ -83,13 +83,15 @@ function useKeptScroll(boxRef, viewKey, ready) {
  * previewHead(picked): drawn at the top of the preview column, with or without a pick (a path bar).
  * rail(picked): the right-hand panel for the picked path (null before a pick), collapsible: railLabel names it,
  * railOpen / onRailToggle are its state.
+ * treeOpen / onTreeToggle: whether the list on the left shows, and the toggle behind its hide button (no toggle: it
+ * always shows). Hidden, it is a strip, and stays mounted so its filter, scroll and search come back.
  */
 export function FileExplorer({
   label = 'Files', rootName, files, truncated = false, error = null, viewKey,
   renderName = null, menuItems = () => [], onOpen = null, preview,
   notes = null, footer = null, emptyNote = null, rowProps = () => ({}), treeProps = {}, pins = null, onPick = null, highlightMatches = false,
   rail = null, railLabel = 'Details', railOpen = true, onRailToggle = () => {}, previewHead = null,
-  tabLimit = TAB_LIMIT, tabMark = null,
+  tabLimit = TAB_LIMIT, tabMark = null, treeOpen = true, onTreeToggle = null,
 }) {
   const [open, setOpen] = React.useState(() => new Set(viewOf(viewKey).open))
   // The open files: the current tab is the file shown, and the tree's selection.
@@ -127,6 +129,17 @@ export function FileExplorer({
   React.useEffect(() => { if (files) setTabs(t => markGone(t, known)) }, [known]) // eslint-disable-line react-hooks/exhaustive-deps
   const currentTab = tabs.tabs.find(t => t.path === tabs.current) ?? null
   const labels = React.useMemo(() => tabLabels(tabs.tabs), [tabs.tabs])
+
+  const listOpen = treeOpen || !onTreeToggle
+  const sideRef = React.useRef(null)
+  const stripRef = React.useRef(null)
+  const filterRef = React.useRef(null)
+  // Hiding or showing the list takes away what had the focus there, so it moves to what replaces it. Read while
+  // rendering: by the time the effect runs, a removed strip has already lost it.
+  const focusWasThere = !!(listOpen ? stripRef : sideRef).current?.contains(document.activeElement)
+  React.useLayoutEffect(() => {
+    if (focusWasThere) (listOpen ? filterRef : stripRef).current?.focus()
+  }, [listOpen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const treeBox = React.useRef(null)
   useKeptScroll(treeBox, viewKey, !!files)
@@ -201,18 +214,29 @@ export function FileExplorer({
     </span>
   ))
   return (
-    <section aria-label={label} className="nx-gw-fx" ref={box} data-rail={rail ? '' : undefined} onKeyDown={onTabKeys}
+    <section aria-label={label} className="nx-gw-fx" ref={box} data-rail={rail ? '' : undefined} data-tree={listOpen ? undefined : 'closed'} onKeyDown={onTabKeys}
       style={{ '--gw-fx': `${side.width}px`, ...(rail ? { '--gw-rail': railColumns(railOpen, 290) } : null) }}>
-      <div className="nx-gw-fx-side">
+      {!listOpen && (
+        <button ref={stripRef} type="button" className="nx-rail-strip nx-gw-fx-strip" aria-expanded="false" aria-label="Show file list" title="Show file list (Ctrl+[)" onClick={onTreeToggle}>
+          <Icon name="panel-right-open" size={14} />
+          <span className="nx-rail-strip-label">Files</span>
+        </button>
+      )}
+      <div ref={sideRef} className="nx-gw-fx-side" style={listOpen ? undefined : { display: 'none' }}>
         <div className="nx-gw-fx-tools">
           <label className="nx-gw-fx-filter">
             <Icon name="search" size={12} />
-            <input type="search" aria-label="Filter files" placeholder="Filter files" value={filter} spellCheck={false}
+            <input ref={filterRef} type="search" aria-label="Filter files" placeholder="Filter files" value={filter} spellCheck={false}
               onChange={e => setFilter(e.target.value)} onKeyDown={onFilterKey} />
           </label>
           <button type="button" className="nx-gw-fx-tool" title="Collapse all folders" aria-label="Collapse all folders" disabled={!open.size || !!match} onClick={collapseAll}>
             <Icon name="collapse" size={13} />
           </button>
+          {onTreeToggle && (
+            <button type="button" className="nx-gw-fx-tool nx-gw-fx-hide" aria-label="Hide file list" title="Hide file list (Ctrl+[)" onClick={onTreeToggle}>
+              <Icon name="panel-right-close" size={14} />
+            </button>
+          )}
         </div>
         {typeof pins === 'function' ? pins({ pick, picked }) : pins}
         {notes}
@@ -241,7 +265,7 @@ export function FileExplorer({
         </div>
         <div className="nx-gw-fx-foot"><span className="nx-gw-fx-count" aria-live="polite">{count}</span>{footer}</div>
       </div>
-      <PaneResizer label="Resize file tree" width={side.width} fallback={EXPLORER_WIDTH} boxRef={box} onDrag={side.onDrag} onDone={side.onDone} className="nx-gw-fx-resizer" />
+      {listOpen && <PaneResizer label="Resize file tree" width={side.width} fallback={EXPLORER_WIDTH} boxRef={box} onDrag={side.onDrag} onDone={side.onDone} className="nx-gw-fx-resizer" />}
       <div className="nx-gw-fx-preview">
         {tabs.tabs.length > 0 && (
           <FileTabs tabs={tabs.tabs} current={tabs.current} labels={labels} mark={tabMark}
