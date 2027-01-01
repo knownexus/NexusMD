@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react'
-import { weekKey, plFmtYmd } from '@nexusmd/core'
+import { weekKey, plFmtYmd, hashPassword } from '@nexusmd/core'
 import { setPlannerRuntime } from '../planner/runtime.js'
 import { tasksStore } from './tasks-store.js'
 import { memStorage } from './test-helpers.js'
@@ -177,5 +177,64 @@ describe('TasksView', () => {
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Kept' } })
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(tasksStore.getTasks().map(t => t.title).sort()).toEqual(['Existing', 'Kept'])
+  })
+})
+
+describe('TasksView kept open behind another screen', () => {
+  const link = (nav) => act(() => { window.NexusMDNav = nav; window.dispatchEvent(new Event('nexusmd:nav-link')) })
+
+  it('leaves keys alone while hidden', () => {
+    seed([T({ id: 'a', title: 'Mine', week: NOW })])
+    const { rerender } = render(<TasksView/>)
+    fireEvent.click(within(list()).getByText('Mine'))
+    rerender(<TasksView active={false}/>)
+    fireEvent.keyDown(document.body, { key: 'x' })
+    fireEvent.keyDown(document.body, { key: 'n' })
+    expect(tasksStore.getTasks().map(t => t.status)).toEqual(['To Do'])
+    rerender(<TasksView/>)
+    fireEvent.keyDown(document.body, { key: 'x' })
+    expect(tasksStore.getTasks()[0].status).toBe('Done')
+  })
+
+  it('locks confidential tasks again when hidden', async () => {
+    const hash = await hashPassword('pw')
+    setPlannerRuntime({ storage: memStorage({ 'nexusmd.tasks.migrated': '1', 'nexusmd.planner.confidential': JSON.stringify({ sections: [], hash }),
+      'nexusmd.tasks': JSON.stringify([T({ id: 'a', title: 'Secret thing', week: NOW, confidential: true })]) }), namespace: 'nexusmd', getProfileKey: k => k, pushPref: () => {} })
+    tasksStore.reload()
+    const { rerender } = render(<TasksView/>)
+    expect(screen.queryByText('Secret thing')).toBeNull()
+    fireEvent.click(screen.getByText(/Locked task/))
+    fireEvent.change(document.querySelector('input[type=password]'), { target: { value: 'pw' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(await screen.findByText('Secret thing')).toBeTruthy()
+    rerender(<TasksView active={false}/>)
+    expect(screen.queryByText('Secret thing')).toBeNull()
+    rerender(<TasksView/>)
+    expect(screen.queryByText('Secret thing')).toBeNull()
+  })
+
+  it('takes a link to a list while already open', () => {
+    seed([T({ id: 'b', title: 'Loose task' })])
+    render(<TasksView/>)
+    link({ view: 'tasks', pendingFilter: { list: 'inbox' } })
+    expect(within(list()).getByText('Loose task')).toBeTruthy()
+  })
+
+  it('a link taken while open does not open again on the next mount', () => {
+    seed([T({ id: 'x', title: 'Linked', week: PREV })])
+    const { unmount } = render(<TasksView/>)
+    link({ view: 'tasks', pendingFilter: { taskId: 'x' } })
+    expect(screen.getByLabelText('Title').value).toBe('Linked')
+    expect(window.NexusMDNav).toBeNull()
+    unmount()
+    render(<TasksView/>)
+    expect(screen.queryByLabelText('Title')).toBeNull()
+  })
+
+  it('leaves a link for another screen alone', () => {
+    seed([])
+    render(<TasksView/>)
+    link({ view: 'planner', pendingFilter: 'notes' })
+    expect(window.NexusMDNav.view).toBe('planner')
   })
 })

@@ -9,12 +9,13 @@ import { Icon } from '../icons.jsx'
 import { toast } from '../toast.jsx'
 import { useNexusData } from '../data-context.jsx'
 import { PageHead } from '../page-head.jsx'
+import { useNewSinceVisit } from './use-new-since-visit.js'
 import {
   formatDateTime, resolveFields, toggleField, reorderField, BUILDS_TABLE_COLUMNS,
   visibleColumns, gridTemplate, minTableWidth,
 } from '@nexusmd/core'
 
-export function BuildsView({ builds, acknowledgedBuilds, setAcknowledgedBuilds, newItemIds = new Set(), onOpenBuild }) {
+export function BuildsView({ builds, acknowledgedBuilds, setAcknowledgedBuilds, newItemIds = new Set(), onOpenBuild, active = true }) {
   const { data: NexusMDData } = useNexusData()
   // Column visibility/order: the same config Settings → Fields → Builds table edits, so the toolbar's Columns menu
   // and Settings stay in step. Locked columns (status dot, build #, actions) always show.
@@ -35,8 +36,7 @@ export function BuildsView({ builds, acknowledgedBuilds, setAcknowledgedBuilds, 
   }
   const [columnsMenuOpen, setColumnsMenuOpen] = React.useState(false)
   const columnsMenuRef = React.useRef(null)
-  const [initialNewCount] = React.useState(() => newItemIds.size)
-  const [bannerDismissed, setBannerDismissed] = React.useState(false)
+  const { count: newCount, dismiss: dismissNew } = useNewSinceVisit(newItemIds, active)
   const [collapsed,        setCollapsed]        = React.useState({})
   const [resultFilter,     setResultFilter]     = usePersisted('nexusmd.builds.resultFilter', 'all')
   const [sortDir,          setSortDir]          = usePersisted('nexusmd.builds.sortDir', 'desc')
@@ -391,10 +391,10 @@ export function BuildsView({ builds, acknowledgedBuilds, setAcknowledgedBuilds, 
           <button className="btn sm ghost"><Icon name="refresh" size={13}/> Refresh</button>
         </>} />
 
-      {initialNewCount > 0 && !bannerDismissed && (
+      {newCount > 0 && (
         <NotificationBanner
-          label={`${initialNewCount} new build result${initialNewCount !== 1 ? 's' : ''} since your last visit`}
-          onDismiss={() => setBannerDismissed(true)}
+          label={`${newCount} new build result${newCount !== 1 ? 's' : ''} since your last visit`}
+          onDismiss={dismissNew}
         />
       )}
 

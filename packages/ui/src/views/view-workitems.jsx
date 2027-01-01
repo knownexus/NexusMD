@@ -55,6 +55,14 @@ export async function patchWorkItem(workItemSource, id, ops) {
 
 import { WI_TYPE_STATES_CACHE_KEY } from './wi-cache-key.js';
 import { PageHead } from '../page-head.jsx'
+import { useNewSinceVisit } from './use-new-since-visit.js'
+
+// False while the page is kept open behind another screen: its pop-ups are drawn on the page's body, so they close then.
+const ActiveContext = React.createContext(true);
+const useCloseWhenHidden = (setOpen) => {
+  const active = React.useContext(ActiveContext);
+  React.useEffect(() => { if (!active) setOpen(false); }, [active]);
+};
 
 const log = rendererLog('work', 'workitems')
 export { WI_TYPE_STATES_CACHE_KEY };
@@ -410,10 +418,9 @@ const groupBySelectStyle = {
     fontFamily: 'var(--sans)',
 };
 
-export function WorkItemsView({ items, setItems, onOpen, onCreate, team: teamProp, newItemIds = new Set(), serverSearch }) {
+export function WorkItemsView({ items, setItems, onOpen, onCreate, team: teamProp, newItemIds = new Set(), serverSearch, active = true }) {
   const { data: NexusMDData } = useNexusData();
-  const [initialNewCount] = useStateW(() => newItemIds.size);
-  const [bannerDismissed, setBannerDismissed] = useStateW(false);
+  const { count: newCount, dismiss: dismissNew } = useNewSinceVisit(newItemIds, active);
   const [extraItems,   setExtraItems]   = useStateW([]);
   const [totalMatched, setTotalMatched] = useStateW(null);
   const [loadingMore,  setLoadingMore]  = useStateW(false);
@@ -835,10 +842,10 @@ export function WorkItemsView({ items, setItems, onOpen, onCreate, team: teamPro
         </div>
       )}
 
-      {initialNewCount > 0 && !bannerDismissed && (
+      {newCount > 0 && (
         <NotificationBanner
-          label={`${initialNewCount} work item${initialNewCount !== 1 ? 's' : ''} updated since your last visit`}
-          onDismiss={() => setBannerDismissed(true)}
+          label={`${newCount} work item${newCount !== 1 ? 's' : ''} updated since your last visit`}
+          onDismiss={dismissNew}
         />
       )}
 
@@ -1086,6 +1093,7 @@ export function WorkItemsView({ items, setItems, onOpen, onCreate, team: teamPro
         )}
       </div>
 
+      <ActiveContext.Provider value={active}>
       {view === 'table'
         ? <WITable items={filtered} grouping={grouping} groupOrder={groupOrders?.[grouping]} sort={sort} setSort={setSort}
                    selection={selection} setSelection={setSelection}
@@ -1102,6 +1110,7 @@ export function WorkItemsView({ items, setItems, onOpen, onCreate, team: teamPro
                      : getActiveLanes(boardColumnConfig, activeProject, PROJECTS, BOARD_LANES)}
                    newItemIds={newItemIds}/>
       }
+      </ActiveContext.Provider>
 
       {/* Load more bar */}
       {paginated && (totalMatched === null || allItems.length < totalMatched) && (
@@ -1131,6 +1140,7 @@ export function WorkItemsView({ items, setItems, onOpen, onCreate, team: teamPro
 // ─────────────────────────────────────────────────────────
 function InlineAssigneeCell({ assigneeId, team, onAssign }) {
   const [open, setOpen] = useStateW(false);
+  useCloseWhenHidden(setOpen);
   const [pos, setPos] = useStateW(null);
   const ref = React.useRef(null);
   const btnRef = React.useRef(null);
@@ -1233,6 +1243,7 @@ function InlineAssigneeCell({ assigneeId, team, onAssign }) {
 function InlineTagsCell({ tags = [], onTagsChange }) {
   const { data: NexusMDData } = useNexusData();
   const [open, setOpen] = React.useState(false);
+  useCloseWhenHidden(setOpen);
   const [query, setQuery] = React.useState('');
   const [pos, setPos] = React.useState(null);
   const ref = React.useRef(null);

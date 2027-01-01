@@ -106,7 +106,7 @@ export function DashboardApp({ host, tweaks, setTweak }) {
   )
 }
 
-export function WorkItemsApp() {
+export function WorkItemsApp({ active = true }) {
   const { data } = useNexusData()
   const { openItem, newItemIds, localItems, setItems } = useWork()
   const { effectiveTeam } = useTeamRoster(data)
@@ -119,11 +119,12 @@ export function WorkItemsApp() {
       onCreate={() => { window.dispatchEvent(new CustomEvent('nexusmd:create-wi', { detail: {} })) }}
       team={effectiveTeam}
       newItemIds={newItemIds.work}
+      active={active}
     />
   )
 }
 
-export function PullRequestsApp() {
+export function PullRequestsApp({ active = true }) {
   const { data } = useNexusData()
   const { openPR, newItemIds } = useWork()
   const [needsMeCriteria, setNeedsMeCriteria] = usePersistedState('nexusmd.pr.needsMeCriteria', { votes: [0], includeDrafts: false })
@@ -131,18 +132,18 @@ export function PullRequestsApp() {
     <PRView prs={data.PRS || []} onOpen={openPR}
       onOpenLink={(u) => linkAdapter.openLink(u)}
       needsMeCriteria={needsMeCriteria} setNeedsMeCriteria={setNeedsMeCriteria}
-      newItemIds={newItemIds.pr} />
+      newItemIds={newItemIds.pr} active={active} />
   )
 }
 
-export function BuildsApp() {
+export function BuildsApp({ active = true }) {
   const { data } = useNexusData()
   const { openBuild, newItemIds } = useWork()
   const [acknowledgedBuilds, setAcknowledgedBuilds] = usePersistedState('nexusmd.builds.acknowledged', [])
   return (
     <BuildsView builds={data.BUILDS || []}
       acknowledgedBuilds={acknowledgedBuilds} setAcknowledgedBuilds={setAcknowledgedBuilds}
-      newItemIds={newItemIds.builds} onOpenBuild={openBuild}
+      newItemIds={newItemIds.builds} onOpenBuild={openBuild} active={active}
     />
   )
 }
