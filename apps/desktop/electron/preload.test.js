@@ -52,6 +52,15 @@ describe('preload bridge', () => {
     expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('db-manager:update-cell', { type: 'sqlite', config: {}, table: 't', primaryKey: 'id', primaryValue: 7, column: 'name', value: 'x' })
   })
 
+  it('bridges page previews and the save-location picker', () => {
+    exposed.pages.open({ key: 'k', name: 'a.html', text: 'x' })
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('pages:open', { key: 'k', name: 'a.html', text: 'x' })
+    exposed.pages.close('t1')
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('pages:close', 't1')
+    exposed.picker.pickSavePath({ name: 'Untitled' })
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('picker:pickSavePath', { name: 'Untitled' })
+  })
+
   it('bridges the Editor\'s file calls and its open-request event', () => {
     exposed.editor.read('C:\\a.txt')
     expect(ipcRenderer.invoke).toHaveBeenLastCalledWith('editor:read', 'C:\\a.txt')

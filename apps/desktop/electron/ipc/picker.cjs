@@ -28,6 +28,14 @@ function register(ipcMain, getMainWindow) {
     return canceled ? null : filePaths[0];
   });
 
+  // Where a new file should go. Only asks: the caller writes the file itself (the Editor).
+  ipcMain.handle('picker:pickSavePath', async (_e, { name, folder } = {}) => {
+    const { canceled, filePath } = await dialog.showSaveDialog(getMainWindow(), {
+      defaultPath: folder ? path.join(folder, name) : name,
+    });
+    return canceled || !filePath ? null : filePath;
+  });
+
   ipcMain.handle('picker:saveFile', async (_e, name, text) => {
     const win = getMainWindow();
     const { canceled, filePath } = await dialog.showSaveDialog(win, {

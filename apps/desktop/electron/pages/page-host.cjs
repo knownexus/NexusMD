@@ -11,6 +11,9 @@
 const path = require('path');
 const crypto = require('crypto');
 const fsp = require('fs/promises');
+const { moduleLogger, ignore } = require('@nexusmd/main-kit/logging');
+
+const modLog = moduleLogger('core');
 
 const SCHEME = 'nexus-page';
 const CASE_INSENSITIVE = process.platform === 'win32' || process.platform === 'darwin';
@@ -47,7 +50,7 @@ function createPageHost({ fetchFile, realpath = fsp.realpath }) {
       const rel = path.relative(root, real);
       if (!rel || path.isAbsolute(rel) || !plain(rel.split(path.sep))) return null;
       return real;
-    } catch { return null; } // missing, or not ours to read: the page is told "not found" either way
+    } catch (err) { ignore(modLog, 'a file beside a page is missing or unreadable; the page is told it was not found', err, 'debug'); return null; }
   }
 
   async function handle(request) {
@@ -56,7 +59,7 @@ function createPageHost({ fetchFile, realpath = fsp.realpath }) {
     const open = pages.filter(p => p.id === url.host);
     if (!open.length) return refuse();
     let segments;
-    try { segments = url.pathname.slice(1).split('/').map(decodeURIComponent); } catch { return refuse(); }
+    try { segments = url.pathname.slice(1).split('/').map(decodeURIComponent); } catch (err) { ignore(modLog, 'a page asked for an address that cannot be decoded', err, 'debug'); return refuse(); }
 
     const token = url.searchParams.get('v');
     const own = open.filter(p => segments.length === 1 && p.name === segments[0]);
@@ -69,7 +72,7 @@ function createPageHost({ fetchFile, realpath = fsp.realpath }) {
     const dir = open.find(p => p.dir)?.dir;
     const file = dir && await neighbour(dir, segments);
     if (!file) return refuse();
-    try { return await fetchFile(file, request); } catch { return refuse(); }
+    try { return await fetchFile(file, request); } catch (err) { modLog.warn('a file beside a page could not be read', err); return refuse(); }
   }
 
   return {

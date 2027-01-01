@@ -58,3 +58,18 @@ describe('picker:saveFile', () => {
     expect(await handlers['picker:saveFile'](null, 'x', 'data')).toBe(false)
   })
 })
+
+describe('picker:pickSavePath', () => {
+  it('asks where to save and gives the path without writing anything', async () => {
+    const target = path.join(dir, 'new.html')
+    dialog.showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath: target })
+    expect(await handlers['picker:pickSavePath'](null, { name: 'Untitled', folder: dir })).toBe(target)
+    expect(dialog.showSaveDialog.mock.calls.at(-1)[1].defaultPath).toBe(path.join(dir, 'Untitled'))
+    expect(fs.existsSync(target)).toBe(false)
+  })
+  it('starts on the name alone when no folder is open', async () => {
+    dialog.showSaveDialog.mockResolvedValueOnce({ canceled: true, filePath: '' })
+    expect(await handlers['picker:pickSavePath'](null, { name: 'Untitled' })).toBeNull()
+    expect(dialog.showSaveDialog.mock.calls.at(-1)[1].defaultPath).toBe('Untitled')
+  })
+})
