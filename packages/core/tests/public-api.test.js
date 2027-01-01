@@ -132,7 +132,7 @@ const EXPECTED = [
   'GITHUB_ID_PREFIX', 'isGithubId', 'toGithubId', 'parseGithubId',
   'makeGithubConfig', 'MAX_GITHUB_REPOS', 'repoListFromStub',
   'clearProviderData',
-  'MAX_OPEN_BYTES', 'addOpenedDocument', 'addOpenedJsonDocument', 'documentNameOf', 'isJsonFile', 'isMarkdownFile',
+  'MAX_OPEN_BYTES', 'addOpenedDocument', 'addOpenedJsonDocument', 'documentNameOf', 'isJsonFile', 'isHtmlFile', 'htmlAutoName', 'withPageShim', 'MAX_HTML_BYTES', 'MAX_TEXT_BYTES', 'isMarkdownFile',
   'GithubError', 'classifyGithubError', 'makeGithubClient', 'discoverGithubRepos',
   'githubTypeFromLabels', 'mapGithubIssue', 'mapGithubPR', 'mapGithubRun', 'extractIssueRefs',
   'GITHUB_CACHE_KEY', 'loadCachedGithubData', 'loadGithubData',
