@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, cleanup } from '@testing-library/react'
 import { fireEvent } from '@testing-library/react'
-import { useRail } from './use-rail.js'
+import { useRail, useTreeOpen } from './use-rail.js'
 import { getGitConfig } from './git-config.js'
 
 describe('useRail', () => {
@@ -73,5 +73,38 @@ describe('useRail only answers for the tab that is shown', () => {
     expect(a.result.current.open).toBe(false)
     expect(b.result.current.open).toBe(true)
     shown.remove(); hidden.remove()
+  })
+})
+
+describe('useTreeOpen', () => {
+  beforeEach(() => localStorage.clear())
+  afterEach(cleanup)
+  const press = key => act(() => { fireEvent.keyDown(window, { key, ctrlKey: true }) })
+
+  it('starts open, and Ctrl+[ toggles it without touching the right-hand panel', () => {
+    const tree = renderHook(() => useTreeOpen('files'))
+    const rail = renderHook(() => useRail('files'))
+    press('[')
+    expect(tree.result.current.open).toBe(false)
+    expect(rail.result.current.open).toBe(true)
+    press(']')
+    expect(tree.result.current.open).toBe(false)
+    expect(rail.result.current.open).toBe(false)
+  })
+
+  it('remembers Local and GitHub separately', () => {
+    const a = renderHook(() => useTreeOpen('github-files'))
+    act(() => a.result.current.toggle())
+    expect(getGitConfig().view.treeOpen).toEqual({ files: true, githubFiles: false })
+  })
+
+  it('ignores Ctrl+[ while its tab is hidden', () => {
+    const box = document.createElement('div')
+    box.style.display = 'none'
+    document.body.appendChild(box)
+    const a = renderHook(() => useTreeOpen('files', { rootRef: { current: box } }))
+    press('[')
+    expect(a.result.current.open).toBe(true)
+    box.remove()
   })
 })

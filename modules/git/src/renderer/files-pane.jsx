@@ -10,7 +10,7 @@ import { DiffPane } from './diff-pane.jsx'
 import { useDiff } from './use-diff.js'
 import { useFileHistory } from './use-file-history.js'
 import { FileRail } from './file-rail.jsx'
-import { useRail } from './use-rail.js'
+import { useRail, useTreeOpen } from './use-rail.js'
 import { FileExplorer, forgetExplorerViews } from './file-explorer.jsx'
 import { useRecentFiles } from './use-recent-files.js'
 import { relativeTime } from './history-pane.jsx'
@@ -234,6 +234,7 @@ export function FilesPane({ adapter, host = null, repo, worktreePath, registered
   const marks = React.useMemo(() => fileMarks(changes), [changes])
   const rootRef = React.useRef(null)
   const rail = useRail('files', { rootRef })
+  const tree = useTreeOpen('files', { rootRef })
   const viewKey = `${repo?.path}|${worktreePath}`
   const [, redraw] = React.useReducer(n => n + 1, 0)
   const viewOf = () => fileViews.get(viewKey) ?? 'file'
@@ -346,6 +347,7 @@ export function FilesPane({ adapter, host = null, repo, worktreePath, registered
       <FileExplorer label="Files" rootName={repo?.name || 'Repository'} files={list?.files ?? null} truncated={!!list?.truncated} error={error}
         viewKey={`local:${worktreePath}`} renderName={row => <RowName row={row} marks={marks} />} menuItems={menuItems}
         onOpen={onOpenFile} preview={preview} notes={notes} onPick={recent.touch} highlightMatches rail={detailsFor} railLabel="File details" railOpen={rail.open} onRailToggle={rail.toggle}
+        treeOpen={tree.open} onTreeToggle={tree.toggle}
         pins={({ pick, picked }) => (
           <>
             <ChangedPin marks={marks} picked={picked} pick={pick} />

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { getGitConfig, setGitConfig, DEFAULT_GIT_CONFIG, effectiveRoots, effectiveDotfiles, parseRoots, GIT_CONFIG_EVENT } from './git-config.js'
+import { getGitConfig, setGitConfig, DEFAULT_GIT_CONFIG, effectiveRoots, effectiveDotfiles, parseRoots, GIT_CONFIG_EVENT, treeShownFor } from './git-config.js'
 import { getProfileKey } from '@nexusmd/shell-sdk'
 
 describe('git config', () => {
@@ -19,6 +19,21 @@ describe('git config', () => {
     expect(getGitConfig().view.listWidth).toBe(720)
     setGitConfig({ view: { ...getGitConfig().view, listWidth: 'wide' } })
     expect(getGitConfig().view.listWidth).toBeUndefined()
+  })
+
+  it('keeps which file lists are open, and starts them open when unset or damaged', () => {
+    expect(getGitConfig().view.treeOpen).toEqual({ files: true, githubFiles: true })
+    setGitConfig({ view: { ...getGitConfig().view, treeOpen: { files: false } } })
+    expect(getGitConfig().view.treeOpen).toEqual({ files: false, githubFiles: true })
+    setGitConfig({ view: { ...getGitConfig().view, treeOpen: 5 } })
+    expect(getGitConfig().view.treeOpen).toEqual({ files: true, githubFiles: true })
+  })
+
+  it('a shortcut to a folder shows the file list it points into; one to a file leaves it alone', () => {
+    const view = { treeOpen: { files: false, githubFiles: false } }
+    expect(treeShownFor(view, { kind: 'local', selected: null })).toEqual({ files: true, githubFiles: false })
+    expect(treeShownFor(view, { kind: 'github', selected: null })).toEqual({ files: false, githubFiles: true })
+    expect(treeShownFor(view, { kind: 'local', selected: 'a.js' })).toEqual(view.treeOpen)
   })
 
   it('keeps which rails are open and the lane mode, and defaults the rest', () => {
