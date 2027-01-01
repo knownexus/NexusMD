@@ -13,10 +13,12 @@ import {
 } from '@nexusmd/ui'
 import { startQueueFlushing } from './offline-queue-app.js'
 import { isBareStandalone, effectiveSidebar, ICON_RAIL_WIDTH, sidebarGroups, shortcutNav, SIDEBAR_BREAKPOINT, toggledSidebar } from './layout.js'
-import { openTab, closeTab, moveTab, stepTab, dropTabs, restoreTabs, savedTabs, closePane, setRatio, visiblePanes, leftWidth, DIVIDER } from './tabs.js'
+import { openTab, closeTab, moveTab, stepTab, dropTabs, restoreTabs, savedTabs, openBeside, toggleSplit, closePane, setRatio, visiblePanes, leftWidth, DIVIDER } from './tabs.js'
 import { TabStrip } from './tab-strip.jsx'
 import { ScreenFrame } from './screen-frame.jsx'
 import { PaneDivider } from './pane-divider.jsx'
+import { TabMenu } from './tab-menu.jsx'
+import { SplitDropZone } from './split-drop-zone.jsx'
 import { SidebarNav, useNumberKeys } from './sidebar-nav.jsx'
 import { SidebarSyncStatus } from './sync-indicator.jsx'
 import { DesktopSettings } from './desktop-settings.jsx'
@@ -352,14 +354,31 @@ function App() {
     if (warning && !window.confirm(`Close ${navItem(id).label}? ${warning}`)) return
     setTabs(s => closeTab(s, id, fallbackView))
   }
-  // Ctrl+PageDown and Ctrl+PageUp go to the next and the previous tab.
+  // Opening the split (`change` is a step of tabs.js) where there is no room for it says why one screen stays hidden.
+  const splitWith = change => {
+    const next = change(tabs)
+    setTabs(change)
+    if (next.panes && visiblePanes(next, room).length < 2) toast('Widen the window to see both screens', 'info')
+  }
+  const splitRef = React.useRef(splitWith)
+  splitRef.current = splitWith
+  const [tabMenu, setTabMenu] = React.useState(null)
+  const [draggedTab, setDraggedTab] = React.useState(null)
+  const openTabMenu = (id, at) => setTabMenu({ ...at, label: navItem(id).label, items: [
+    tabs.panes?.includes(id)
+      ? { label: 'Close split', onSelect: () => splitWith(toggleSplit) }
+      : { label: 'Open beside', disabled: open.length < 2, onSelect: () => splitWith(s => openBeside(s, id)) },
+    { label: 'Close', disabled: open.length < 2 && id === fallbackView, onSelect: () => closeScreen(id) },
+  ] })
+  // Ctrl+PageDown and Ctrl+PageUp go to the next and the previous tab; Ctrl+\ opens the tab used last beside this one, or closes the split.
   React.useEffect(() => {
     const handler = e => {
       if (BARE || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return
       const by = { PageDown: 1, PageUp: -1 }[e.key]
-      if (!by || dialogShowing()) return
+      if ((!by && e.key !== '\\') || dialogShowing()) return
       e.preventDefault()
-      setTabs(s => stepTab(s, by))
+      if (by) setTabs(s => stepTab(s, by))
+      else splitRef.current(toggleSplit)
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
@@ -446,8 +465,10 @@ function App() {
             <TabStrip tabs={open.map(id => ({ id, label: navItem(id).label, icon: navItem(id).icon }))} current={view} shown={split ? panes : undefined}
               canClose={open.length > 1 || open[0] !== fallbackView}
               onSelect={setView} onClose={closeScreen} onMove={(id, to) => setTabs(s => moveTab(s, id, to))}
+              onMenu={openTabMenu} onDragTab={setDraggedTab}
               end={<WindowControls />} />
           )}
+          <TabMenu menu={tabMenu} onClose={() => setTabMenu(null)} />
           <header className="topbar" style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: 0, height: 'auto', minHeight: 'max(48px, var(--top-h))', boxSizing: 'border-box',
             borderBottom: '1px solid var(--border)',
@@ -475,7 +496,7 @@ function App() {
           </header>
           <AppUpdatesBanner />
           <ModuleBanners />
-          <section ref={panesRef} style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
+          <section ref={panesRef} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
             {tabs.shown.map(id => (
               <ScreenFrame key={id} id={id} place={place(id)} inUse={id === view} width={panes[0] === id ? left : undefined}
                 fullBleed={FULL_BLEED.has(id)} mod={registry.appForView(id)?.id} headerHost={headerHost}
@@ -491,6 +512,7 @@ function App() {
             {left !== undefined && (
               <PaneDivider left={left} width={room} onChange={r => setTabs(s => setRatio(s, r))} onReset={() => setTabs(s => setRatio(s, 0.5))} />
             )}
+            {draggedTab && open.length > 1 && <SplitDropZone onDrop={() => { splitWith(s => openBeside(s, draggedTab)); setDraggedTab(null) }} />}
           </section>
         </main>
       </div>

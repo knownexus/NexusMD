@@ -86,4 +86,22 @@ describe('TabStrip', () => {
     expect(screen.getAllByRole('tab').map(t => t.parentElement.dataset.shown)).toEqual(['true', undefined, undefined])
     expect(screen.getAllByRole('tab').map(t => t.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false'])
   })
+
+  it('a right-click asks for the menu of that tab, at the pointer or below the tab for the menu key', () => {
+    const onMenu = vi.fn()
+    setup({ onMenu })
+    expect(fireEvent.contextMenu(tab('Git'), { clientX: 30, clientY: 12 })).toBe(false)
+    expect(onMenu).toHaveBeenLastCalledWith('c', { x: 30, y: 12, from: tab('Git') })
+    tab('Git').getBoundingClientRect = () => ({ left: 200, bottom: 38 })
+    fireEvent.contextMenu(tab('Git'), { clientX: 0, clientY: 0 })
+    expect(onMenu).toHaveBeenLastCalledWith('c', { x: 200, y: 38, from: tab('Git') })
+  })
+  it('says which tab is being dragged, and when that ends', () => {
+    const onDragTab = vi.fn()
+    setup({ onDragTab })
+    const dataTransfer = { setData() {}, types: [] }
+    fireEvent.dragStart(tab('Git'), { dataTransfer })
+    fireEvent.dragEnd(tab('Git'), { dataTransfer })
+    expect(onDragTab.mock.calls).toEqual([['c'], [null]])
+  })
 })

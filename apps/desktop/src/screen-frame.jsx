@@ -51,8 +51,10 @@ export function ScreenFrame({ id, place, inUse = !!place, width, fullBleed = fal
       {headerHost && createPortal(
         <div ref={head} className="pane-head" data-pane={pane} onPointerDownCapture={use} onFocusCapture={use}
           style={place ? box : { display: 'none' }}>
-          {place && header}
-          <div ref={setSlot} className="topbar-slot" />
+          <div className="pane-head-parts">
+            {place && header}
+            <div ref={setSlot} className="topbar-slot" />
+          </div>
           {split && (
             <button type="button" className="btn sm ghost icon" aria-label={`Close the ${place} pane`} title="Close this pane (its tab stays)" onClick={() => onClosePane?.(id)}>
               <Icon name="x" size={13} />

@@ -6,13 +6,14 @@ import './tabs.css'
  * The open screens as tabs, in the window's top row. `end` (the window buttons) sits at its right.
  * `shown` are the screens side by side, if two are.
  * Click selects; ×, a middle-click or Delete closes, unless `canClose` is false; dragging a tab onto another moves it there.
+ * `onMenu` is asked for a tab's menu (right-click, menu key); `onDragTab` hears which tab is dragged, and null when that ends.
  * Left, Right, Home and End move focus between the tabs. A full strip scrolls sideways.
  */
-export function TabStrip({ tabs, current, shown = [], canClose, onSelect, onClose, onMove, end = null }) {
+export function TabStrip({ tabs, current, shown = [], canClose, onSelect, onClose, onMove, onMenu, onDragTab, end = null }) {
   const list = React.useRef(null)
   const [dragId, setDragId] = React.useState(null)
   const [overId, setOverId] = React.useState(null)
-  const endDrag = () => { setDragId(null); setOverId(null) }
+  const endDrag = () => { setDragId(null); setOverId(null); onDragTab?.(null) }
 
   const buttons = () => [...list.current.querySelectorAll('[role="tab"]')]
   const order = tabs.map(t => t.id).join('\n')
@@ -60,10 +61,18 @@ export function TabStrip({ tabs, current, shown = [], canClose, onSelect, onClos
             data-shown={(t.id !== current && shown.includes(t.id)) || undefined}
             data-dragging={dragId === t.id || undefined} data-over={(overId === t.id && dragId !== t.id) || undefined}
             draggable
-            onDragStart={e => { setDragId(t.id); e.dataTransfer.effectAllowed = 'move' }}
+            onDragStart={e => { setDragId(t.id); onDragTab?.(t.id); e.dataTransfer.effectAllowed = 'move' }}
             onDragEnd={endDrag}
             onDragOver={e => { if (!dragId) return; e.preventDefault(); setOverId(t.id) }}
             onDrop={e => { if (!dragId) return; e.preventDefault(); if (dragId !== t.id) onMove(dragId, i); endDrag() }}
+            onContextMenu={e => {
+              if (!onMenu) return
+              e.preventDefault()
+              const from = e.currentTarget.querySelector('[role="tab"]')
+              const at = from.getBoundingClientRect()
+              // The menu key has no pointer: the menu opens under the tab.
+              onMenu(t.id, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY, from } : { x: at.left, y: at.bottom, from })
+            }}
             // Chromium starts its scroll-anywhere mode on a middle press.
             onMouseDown={e => { if (e.button === 1) e.preventDefault() }}
             onAuxClick={e => { if (e.button === 1 && canClose) onClose(t.id) }}>
