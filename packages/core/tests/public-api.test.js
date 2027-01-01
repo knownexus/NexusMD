@@ -117,6 +117,7 @@ const EXPECTED = [
   'ALL_PROJECTS', 'LEGACY_ALL_PROJECTS', 'findGroup', 'groupIncludesWorktree', 'groupIncludesBranch', 'scopeSnapshot', 'changeCount',
   'uniqueName', 'groupNameError', 'renameGroup', 'duplicateGroup', 'deleteGroup', 'registerRepo', 'unregisterRepo', 'unregisteredGroupRepos', 'locateRepo', 'normaliseRemote', 'recordRemotes', 'worktreeEntry', 'entryMatchesWorktree', 'worktreeEntryKey', 'portableGroups',
   'GroupDraft',
+  'isSvgPath', 'svgDataUrl',
   'parseDiff', 'diffSides', 'changePaths', 'isSubmodule', 'FILE_ACTIONS', 'actionsFor', 'groupChanges',
   'toggleSelection', 'rangeSelection', 'pruneSelection', 'fileReview', 'commitTargets', 'commitReview', 'COMMIT_NOTE',
   'parseRefs', 'parseLog', 'graphCells', 'parseSearch', 'historyQuery', 'HISTORY_STEP', 'HISTORY_MAX', 'parseRefList', 'defaultBase', 'parseAliases', 'parseShellAliases', 'parseShellScripts', 'parseCommitDetails', 'parseNameStatus', 'parseNumstat', 'parentLabel',

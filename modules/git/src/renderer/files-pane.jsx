@@ -14,6 +14,7 @@ import { useRail } from './use-rail.js'
 import { FileExplorer, forgetExplorerViews } from './file-explorer.jsx'
 import { useRecentFiles } from './use-recent-files.js'
 import { relativeTime } from './history-pane.jsx'
+import { isSvgPath } from '@nexusmd/core'
 import { Icon, Segmented, pinToHome } from '@nexusmd/ui'
 import { localPinTarget } from './shortcut-open.js'
 import { TextPreview, PreviewTextSize, isMarkdownPath, renderMarkdown } from './file-preview.jsx'
@@ -155,20 +156,24 @@ function LocalRail({ path, change, d, worktreePath, version, onView, onWrite, on
   )
 }
 
-// The picked file: a path bar with its views (File, or Source and Preview for Markdown; Diff for a changed file)
+// The picked file: a path bar with its views (File, or Source and Preview for Markdown and SVG; Diff for a changed file)
 // and the file with its changed lines tinted and a status footer, the formatted Markdown, or the same diff as
 // Changes. `view` is the worktree's last pick; a file without that view shows its text.
 function LocalPreview({ path, change, d, worktreePath, version, repoName, view, onView, image, jump = null, keptState = null, onKeep = null, onSetView = null, adoptView = false, onJumpUsed = null }) {
-  const diff = useDiff({ adapter: d.adapter, repo: d.repo, worktreePath, registered: d.registered, change: image ? null : change, version })
+  // An SVG is a picture with a source; it opens as the picture.
+  const svg = isSvgPath(path)
+  const picture = image && !(svg && view === 'source')
+  const diff = useDiff({ adapter: d.adapter, repo: d.repo, worktreePath, registered: d.registered, change: picture ? null : change, version })
   const marked = React.useMemo(() => addedLines(diff.files), [diff.files])
   // A tab that has no view of its own takes the one it opened in, and keeps it whatever other tabs choose.
   React.useEffect(() => { if (adoptView) onSetView?.(view) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // A search result shows the file's own text (with the term found): once per result, and not as the user's choice.
-  React.useEffect(() => { if (jump && view !== 'file') onSetView?.('file') }, [jump?.token]) // eslint-disable-line react-hooks/exhaustive-deps
+  const textView = svg ? 'source' : 'file'
+  React.useEffect(() => { if (jump && view !== textView) onSetView?.(textView) }, [jump?.token]) // eslint-disable-line react-hooks/exhaustive-deps
   const markdown = isMarkdownPath(path)
   const hasDiff = !!change && !image
   const shown = markdown && view === 'preview' ? 'preview' : hasDiff && view === 'diff' ? 'diff' : 'file'
-  const views = [
+  const views = svg ? [{ id: 'source', label: 'Source' }, { id: 'picture', label: 'Preview' }] : [
     { id: 'file', label: markdown ? 'Source' : 'File' },
     ...(markdown ? [{ id: 'preview', label: 'Preview' }] : []),
     ...(hasDiff ? [{ id: 'diff', label: 'Diff' }] : []),
@@ -176,10 +181,10 @@ function LocalPreview({ path, change, d, worktreePath, version, repoName, view, 
   return (
     <>
       <PathBar segments={[repoName, ...path.split('/')]}>
-        {views.length > 1 && <Segmented size="sm" ariaLabel={markdown ? 'Source or preview' : 'File or diff'} value={shown} onChange={onView} options={views} />}
-        {!image && shown !== 'diff' && <PreviewTextSize />}
+        {views.length > 1 && <Segmented size="sm" ariaLabel={markdown || svg ? 'Source or preview' : 'File or diff'} value={svg ? (picture ? 'picture' : 'source') : shown} onChange={onView} options={views} />}
+        {!picture && shown !== 'diff' && <PreviewTextSize />}
       </PathBar>
-      {image
+      {picture
         ? <div className="nx-gw-fx-pad"><ImageView name={path} loadKey={`${path}\0${version}`} load={() => d.adapter.readImage(d.repo, worktreePath, d.registered, path, 'working')} emptyText="This file isn’t there any more." /></div>
         : shown === 'diff'
           ? <div className="nx-gw-fx-diff"><DiffPane change={change} diff={diff} readOnly onHunk={() => {}} /></div>
