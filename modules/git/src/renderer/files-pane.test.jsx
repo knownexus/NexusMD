@@ -785,3 +785,38 @@ describe('FilesPane Markdown preview', () => {
     expect(selected()).toEqual(['Source'])
   })
 })
+
+describe('FilesPane SVG', () => {
+  const openSvg = async () => {
+    const adapter = {
+      files: vi.fn(async () => ({ files: ['logo.svg', 'README.md'], truncated: false })), pathForFile: vi.fn(), importFiles: vi.fn(),
+      readImage: vi.fn(async () => ({ url: 'data:image/svg+xml;base64,AA', size: 10, mime: 'image/svg+xml' })),
+      readFile: vi.fn(async () => ({ text: '<svg>\ntwo\n</svg>' })),
+    }
+    render(<FilesPane adapter={adapter} repo={repo} worktreePath={repo.path} registered={registered} version={1} />)
+    fireEvent.click(await row('logo.svg'))
+    return { adapter }
+  }
+
+  it('opens on the picture, with its source one click away', async () => {
+    await openSvg()
+    expect(await screen.findByRole('img', { name: 'logo.svg' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Preview' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByRole('tab', { name: 'Source' }))
+    expect((await screen.findByRole('textbox', { name: 'Preview of logo.svg' })).value).toContain('<svg>')
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }))
+    expect(await screen.findByRole('img', { name: 'logo.svg' })).toBeTruthy()
+  })
+
+  it('shows the source, with the term in the find bar, when a search result is opened', async () => {
+    const s = await openSvg()
+    await screen.findByRole('img', { name: 'logo.svg' })
+    s.adapter.grep = vi.fn(async () => ({ results: [{ path: 'logo.svg', matches: [{ line: 2, text: 'two', start: 0, end: 3 }] }], capped: false }))
+    fireEvent.click(screen.getByRole('button', { name: /search in files/i }))
+    fireEvent.change(screen.getByLabelText('Search text'), { target: { value: 'two' } })
+    fireEvent.keyDown(screen.getByLabelText('Search text'), { key: 'Enter' })
+    fireEvent.click((await screen.findByText('logo.svg', { selector: '.nx-gw-search-file' })).closest('[role="group"]').querySelector('button'))
+    await waitFor(() => expect(screen.getByLabelText('Find in file').value).toBe('two'))
+    expect(screen.getByRole('textbox', { name: 'Preview of logo.svg' })).toBeTruthy()
+  })
+})

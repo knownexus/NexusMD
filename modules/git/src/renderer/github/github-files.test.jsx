@@ -288,3 +288,39 @@ describe('GithubFiles tabs', () => {
     expect(screen.queryByRole('textbox', { name: 'Find in file' })).toBeNull()
   })
 })
+
+describe('GithubFiles SVG', () => {
+  const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><!-- foo --><script>x</script></svg>'
+  const tree = { tree: [{ path: 'logo.svg', type: 'blob' }], truncated: false }
+  const picture = () => screen.findByRole('img', { name: 'SVG preview' })
+
+  it('offers Source | Preview, starting on Source, and draws it through an <img> only', async () => {
+    getGithubFile.mockResolvedValue({ text: SVG, reason: null, url: '' })
+    const { container } = render(<GithubFiles repo="acme/web" client={clientWith(tree)} branch="main" sha="abc" />)
+    fireEvent.click(await row('logo.svg'))
+    expect((await screen.findByRole('textbox', { name: 'Preview of logo.svg' })).value).toBe(SVG)
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }))
+    const img = await picture()
+    expect(img.tagName).toBe('IMG')
+    expect(img.getAttribute('src')).toBe(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(SVG)}`)
+    expect(container.querySelector('script')).toBeNull()
+    expect(getGithubFile).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes back to Source when a search result in it is opened', async () => {
+    getGithubFile.mockResolvedValue({ text: SVG, reason: null, url: '' })
+    const search = vi.fn(async () => ({ results: [{ path: 'logo.svg', matches: [{ line: 1, text: 'foo', start: 0, end: 3 }] }], capped: false }))
+    render(<GithubFiles repo="acme/web" client={clientWith(tree)} branch="main" sha="abc" search={search} />)
+    fireEvent.click(await row('logo.svg'))
+    await screen.findByRole('textbox', { name: 'Preview of logo.svg' })
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }))
+    await picture()
+    fireEvent.click(screen.getByRole('button', { name: /Search in files/ }))
+    fireEvent.change(screen.getByLabelText('Search text'), { target: { value: 'foo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    fireEvent.click(await screen.findByRole('button', { name: /1\s*foo/ }))
+    expect(await screen.findByRole('textbox', { name: 'Preview of logo.svg' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByLabelText('Find in file').value).toBe('foo'))
+    expect(screen.getByRole('tab', { name: 'Source' }).getAttribute('aria-selected')).toBe('true')
+  })
+})

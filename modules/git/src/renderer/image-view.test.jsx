@@ -44,6 +44,29 @@ describe('ImageView', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('big.png is too large to show here (11 MB).')
   })
 
+  it('gives a width to a picture that has none of its own (an SVG with only a viewBox), and leaves others alone', async () => {
+    const show = async offsetWidth => {
+      render(<ImageView name="x" loadKey="1" load={async () => img('A')} />)
+      const pic = await screen.findByAltText('x')
+      for (const [k, v] of Object.entries({ naturalWidth: 150, naturalHeight: 150, offsetWidth })) Object.defineProperty(pic, k, { value: v })
+      fireEvent.load(pic)
+      const { width } = pic.style
+      cleanup()
+      return width
+    }
+    expect(await show(0)).toBe('150px')
+    expect(await show(150)).toBe('')
+  })
+
+  it('says so when the picture cannot be drawn, and tries again with the next one', async () => {
+    const { rerender } = render(<ImageView name="x" loadKey="1" load={async () => img('BAD')} />)
+    fireEvent.error(await screen.findByAltText('x'))
+    expect(screen.getByRole('alert').textContent).toBe('This image can’t be drawn.')
+    expect(screen.queryByAltText('x')).toBeNull()
+    rerender(<ImageView name="x" loadKey="2" load={async () => img('GOOD')} />)
+    expect((await screen.findByAltText('x')).getAttribute('src')).toContain('GOOD')
+  })
+
   it('loads again only when its key changes', async () => {
     const load = vi.fn(async () => img('AAA'))
     const { rerender } = render(<ImageView name="x" loadKey="1" load={load} />)

@@ -1,7 +1,7 @@
 // git-view.jsx — read-only repository browser for Android: a searchable repo list, then a repo
 // with Files (folders, README, a file viewer) and Commits (grouped by day, with a commit sheet).
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { timeAgo, resolveRepo, targetPlace, findMatches, splitAtMatches, FIND_LIMIT, emptyTabs, openTab, switchTab, closeTab, patchTab, tabLabels } from '@nexusmd/core';
+import { timeAgo, resolveRepo, targetPlace, findMatches, splitAtMatches, FIND_LIMIT, emptyTabs, openTab, switchTab, closeTab, patchTab, tabLabels, isSvgPath, svgDataUrl } from '@nexusmd/core';
 import { MarkdownPreview, pinToHome, useFind, FindBar, useFindShortcut, useDomFind, ensureFindStyle } from '@nexusmd/ui';
 import { Icon } from './icons.jsx';
 import { FIND_BAR_STYLE } from './find-bar-style.js';
@@ -85,6 +85,20 @@ function OpenFiles({ tabs, current, onSwitch, onClose }) {
   );
 }
 
+// An SVG drawn from its text, through an <img> only: the file may be someone else's. Tap for its actual size.
+function SvgPicture({ text, name }) {
+  const [broken, setBroken] = useState(false);
+  const [actual, setActual] = useState(false);
+  const url = useMemo(() => svgDataUrl(text), [text]);
+  useEffect(() => { setBroken(false); }, [url]);
+  if (broken) return <div className="muted" role="alert">This SVG can’t be drawn. Its source is under Raw.</div>;
+  return (
+    <div className={`m-picture${actual ? ' actual' : ''}`}>
+      <img src={url} alt={name} onClick={() => setActual(a => !a)} onError={() => setBroken(true)}/>
+    </div>
+  );
+}
+
 function FileViewer({ repo, branch, path, onBack, onFlash, onPin, line = null, findQuery = null, jumpToken = null, loadText = null, kept = null, onKeep = null, openFiles = null }) {
   const [text, setText] = useState(null);
   const [error, setError] = useState('');
@@ -96,14 +110,16 @@ function FileViewer({ repo, branch, path, onBack, onFlash, onPin, line = null, f
     setText(null); setError('');
     (loadText ? loadText(path) : backend.getFile(repo, branch, path)).then(setText).catch(e => setError(errText(e)));
   }, [repo, branch, path]); // eslint-disable-line react-hooks/exhaustive-deps
-  const md = isMarkdown(path);
+  const svg = isSvgPath(path);
+  // Shown formatted (Markdown) or drawn (SVG), with the source under Raw.
+  const hasRaw = isMarkdown(path) || svg;
 
   // Find in the file: rendered Markdown is searched in the page; the code view marks its own lines.
   const find = useFind();
   const { report: reportFind } = find;
   const screenRef = useRef(null);
   const renderedRef = useRef(null);
-  const rendered = md && !raw;
+  const rendered = hasRaw && !raw;
   const lines = useMemo(() => (text === null ? [] : text.split('\n')), [text]);
   useFindShortcut(screenRef, find);
   useDomFind(renderedRef, rendered ? find : NO_FIND, text);
@@ -157,16 +173,16 @@ function FileViewer({ repo, branch, path, onBack, onFlash, onPin, line = null, f
         <button type="button" className="m-iconbtn" onClick={onBack} aria-label="Back"><Icon name="chevron-left" size={18}/></button>
         <div className="m-ab-lead"><div><h1 style={{ fontSize: 16 }}>{path.split('/').pop()}</h1><div className="m-ab-sub">{path}</div></div></div>
         <div className="m-ab-actions">
-          <button type="button" className="m-iconbtn" title="Find in file" aria-label="Find in file" onClick={() => find.setOpen(true)}><Icon name="search" size={17}/></button>
+          <button type="button" className="m-iconbtn" title="Find in file" aria-label="Find in file" onClick={() => { if (svg) setRaw(true); find.setOpen(true); }}><Icon name="search" size={17}/></button>
           <button type="button" className="m-iconbtn" title="Copy path" onClick={() => { copy(path); onFlash?.('Path copied'); }}><Icon name="copy" size={17}/></button>
           {onPin && <button type="button" className="m-iconbtn" title="Pin to Home" aria-label="Pin to Home" onClick={onPin}><Icon name="pin" size={17}/></button>}
-          {!md || raw ? <button type="button" className={`m-iconbtn${wrap ? ' active' : ''}`} title="Wrap lines" onClick={() => setWrap(w => !w)}><Icon name="list" size={17}/></button> : null}
+          {!rendered ? <button type="button" className={`m-iconbtn${wrap ? ' active' : ''}`} title="Wrap lines" onClick={() => setWrap(w => !w)}><Icon name="list" size={17}/></button> : null}
         </div>
       </div>
       {openFiles}
       <div className="m-screen" ref={screenRef} onScroll={e => { scrollAt.current = e.currentTarget.scrollTop; }}>
-        <FindBar find={find} style={FIND_BAR_STYLE}/>
-        {md && (
+        {!(svg && rendered) && <FindBar find={find} style={FIND_BAR_STYLE}/>}
+        {hasRaw && (
           <div className="m-seg" style={{ marginBottom: 12 }}>
             <button type="button" className={!raw ? 'active' : ''} onClick={() => setRaw(false)}>Rendered</button>
             <button type="button" className={raw ? 'active' : ''} onClick={() => setRaw(true)}>Raw</button>
@@ -175,7 +191,7 @@ function FileViewer({ repo, branch, path, onBack, onFlash, onPin, line = null, f
         {error && <div className="m-error">{error}</div>}
         {text === null && !error && <div className="muted">Loading…</div>}
         {text !== null && (rendered
-          ? <div ref={renderedRef}><MarkdownPreview markdown={text}/></div>
+          ? <div ref={renderedRef}>{svg ? <SvgPicture text={text} name={path.split('/').pop()}/> : <MarkdownPreview markdown={text}/>}</div>
           : <div className={`m-code${wrap ? ' wrap' : ''}`}>
               {lines.map((line, i) => {
                 const hit = plain?.per[i];

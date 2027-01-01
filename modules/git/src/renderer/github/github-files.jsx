@@ -1,6 +1,6 @@
 // github-files.jsx — a GitHub repository's files at a branch, in the same explorer as a local worktree's.
 import React from 'react'
-import { getGithubFile, rendererLog } from '@nexusmd/core'
+import { getGithubFile, isSvgPath, rendererLog } from '@nexusmd/core'
 import { Segmented, pinToHome } from '@nexusmd/ui'
 import { FileExplorer } from '../file-explorer.jsx'
 import { PathBar } from '../path-bar.jsx'
@@ -10,6 +10,7 @@ import { GithubFileRail } from './github-file-rail.jsx'
 import { useFilePrs, useFileCommits } from './use-file-prs.js'
 import { TextPreview, PreviewTextSize, isMarkdownPath, renderMarkdown } from '../file-preview.jsx'
 import { isImagePath } from '../image-types.js'
+import { renderSvg } from '../image-view.jsx'
 import { githubBlobUrl } from './github-open.js'
 import { RepoSearchPanel } from '../repo-search-panel.jsx'
 import { gitAdapter } from '../git-adapter.js'
@@ -76,16 +77,18 @@ export function GithubFiles({
   }
   const actions = path => fileActions(path).map(a => ({ ...a, onSelect: attempt(a) }))
   const rootName = repo.split('/').pop() || repo
-  // Source or Preview for a Markdown file, kept by its tab; a file starts at Source. Choosing one keeps a temporary tab.
+  // Source or Preview for a Markdown or SVG file, kept by its tab; a file starts at Source. Choosing one keeps a temporary tab.
   const mdView = tab => (tab?.view === 'preview' ? 'preview' : 'source')
+  const rendererFor = path => (isMarkdownPath(path) ? renderMarkdown : isSvgPath(path) ? renderSvg : null)
   // A search result is applied once per tab; the preview is keyed by file, so one file's find bar is not the next one's.
   const preview = (path, tab, update) => {
+    // A search result's line is the source's, so it shows the source.
     const fresh = jump?.path === path && tab?.jump !== jump.token ? jump : null
     return (
-    <TextPreview key={path} path={path} loadKey={key} onJumpApplied={fresh ? () => update?.({ jump: fresh.token }) : null}
+    <TextPreview key={path} path={path} loadKey={key} onJumpApplied={fresh ? () => update?.({ jump: fresh.token, view: 'source' }) : null}
       line={fresh ? { line: fresh.line } : null} findQuery={fresh ? fresh.query : null} findToken={fresh ? fresh.token : null}
       load={() => getGithubFile(client, repo, { path, ref: branch }).then(f => (f.text == null ? { text: null, note: REASONS[f.reason] ?? REASONS.binary } : { text: f.text }))}
-      renderText={isMarkdownPath(path) && mdView(tab) === 'preview' ? renderMarkdown : null}
+      renderText={!fresh && mdView(tab) === 'preview' ? rendererFor(path) : null}
       keptState={tab ? { scrollTop: tab.scrollTop, find: tab.find } : null} onKeep={update ?? null}
       extra={<a href={githubBlobUrl(repo, branch, path)} target="_blank" rel="noopener noreferrer">Open on GitHub</a>} />
     )
@@ -97,11 +100,11 @@ export function GithubFiles({
         <PopoverMenu label={`⑂ ${branch} ▾`} menuLabel="Branches" align="left" buttonClassName="btn sm" buttonProps={{ title: 'Branch' }}
           items={branches.map(b => ({ label: b.name, checked: b.name === branch, onSelect: () => onBranch(b.name) }))} />
       ) : null}>
-      {picked && isMarkdownPath(picked) && (
+      {picked && rendererFor(picked) && (
         <Segmented size="sm" ariaLabel="Source or preview" value={mdView(tab)} onChange={view => update?.({ view }, { user: true })}
           options={[{ id: 'source', label: 'Source' }, { id: 'preview', label: 'Preview' }]} />
       )}
-      {picked && !isImagePath(picked) && <PreviewTextSize />}
+      {picked && (!isImagePath(picked) || (isSvgPath(picked) && mdView(tab) === 'source')) && <PreviewTextSize />}
     </PathBar>
   )
   const details = picked => (picked
