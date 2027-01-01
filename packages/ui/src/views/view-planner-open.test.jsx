@@ -287,7 +287,7 @@ describe('the Planner beside another screen', () => {
   })
 
   it('a note added in Notes shows here', async () => {
-    setup()
+    setup({ [`nexusmd.planner.week.${now()}`]: week([meeting('m1', 'Standup')]) })
     const { saveGlobalNotes } = await import('../planner/planner-notes.jsx')
     const heard = vi.fn()
     window.addEventListener('nexusmd:persisted', heard)
