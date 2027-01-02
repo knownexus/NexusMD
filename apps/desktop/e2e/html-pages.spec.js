@@ -95,9 +95,12 @@ test('a page cannot reach the app, and its links leave it where it is', async ()
 })
 
 test('a page beside another screen: a click in it puts its pane in use, and the divider moves over it', async () => {
-  const { win, close } = await launchApp({ args: [join(dir, 'page.html')] }) // every app: with one there is nothing to put beside it
+  const { app, win, close } = await launchApp({ args: [join(dir, 'page.html')] }) // every app: with one there is nothing to put beside it
   try {
     const page = await openPage(win)
+    // Room for two panes, whatever the screen: a small one (some CI machines) opens the window too narrow to split.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 800))
+    await expect.poll(async () => Math.abs(await win.evaluate(() => window.innerWidth) - 1400)).toBeLessThan(40)
     await win.getByRole('tab', { name: 'Editor', exact: true }).click()
     await win.keyboard.press('Control+\\')
     const editor = win.locator('.pane-body[data-pane]', { has: win.locator('iframe') })
