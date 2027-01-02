@@ -15,7 +15,7 @@ import {
   visibleColumns, gridTemplate, minTableWidth,
 } from '@nexusmd/core'
 
-export function BuildsView({ builds, acknowledgedBuilds, setAcknowledgedBuilds, newItemIds = new Set(), onOpenBuild, active = true }) {
+export function BuildsView({ builds, acknowledgedBuilds, setAcknowledgedBuilds, newItemIds = new Set(), onOpenBuild, active = true, visible = active }) {
   const { data: NexusMDData } = useNexusData()
   // Column visibility/order: the same config Settings → Fields → Builds table edits, so the toolbar's Columns menu
   // and Settings stay in step. Locked columns (status dot, build #, actions) always show.
@@ -36,7 +36,7 @@ export function BuildsView({ builds, acknowledgedBuilds, setAcknowledgedBuilds, 
   }
   const [columnsMenuOpen, setColumnsMenuOpen] = React.useState(false)
   const columnsMenuRef = React.useRef(null)
-  const { count: newCount, dismiss: dismissNew } = useNewSinceVisit(newItemIds, active)
+  const { count: newCount, dismiss: dismissNew } = useNewSinceVisit(newItemIds, visible)
   const [collapsed,        setCollapsed]        = React.useState({})
   const [resultFilter,     setResultFilter]     = usePersisted('nexusmd.builds.resultFilter', 'all')
   const [sortDir,          setSortDir]          = usePersisted('nexusmd.builds.sortDir', 'desc')

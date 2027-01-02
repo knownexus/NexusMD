@@ -48,4 +48,11 @@ describe('DesktopNotesView', () => {
       expect(gvProps.current.weekLabel).toBe('W2')
     } finally { vi.useRealTimers() }
   })
+
+  it('a note added elsewhere shows at once beside another screen', () => {
+    render(<DesktopNotesView active={false} visible />)
+    store.notes = [{ id: 'gn2', title: 'From the Planner' }, ...store.notes]
+    act(() => { window.dispatchEvent(new CustomEvent('nexusmd:persisted', { detail: { key: 'nexusmd.p.1.planner.globalNotes', raw: '[]' } })) })
+    expect(screen.getByTestId('gnv').textContent).toBe('notes:2')
+  })
 })

@@ -635,7 +635,7 @@ function FormatMenu({ onInsert, onPin }) {
 // `source` may carry the tab's own state (`dirty`, `conflict`, `missing`); the viewer reports edits and saves back through
 // `onSourceChange({ text?, stamp?, dirty? })` so the tab keeps them while another is shown, and asks for a disk change to be
 // taken (`onReloadFromDisk`) or set aside (`onKeepMine`).
-function MarkdownViewer({ openNewest = false, openDocId = null, source = null, onSourceChange = null, onReloadFromDisk = null, onKeepMine = null, active = true }) {
+function MarkdownViewer({ openNewest = false, openDocId = null, source = null, onSourceChange = null, onReloadFromDisk = null, onKeepMine = null, active = true, visible = active }) {
   // Documents and learning state belong to the active profile.
   const { getProfileKey } = useNexusData();
   const KEYS = React.useMemo(() => ({
@@ -991,19 +991,30 @@ function MarkdownViewer({ openNewest = false, openDocId = null, source = null, o
     reader.readAsText(file);
   }, []);
 
-  // Drag-and-drop on the whole window
+  // Drag-and-drop on the whole window, or beside another screen on this one's pane (and around the panes while in use).
   useEffectMD(() => {
-    if (!active) { setDragOver(false); return undefined; }
+    if (!visible) { setDragOver(false); return undefined; }
     // Only files: a tab of the desktop's strip, or some text, dragged across the page is not for here.
     const hasFiles = (e) => !e.dataTransfer?.types || [...e.dataTransfer.types].includes("Files");
-    const onDragOver = (e) => { if (!hasFiles(e)) return; e.preventDefault(); setDragOver(true); };
+    const mine = (e) => {
+      const own = rootRef.current?.closest("[data-pane]");
+      const over = e.target instanceof Element ? e.target.closest("[data-pane]") : null;
+      return !own || over === own || (!over && active);
+    };
+    const onDragOver = (e) => {
+      if (!hasFiles(e)) return;
+      if (!mine(e)) { setDragOver(false); return; }
+      e.preventDefault();
+      setDragOver(true);
+    };
     const onDragLeave = (e) => {
       if (!e.relatedTarget || e.relatedTarget === document.documentElement) setDragOver(false);
     };
     const onDrop = (e) => {
       if (!hasFiles(e)) return;
-      e.preventDefault();
       setDragOver(false);
+      if (!mine(e)) return;
+      e.preventDefault();
       const file = e.dataTransfer?.files?.[0];
       if (file) loadFile(file);
     };
@@ -1015,7 +1026,7 @@ function MarkdownViewer({ openNewest = false, openDocId = null, source = null, o
       document.removeEventListener("dragleave", onDragLeave);
       document.removeEventListener("drop", onDrop);
     };
-  }, [loadFile, active]);
+  }, [loadFile, active, visible]);
 
   // Global paste when editor not focused
   useEffectMD(() => {
@@ -1192,11 +1203,11 @@ function MarkdownViewer({ openNewest = false, openDocId = null, source = null, o
     border:        "1px solid var(--border)",
     borderRadius:  "var(--radius)",
     overflow:      "hidden",
-    minWidth:      220,
+    minWidth:      "min(220px, 42%)", // both fit in a narrow pane
     ...(view === "preview" || view === "compare"
       ? { display: "none" }
       : editorWidth !== null
-        ? { flex: "none", width: editorWidth }
+        ? { flex: "0 1 auto", width: editorWidth } // gives way when the pane is made narrower
         : { flex: 1 }),
   };
 
@@ -1207,7 +1218,7 @@ function MarkdownViewer({ openNewest = false, openDocId = null, source = null, o
     border:        "1px solid var(--border)",
     borderRadius:  "var(--radius)",
     overflow:      "hidden",
-    minWidth:      220,
+    minWidth:      "min(220px, 42%)", // both fit in a narrow pane
     flex:          1,
     position:      "relative",
     ...(view === "editor" ? { display: "none" } : {}),
@@ -1706,10 +1717,12 @@ export { MarkdownViewer };
 function PaneHeader({ label, children }) {
   return (
     <div style={{
-      height:       32,
+      minHeight:    32,
+      boxSizing:    "border-box",
       display:      "flex",
+      flexWrap:     "wrap", // in a narrow pane
       alignItems:   "center",
-      gap:          10,
+      gap:          "0 10px",
       padding:      "0 14px",
       background:   "var(--surface-2)",
       borderBottom: "1px solid var(--border)",

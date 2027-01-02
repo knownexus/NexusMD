@@ -492,9 +492,9 @@ function rememberSettingsTab(tab) {
 
 // `active` is false while another screen is in front. The tab and the scrolling pane stay; the cards in it are built again each
 // time Settings is shown, since many read what is saved only once and would write old values back over newer ones.
-export function DesktopSettings({ tweaks, setTweak, nav, defaultNavOrder, active = true }) {
-  const [visit, setVisit] = React.useState({ active, n: 0 })
-  if (visit.active !== active) setVisit({ active, n: visit.n + (active ? 1 : 0) })
+export function DesktopSettings({ tweaks, setTweak, nav, defaultNavOrder, active = true, visible = active }) {
+  const [visit, setVisit] = React.useState({ visible, n: 0 })
+  if (visit.visible !== visible) setVisit({ visible, n: visit.n + (visible ? 1 : 0) })
   useDisabledApps() // an app switched off drops its settings at once
   const profileApi = useProfile()
   const legacyCloudOn = isLegacyCloudSyncOn()
@@ -516,7 +516,7 @@ export function DesktopSettings({ tweaks, setTweak, nav, defaultNavOrder, active
   }, [])
 
   return (
-    <div style={{ display: 'flex', height: '100%' }}>
+    <div className="settings-layout" style={{ display: 'flex', height: '100%' }}>
       <nav style={{
         width: 160, flexShrink: 0,
         display: 'flex', flexDirection: 'column', gap: 2,

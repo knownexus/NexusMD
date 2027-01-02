@@ -74,4 +74,47 @@ describe('Documents behind another screen', () => {
     act(() => { document.body.dispatchEvent(d) })
     expect(d.defaultPrevented).toBe(true)
   })
+
+  it('its node sheet stays while another pane is in use', () => {
+    const source = { path: '/x/a.json', name: 'a.json', text: '{"name":"Ann"}', stamp: 'v1' }
+    const { rerender } = render(<JsonEditorView source={source}/>)
+    fireEvent.click(document.querySelector('.je-actions button'))
+    rerender(<JsonEditorView source={source} active={false} visible/>)
+    expect(document.querySelector('.m-sheet-overlay').style.display).toBe('')
+  })
+})
+
+describe('Documents beside another screen', () => {
+  const page = (inUse) => (
+    <>
+      <nav data-testid="sidebar"/>
+      <div data-pane={inUse ? 'current' : 'other'} data-testid="own"><DocumentsView active={inUse} visible/></div>
+      <div data-pane={inUse ? 'other' : 'current'} data-testid="next"/>
+    </>
+  )
+  const dropOn = (id) => {
+    const e = new Event('drop', { bubbles: true, cancelable: true })
+    e.dataTransfer = { files: [new File(['dropped'], 'd.md')] }
+    act(() => { screen.getByTestId(id).dispatchEvent(e) })
+  }
+  let read
+  beforeEach(() => { read = vi.spyOn(FileReader.prototype, 'readAsText').mockImplementation(() => {}) })
+  it.each([true, false])('a file dropped on its pane opens there (in use: %s)', (inUse) => {
+    render(page(inUse))
+    dropOn('own')
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+  it.each([true, false])('a file dropped on the other pane is not taken (in use: %s)', (inUse) => {
+    render(page(inUse))
+    dropOn('next')
+    expect(read).not.toHaveBeenCalled()
+  })
+  it('a file dropped outside both panes goes to the one in use', () => {
+    const { rerender } = render(page(false))
+    dropOn('sidebar')
+    expect(read).not.toHaveBeenCalled()
+    rerender(page(true))
+    dropOn('sidebar')
+    expect(read).toHaveBeenCalledTimes(1)
+  })
 })

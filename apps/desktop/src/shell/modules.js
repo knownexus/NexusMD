@@ -76,9 +76,10 @@ export function useModuleOffViews(mods = modules, reg = registry) {
 }
 
 // What installed apps add to the top bar and under it. They render inside the apps' providers.
-// A top bar slot is told the view showing, so an app can add to the bar only on its own screen.
-export function ModuleTopbar({ mods = modules, view }) {
-  return mods.filter(m => m.topbar).map(m => React.createElement(m.topbar, { key: m.id, view }))
+// A top bar slot is told the view it is beside, so an app can add to the bar only on its own screen. Of two screens side by side
+// one has `lead`: what belongs to the window rather than a screen shows there.
+export function ModuleTopbar({ mods = modules, view, lead = true }) {
+  return mods.filter(m => m.topbar).map(m => React.createElement(m.topbar, { key: m.id, view, lead }))
 }
 export function ModuleBanners({ mods = modules }) {
   useDisabledApps() // follows an app being switched off

@@ -134,12 +134,12 @@ function TeamActivityCriteriaPopover({ criteria, onChange, onClose }) {
 // The filter tabs a link can open the PR list on (`{ preset }` in its filter).
 const PR_PRESETS = new Set(['all', 'mine', 'needsMe', 'teamActivity', 'active', 'drafts', 'merged', 'stale', 'failing'])
 
-export function PRView({ prs, onOpen, onOpenLink, needsMeCriteria, setNeedsMeCriteria, newItemIds = new Set(), active = true }) {
+export function PRView({ prs, onOpen, onOpenLink, needsMeCriteria, setNeedsMeCriteria, newItemIds = new Set(), active = true, visible = active }) {
   const { data: NexusMDData, api: NexusMDApi } = useNexusData()
   const effectiveNeedsMe = useEffectiveNeedsMe()
   const effectiveTeamActivity = useEffectiveTeamActivity()
   const isMine = useIsAuthoredByMe()
-  const { count: newCount, dismiss: dismissNew } = useNewSinceVisit(newItemIds, active)
+  const { count: newCount, dismiss: dismissNew } = useNewSinceVisit(newItemIds, visible)
   const [filter,   setFilter]   = usePersisted('nexusmd.pr.filter',   'needsMe')
   const [search,   setSearch]   = useStatePR('')
   const [grouping, setGrouping] = usePersisted('nexusmd.pr.grouping', 'author')

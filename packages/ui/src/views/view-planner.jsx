@@ -33,9 +33,18 @@ const weekKeyAt = (offset) => { const { year, week } = getYearWeekForOffset(offs
 const weekParts = (key) => { const [year, week] = key.split('-W').map(Number); return { year, week } }
 const storedWeek = (key) => { const { year, week } = weekParts(key); return JSON.stringify(loadWeekPlanner(year, week)) }
 
+// A week changed both here and elsewhere since it was read: each section edited here stays as it is here, the rest is theirs.
+const mergeEdits = (before = {}, mine = {}, theirs = {}, empty = {}) => {
+  const out = { ...theirs }
+  for (const id of Object.keys(mine)) {
+    if (JSON.stringify(mine[id]) !== JSON.stringify(before[id] ?? empty[id])) out[id] = mine[id]
+  }
+  return out
+}
+
 // `active` is false while another screen is in front (the desktop shell keeps this one mounted, hidden): what is pending is
 // saved and confidential sections lock again, as leaving the page does; coming back takes in what changed meanwhile.
-function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGlobalNotesTab = true, onCloudSync, active = true }) {
+function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGlobalNotesTab = true, onCloudSync, active = true, visible = active, narrow = false }) {
   const rt = getPlannerRuntime()
   const ns = rt.namespace
 
@@ -57,7 +66,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     if (stored) return stored
     return window.matchMedia('(max-width:600px)').matches ? 'quickadd' : 'inline'
   })
-  const effectiveNavMode = isPhone && navMode === 'rail' ? 'tabs' : navMode
+  const effectiveNavMode = (isPhone || narrow) && navMode === 'rail' ? 'tabs' : navMode // `narrow`: in a narrow pane of a wide window
   useEffect(() => { rt.storage.setItem(`${ns}.planner.nav`, navMode); rt.pushPref?.(`${ns}.planner.nav`, navMode) }, [navMode])
   useEffect(() => { rt.storage.setItem(`${ns}.planner.entry`, entryMode); rt.pushPref?.(`${ns}.planner.entry`, entryMode) }, [entryMode])
 
@@ -210,6 +219,28 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     return () => document.removeEventListener('nexusmd:sync-applied', handler)
   }, [])
 
+  // Another screen saved something shown here: take it in at once, as that screen may be beside this one. An edit still waiting to
+  // be saved stays, and goes out with what came in. (This page's own saves come back here too, and change nothing.)
+  useEffect(() => {
+    const onStored = (e) => {
+      const key = String(e.detail?.key)
+      if (key.endsWith('.planner.globalNotes')) {
+        setGNotesRaw(prev => { const next = loadGlobalNotes(); return JSON.stringify(next) === JSON.stringify(prev) ? prev : next })
+      }
+      const loaded = loadedWeekRef.current
+      if (!key.endsWith(`.planner.week.${loaded}`)) return
+      const now = storedWeek(loaded)
+      if (now === storedRef.current) return
+      if (!saveTimer.current) { setPlannerSyncRev(r => r + 1); return }
+      const before = JSON.parse(storedRef.current) || {}, theirs = JSON.parse(now) || {}, mine = latestRef.current
+      storedRef.current = now
+      setData(mergeEdits(before.data, mine.data, theirs.data, buildEmptyPlannerData()))
+      setThemes(mergeEdits(before.themes, mine.themes, theirs.themes))
+    }
+    window.addEventListener('nexusmd:persisted', onStored)
+    return () => window.removeEventListener('nexusmd:persisted', onStored)
+  }, [])
+
   useEffect(() => {
     flushSave.current() // an edit still waiting belongs to the week being left
     readyToSave.current = false
@@ -271,6 +302,14 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     }, 600)
   }, [data, themes])
 
+  // Hidden counts as left: locked again. Beside the screen in use it is still on show.
+  useEffect(() => {
+    if (visible) return
+    setUnlockedSections(new Set())
+    setPendingUnlockSectionId(null)
+    setModal(m => (m === 'unlock' ? null : m))
+  }, [visible])
+
   const wasActive = useRef(active)
   const activeRef = useRef(active)
   activeRef.current = active
@@ -278,12 +317,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
     if (wasActive.current === active) return
     wasActive.current = active
     flushSave.current()
-    if (!active) {
-      setUnlockedSections(new Set())
-      setPendingUnlockSectionId(null)
-      setModal(m => (m === 'unlock' ? null : m))
-      return
-    }
+    if (!active) return
     // Settings may have changed how the page is laid out.
     setNavMode(m => rt.storage.getItem(`${ns}.planner.nav`) || m)
     setEntryMode(m => rt.storage.getItem(`${ns}.planner.entry`) || m)
@@ -381,8 +415,17 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   }
   const handleImport = (importItems) => {
     let firstWeekYear = null, firstWeekNumber = null
+    flushSave.current()
+    const shown = weekParts(loadedWeekRef.current)
     for (const { data: d, themes: t, weekYear, weekNumber } of importItems) {
-      saveWeekPlanner(weekYear, weekNumber, d || {}, t || {})
+      if (weekYear === shown.year && weekNumber === shown.week) {
+        // A file may hold only some sections. The week on show keeps its others, here and where it is saved, and the save is
+        // this page's own: not a change from elsewhere to load over the page.
+        const merged = { data: { ...latestRef.current.data, ...d }, themes: { ...latestRef.current.themes, ...t } }
+        latestRef.current = { ...latestRef.current, ...merged }
+        saveWeekPlanner(weekYear, weekNumber, merged.data, merged.themes)
+        storedRef.current = storedWeek(loadedWeekRef.current)
+      } else saveWeekPlanner(weekYear, weekNumber, d || {}, t || {})
       if (!firstWeekYear) { firstWeekYear = weekYear; firstWeekNumber = weekNumber }
     }
     setWeeksWithData(getWeeksWithData())
@@ -422,6 +465,7 @@ function PlannerView({ data, setData, themes, setThemes, onExportDocx, showGloba
   const handleDeleteWeek = () => {
     const { year, week } = weekParts(loadedWeekRef.current)
     deleteWeekPlanner(year, week)
+    storedRef.current = storedWeek(loadedWeekRef.current) // this page's own change
     setData({})
     setThemes({})
     setIsNewWeek(true)

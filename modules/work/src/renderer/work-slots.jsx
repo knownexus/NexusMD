@@ -5,8 +5,10 @@ import { useWork } from './work-context.js'
 
 // Next to the screen's title in the top bar: seconds until the next automatic refresh, and a button
 // to pause it.
-export function WorkTopbar() {
+// Once in the window: not in the header of a second screen beside the first (`lead` false).
+export function WorkTopbar({ lead = true }) {
   const { refreshPaused, setRefreshPaused, refreshLeft } = useWork()
+  if (!lead) return null
   return (
     <>
       <span style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'var(--mono)' }}>

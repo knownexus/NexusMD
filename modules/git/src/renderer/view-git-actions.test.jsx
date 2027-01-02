@@ -349,6 +349,16 @@ describe('editing files', () => {
     expect(screen.queryByRole('combobox', { name: 'File name' })).toBeNull()
   })
 
+  it('leaves Ctrl+P alone beside the screen in use', async () => {
+    setupView({ ...files(), files: vi.fn(async () => ({ files: ['f.txt'], truncated: false })) })
+    await openWorktree()
+    document.body.firstElementChild.dataset.pane = 'other'
+    const ev = new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true })
+    act(() => { window.dispatchEvent(ev) })
+    expect(ev.defaultPrevented).toBe(false)
+    expect(screen.queryByRole('combobox', { name: 'File name' })).toBeNull()
+  })
+
   it('ignores Ctrl+P while another modal is open, but still prevents printing', async () => {
     setupView({ ...files(), files: vi.fn(async () => ({ files: ['f.txt'], truncated: false })) })
     await openWorktree()

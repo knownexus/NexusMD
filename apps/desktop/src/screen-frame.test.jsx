@@ -4,6 +4,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 
 const reported = vi.fn()
 vi.mock('@nexusmd/core', async importOriginal => ({ ...(await importOriginal()), reportRenderError: (...a) => reported(...a) }))
+import { createPortal } from 'react-dom'
 import { InHeader } from '@nexusmd/ui'
 import { ScreenFrame } from './screen-frame.jsx'
 
@@ -13,8 +14,8 @@ afterEach(() => { cleanup(); headerHost.remove(); vi.restoreAllMocks() })
 
 const Two = ({ current, a = null, b = null }) => (
   <>
-    <ScreenFrame id="a" mod="app-a" current={current === 'a'} headerHost={headerHost}>{a}</ScreenFrame>
-    <ScreenFrame id="b" mod="app-b" current={current === 'b'} headerHost={headerHost} fullBleed>{b}</ScreenFrame>
+    <ScreenFrame id="a" mod="app-a" place={current === 'a' ? 'only' : null} headerHost={headerHost}>{a}</ScreenFrame>
+    <ScreenFrame id="b" mod="app-b" place={current === 'b' ? 'only' : null} headerHost={headerHost} fullBleed>{b}</ScreenFrame>
   </>
 )
 const frame = id => document.querySelector(`[data-screen="${id}"]`)
@@ -44,8 +45,8 @@ describe('ScreenFrame', () => {
     expect(headerHost.contains(input)).toBe(true)
     fireEvent.change(input, { target: { value: 'kept' } })
     rerender(<Two current="b" a={a} b={<InHeader><b>B actions</b></InHeader>}/>)
-    expect(input.closest('.topbar-slot').style.display).toBe('none')
-    expect(screen.getByText('B actions').closest('.topbar-slot').style.display).toBe('')
+    expect(input.closest('.pane-head').style.display).toBe('none')
+    expect(screen.getByText('B actions').closest('.pane-head').style.display).toBe('')
     rerender(<Two current="a" a={a}/>)
     expect(screen.getByLabelText('search')).toBe(input)
     expect(input.value).toBe('kept')
@@ -66,5 +67,48 @@ describe('ScreenFrame', () => {
     const Bad = () => { throw new Error('boom') }
     render(<Two current="a" b={<Bad/>}/>)
     expect(reported).toHaveBeenCalledWith(expect.objectContaining({ message: 'boom' }), expect.any(String), 'app-b')
+  })
+})
+
+describe('ScreenFrame beside another', () => {
+  const Split = ({ inUse, onUse = () => {}, onClosePane = () => {}, a = null, b = null }) => (
+    <>
+      <ScreenFrame id="a" place="right" inUse={inUse === 'a'} headerHost={headerHost} header={<h1>Right one</h1>} onUse={onUse} onClosePane={onClosePane}>{a}</ScreenFrame>
+      <ScreenFrame id="b" place="left" width={420} inUse={inUse === 'b'} headerHost={headerHost} header={<h1>Left one</h1>} onUse={onUse} onClosePane={onClosePane}>{b}</ScreenFrame>
+      <ScreenFrame id="c" place={null} inUse={false} headerHost={headerHost} header={<h1>Hidden one</h1>}>c</ScreenFrame>
+    </>
+  )
+  const cell = text => screen.getByText(text).closest('.pane-head')
+  it('places each body and its header the same way, whatever their order in the page', () => {
+    render(<Split inUse="a"/>)
+    expect([frame('b').style.order, frame('b').style.flex, cell('Left one').style.order, cell('Left one').style.flex]).toEqual(['1', '0 0 420px', '1', '0 0 420px'])
+    expect([frame('a').style.order, cell('Right one').style.order]).toEqual(['3', '3'])
+    expect(screen.queryByText('Hidden one')).toBeNull()
+    expect([frame('a').dataset.pane, frame('b').dataset.pane, frame('c').dataset.pane]).toEqual(['current', 'other', undefined])
+  })
+  it('using anything in a pane, its header or a dialog it opened puts it in use', () => {
+    const onUse = vi.fn()
+    const Dialog = () => createPortal(<button>In a dialog</button>, document.body)
+    render(<Split inUse="a" onUse={onUse} b={<><input aria-label="typed"/><InHeader><button>Action</button></InHeader><Dialog/></>}/>)
+    for (const act of [
+      () => fireEvent.pointerDown(frame('b')),
+      () => fireEvent.pointerDown(cell('Left one')),
+      () => screen.getByLabelText('typed').focus(),
+      () => fireEvent.pointerDown(screen.getByText('Action')),
+      () => fireEvent.pointerDown(screen.getByText('In a dialog')),
+    ]) {
+      onUse.mockClear()
+      act()
+      expect(new Set(onUse.mock.calls.flat())).toEqual(new Set(['b']))
+    }
+    onUse.mockClear()
+    fireEvent.pointerDown(frame('a'))
+    expect(onUse).not.toHaveBeenCalled()
+  })
+  it('its header closes the pane', () => {
+    const onClosePane = vi.fn(), onUse = vi.fn()
+    render(<Split inUse="a" onClosePane={onClosePane} onUse={onUse}/>)
+    fireEvent.click(screen.getByRole('button', { name: 'Close the left pane' }))
+    expect(onClosePane).toHaveBeenCalledWith('b')
   })
 })

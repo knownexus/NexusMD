@@ -106,7 +106,7 @@ export function DashboardApp({ host, tweaks, setTweak, active = true }) {
   )
 }
 
-export function WorkItemsApp({ active = true }) {
+export function WorkItemsApp({ active = true, visible = active }) {
   const { data } = useNexusData()
   const { openItem, newItemIds, localItems, setItems } = useWork()
   const { effectiveTeam } = useTeamRoster(data)
@@ -119,12 +119,12 @@ export function WorkItemsApp({ active = true }) {
       onCreate={() => { window.dispatchEvent(new CustomEvent('nexusmd:create-wi', { detail: {} })) }}
       team={effectiveTeam}
       newItemIds={newItemIds.work}
-      active={active}
+      active={active} visible={visible}
     />
   )
 }
 
-export function PullRequestsApp({ active = true }) {
+export function PullRequestsApp({ active = true, visible = active }) {
   const { data } = useNexusData()
   const { openPR, newItemIds } = useWork()
   const [needsMeCriteria, setNeedsMeCriteria] = usePersistedState('nexusmd.pr.needsMeCriteria', { votes: [0], includeDrafts: false })
@@ -132,18 +132,18 @@ export function PullRequestsApp({ active = true }) {
     <PRView prs={data.PRS || []} onOpen={openPR}
       onOpenLink={(u) => linkAdapter.openLink(u)}
       needsMeCriteria={needsMeCriteria} setNeedsMeCriteria={setNeedsMeCriteria}
-      newItemIds={newItemIds.pr} active={active} />
+      newItemIds={newItemIds.pr} active={active} visible={visible} />
   )
 }
 
-export function BuildsApp({ active = true }) {
+export function BuildsApp({ active = true, visible = active }) {
   const { data } = useNexusData()
   const { openBuild, newItemIds } = useWork()
   const [acknowledgedBuilds, setAcknowledgedBuilds] = usePersistedState('nexusmd.builds.acknowledged', [])
   return (
     <BuildsView builds={data.BUILDS || []}
       acknowledgedBuilds={acknowledgedBuilds} setAcknowledgedBuilds={setAcknowledgedBuilds}
-      newItemIds={newItemIds.builds} onOpenBuild={openBuild} active={active}
+      newItemIds={newItemIds.builds} onOpenBuild={openBuild} active={active} visible={visible}
     />
   )
 }

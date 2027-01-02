@@ -107,4 +107,23 @@ describe('useTreeOpen', () => {
     expect(a.result.current.open).toBe(true)
     box.remove()
   })
+
+
+  it('beside the screen in use, its keys are not taken', () => {
+    const pane = document.createElement('div')
+    pane.dataset.pane = 'other'
+    const root = pane.appendChild(document.createElement('div'))
+    document.body.appendChild(pane)
+    const rootRef = { current: root }
+    const { result } = renderHook(() => [useRail('files', { rootRef }), useTreeOpen('files', { rootRef })])
+    const press = () => act(() => { for (const key of ['[', ']']) window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, cancelable: true })) })
+    const before = result.current.map(r => r.open)
+    press()
+    expect(result.current.map(r => r.open)).toEqual(before)
+    pane.dataset.pane = 'current'
+    press()
+    expect(result.current.map(r => r.open)).toEqual(before.map(o => !o))
+    press()
+    pane.remove()
+  })
 })

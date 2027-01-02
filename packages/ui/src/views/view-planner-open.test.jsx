@@ -14,11 +14,11 @@ const meeting = (id, title) => ({ id, meeting: title, status: 'To Do' })
 const shift = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return weekKey(d) }
 
 let storage, setPlannerData
-function Harness({ active = true }) {
+function Harness({ active = true, visible }) {
   const [data, setData] = React.useState({})
   const [themes, setThemes] = React.useState({})
   setPlannerData = setData
-  return <PlannerView data={data} setData={setData} themes={themes} setThemes={setThemes} active={active}/>
+  return <PlannerView data={data} setData={setData} themes={themes} setThemes={setThemes} active={active} visible={visible}/>
 }
 function setup(extra = {}) {
   storage = memStorage({ 'nexusmd.planner.landing': 'sections', 'nexusmd.planner.entry': 'inline', 'nexusmd.planner.nav': 'scroll', 'nexusmd.planner.legacyMigrated': '1', 'nexusmd.tasks.migrated': '1', ...extra })
@@ -62,6 +62,10 @@ describe('the Planner kept open behind another screen', () => {
     fireEvent.change(container.querySelector('input[type=password]') || document.querySelector('input[type=password]'), { target: { value: 'pw' } })
     fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
     await vi.waitFor(() => expect(text()).toContain('Secret talk'))
+    rerender(<Harness active={false} visible/>) // another pane is in use: still on show, still unlocked
+    expect(text()).toContain('Secret talk')
+    rerender(<Harness/>)
+    expect(text()).toContain('Secret talk')
     rerender(<Harness active={false}/>)
     expect(text()).not.toContain('Secret talk')
     rerender(<Harness/>)
@@ -235,5 +239,113 @@ describe('the Planner kept open behind another screen', () => {
     await pass(100)
     await pass(600)
     expect(now).toBe(fresh.container.innerHTML) // as if opened with that choice
+  })
+})
+
+describe('the Planner beside another screen', () => {
+  const now = () => weekKey(new Date())
+  const other = async (change) => { // the Dashboard's quick note, say: changes the week where it is stored
+    const { loadWeekPlanner, saveWeekPlanner } = await import('../planner/planner-storage.js')
+    const [year, wk] = now().split('-W').map(Number)
+    const saved = loadWeekPlanner(year, wk) || { data: {}, themes: {} }
+    await act(async () => { saveWeekPlanner(year, wk, change(saved.data), saved.themes) })
+  }
+  const text = (c) => c.textContent + [...c.querySelectorAll('input,textarea')].map(i => i.value).join()
+
+  it('shows a change made elsewhere at once, and keeps it with the next edit here', async () => {
+    setup({ [`nexusmd.planner.week.${now()}`]: week([meeting('m1', 'Standup')]) })
+    const { container } = render(<Harness active={false} visible/>)
+    await pass(100)
+    await other(d => ({ ...d, meetSched: [...d.meetSched, meeting('m2', 'From next door')] }))
+    await pass(100)
+    expect(text(container)).toContain('From next door')
+    act(() => { setPlannerData(d => ({ ...d, meetSched: [...d.meetSched, meeting('m3', 'Mine')] })) })
+    await pass(700)
+    expect(stored(now()).data.meetSched.map(m => m.id)).toEqual(['m1', 'm2', 'm3'])
+  })
+
+  it('an edit not saved yet survives a change from elsewhere, which is kept too', async () => {
+    setup({ [`nexusmd.planner.week.${now()}`]: week([meeting('m1', 'Standup')]) })
+    render(<Harness/>)
+    await pass(100)
+    editMeeting([meeting('m1', 'Standup moved')])
+    await other(d => ({ ...d, notes: 'quick' }))
+    await pass(700)
+    expect(stored(now()).data).toMatchObject({ meetSched: [{ meeting: 'Standup moved' }], notes: 'quick' })
+  })
+
+  it('its own save does not load the week again', async () => {
+    const reads = vi.fn()
+    setup({ [`nexusmd.planner.week.${now()}`]: week([meeting('m1', 'Standup')]) })
+    render(<Harness/>)
+    await pass(100)
+    let mine
+    act(() => { setPlannerData(d => (mine = { ...d, meetSched: [meeting('m1', 'Standup moved')] })) })
+    await pass(700)
+    act(() => { setPlannerData(d => { reads(d); return d }) })
+    expect(reads.mock.calls[0][0]).toBe(mine)
+  })
+
+  it('a note added in Notes shows here', async () => {
+    setup({ [`nexusmd.planner.week.${now()}`]: week([meeting('m1', 'Standup')]) })
+    const { saveGlobalNotes } = await import('../planner/planner-notes.jsx')
+    const heard = vi.fn()
+    window.addEventListener('nexusmd:persisted', heard)
+    render(<Harness active={false} visible/>)
+    await pass(100)
+    const notes = [{ id: 'n1', title: 'Shared', body: 'x', status: 'open', createdAt: '2027-01-06T10:00:00Z', updatedAt: '2027-01-06T10:00:00Z' }]
+    await act(async () => { saveGlobalNotes(notes); saveGlobalNotes(notes) })
+    window.removeEventListener('nexusmd:persisted', heard)
+    expect(heard.mock.calls.map(c => c[0].detail)).toEqual([{ key: 'nexusmd.planner.globalNotes', raw: JSON.stringify(notes) }])
+    expect(text(document.body)).toContain('Shared')
+  })
+
+  // React renders on its own time here, as in the app: inside act() the page's own save and the event about it fall together.
+  const unbatched = async (run) => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = false
+    try { await run() } finally { globalThis.IS_REACT_ACT_ENVIRONMENT = true }
+  }
+  const settle = (ms = 30) => new Promise(r => setTimeout(r, ms))
+
+  it('importing some sections into the week on show keeps its others, and an edit not saved yet', async () => {
+    vi.useRealTimers()
+    const [weekYear, weekNumber] = now().split('-W').map(Number)
+    setup({ [`nexusmd.planner.week.${now()}`]: week([meeting('m1', 'Standup')]) })
+    await unbatched(async () => {
+      const { container } = render(<Harness/>)
+      await settle(120)
+      setPlannerData(d => ({ ...d, notes: 'just typed' }))
+      await settle()
+      fireEvent.click([...container.querySelectorAll('button.btn.sm.ghost')].find(b => !b.textContent.trim() && !b.title)) // the page's ⋯ menu
+      await settle()
+      fireEvent.click(screen.getByText('Import JSON…'))
+      await settle()
+      const file = new File([JSON.stringify({ weekYear, weekNumber, data: { oneOnOnes: [{ id: 'o1', person: 'Sam' }] } })], 'some.json', { type: 'application/json' })
+      fireEvent.change(document.querySelector('input[type=file]'), { target: { files: [file] } })
+      await settle(150) // the file is read
+      const go = screen.getByRole('button', { name: /^Import$/ })
+      expect(go.disabled).toBe(false)
+      fireEvent.click(go)
+      await settle(900)
+      expect(stored(now()).data).toMatchObject({ meetSched: [{ meeting: 'Standup' }], oneOnOnes: [{ person: 'Sam' }], notes: 'just typed' })
+      expect(text(container)).toContain('Standup')
+      cleanup()
+    })
+  })
+})
+
+describe('the Planner in a narrow pane', () => {
+  it('has tabs instead of the rail, without changing the saved choice', async () => {
+    setup({ 'nexusmd.planner.nav': 'rail', [`nexusmd.planner.week.${weekKey(new Date())}`]: week([meeting('m1', 'Standup')]) })
+    const ui = (narrow) => <PlannerView data={{ meetSched: [meeting('m1', 'Standup')] }} setData={() => {}} themes={{}} setThemes={() => {}} narrow={narrow}/>
+    const { rerender, container } = render(ui(false))
+    await pass(100)
+    expect(container.querySelector('.pl-seg')).toBeNull()
+    rerender(ui(true))
+    expect(container.querySelector('.pl-seg')).not.toBeNull()
+    expect(container.querySelector('.m-fab')).toBeNull() // the phone's button is not for here
+    expect(storage.getItem('nexusmd.planner.nav')).toBe('rail')
+    rerender(ui(false))
+    expect(container.querySelector('.pl-seg')).toBeNull()
   })
 })

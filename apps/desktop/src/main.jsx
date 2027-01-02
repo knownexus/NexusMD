@@ -13,9 +13,12 @@ import {
 } from '@nexusmd/ui'
 import { startQueueFlushing } from './offline-queue-app.js'
 import { isBareStandalone, effectiveSidebar, ICON_RAIL_WIDTH, sidebarGroups, shortcutNav, SIDEBAR_BREAKPOINT, toggledSidebar } from './layout.js'
-import { openTab, closeTab, moveTab, stepTab, dropTabs, restoreTabs, savedTabs } from './tabs.js'
+import { openTab, closeTab, moveTab, stepTab, dropTabs, restoreTabs, savedTabs, openBeside, toggleSplit, closePane, setRatio, visiblePanes, leftWidth, DIVIDER } from './tabs.js'
 import { TabStrip } from './tab-strip.jsx'
 import { ScreenFrame } from './screen-frame.jsx'
+import { PaneDivider } from './pane-divider.jsx'
+import { TabMenu } from './tab-menu.jsx'
+import { SplitDropZone } from './split-drop-zone.jsx'
 import { SidebarNav, useNumberKeys } from './sidebar-nav.jsx'
 import { SidebarSyncStatus } from './sync-indicator.jsx'
 import { DesktopSettings } from './desktop-settings.jsx'
@@ -134,15 +137,15 @@ function Placeholder({ label }) {
 const BASE_DATA = { storage: window.localStorage, getProfileKey, pushPref: () => {} }
 
 // The body of a screen: an installed app's own view, or the shell's Settings.
-function ViewBody({ view, active = true, tweaks = DEFAULT_TWEAKS, setTweak = () => {} }) {
+function ViewBody({ view, active = true, visible = active, paneWidth, tweaks = DEFAULT_TWEAKS, setTweak = () => {} }) {
   // A view from an app that isn't installed on this machine (stale saved view, deep link, tray).
   if (isUninstalledView(view)) return <Placeholder label={(ALL_NAV.find(n => n.id === view) || ALL_NAV[0]).label} />
 
   const ModuleView = moduleView(view)
-  if (ModuleView) return <ModuleView adapters={adapters} host={host} active={active} tweaks={tweaks} setTweak={setTweak} />
+  if (ModuleView) return <ModuleView adapters={adapters} host={host} active={active} visible={visible} paneWidth={paneWidth} tweaks={tweaks} setTweak={setTweak} />
 
   if (view === 'settings') {
-    return <DesktopSettings active={active} tweaks={tweaks} setTweak={setTweak} nav={INSTALLED_NAV} defaultNavOrder={DEFAULT_TWEAKS.navOrder} />
+    return <DesktopSettings active={active} visible={visible} tweaks={tweaks} setTweak={setTweak} nav={INSTALLED_NAV} defaultNavOrder={DEFAULT_TWEAKS.navOrder} />
   }
   return <Placeholder label={(ALL_NAV.find(n => n.id === view) || ALL_NAV[0]).label} />
 }
@@ -207,10 +210,11 @@ function App() {
   const view = tabs.current
   const setView = React.useCallback(id => setTabs(s => openTab(s, id)), [])
   const { open } = tabs
+  const toSave = JSON.stringify(savedTabs(tabs))
   React.useEffect(() => {
     if (BARE) return
-    try { localStorage.setItem(tabsKey, JSON.stringify(savedTabs({ open, current: view }))) } catch (err) { ignore(log, 'the open tabs could not be saved (storage full or blocked)', err, 'warn') }
-  }, [tabsKey, open, view])
+    try { localStorage.setItem(tabsKey, toSave) } catch (err) { ignore(log, 'the open tabs could not be saved (storage full or blocked)', err, 'warn') }
+  }, [tabsKey, toSave])
   // Errors outside a screen's own render are filed under the app in use. Set while rendering, so it holds for this very render.
   setActiveModule(registry.appForView(view)?.id)
   const [sidebarWidth, setSidebarWidth] = usePersistedState('nexusmd.sidebar.width', 220)
@@ -231,8 +235,23 @@ function App() {
   const sidebarForced = winWidth < SIDEBAR_BREAKPOINT
   // Shown by hand on a NAV_HIDDEN view; resets whenever the view changes.
   const [navShown, setNavShown] = React.useState(false)
-  // The header's spare room: each open screen has a place of its own in it (ScreenFrame) for its summary and actions.
   const [headerHost, setHeaderHost] = React.useState(null)
+  // The room for screens decides whether two fit side by side.
+  const panesRef = React.useRef(null)
+  const [room, setRoom] = React.useState(0)
+  React.useLayoutEffect(() => {
+    const measure = () => setRoom(panesRef.current.clientWidth)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const sizes = new ResizeObserver(measure)
+    sizes.observe(panesRef.current)
+    return () => sizes.disconnect()
+  }, [])
+  const panes = visiblePanes(tabs, room)
+  const split = panes.length === 2
+  const left = split && room ? leftWidth(tabs.ratio, room) : undefined
+  const place = id => (!panes.includes(id) ? null : !split ? 'only' : panes[0] === id ? 'left' : 'right')
+  const paneWidth = id => (left === undefined || !panes.includes(id) ? undefined : panes[0] === id ? left : room - DIVIDER - left)
   React.useEffect(() => { setNavShown(false) }, [view])
   const navHidden = BARE || (NAV_HIDDEN.has(view) && !navShown)
 
@@ -287,7 +306,6 @@ function App() {
   const offViewsRef = React.useRef(offViews)
   offViewsRef.current = offViews
 
-  const active = navItem(view)
   // Task reminders while the app is running (minimised to the tray counts).
   React.useEffect(() => {
     const notifier = intervalNotifier({ send: (title, body, opts) => notificationAdapter.send(title, body, opts) })
@@ -336,14 +354,31 @@ function App() {
     if (warning && !window.confirm(`Close ${navItem(id).label}? ${warning}`)) return
     setTabs(s => closeTab(s, id, fallbackView))
   }
-  // Ctrl+PageDown and Ctrl+PageUp go to the next and the previous tab.
+  // Opening the split (`change` is a step of tabs.js) where there is no room for it says why one screen stays hidden.
+  const splitWith = change => {
+    const next = change(tabs)
+    setTabs(change)
+    if (next.panes && visiblePanes(next, room).length < 2) toast('Widen the window to see both screens', 'info')
+  }
+  const splitRef = React.useRef(splitWith)
+  splitRef.current = splitWith
+  const [tabMenu, setTabMenu] = React.useState(null)
+  const [draggedTab, setDraggedTab] = React.useState(null)
+  const openTabMenu = (id, at) => setTabMenu({ ...at, label: navItem(id).label, items: [
+    tabs.panes?.includes(id)
+      ? { label: 'Close split', onSelect: () => splitWith(toggleSplit) }
+      : { label: 'Open beside', disabled: open.length < 2, onSelect: () => splitWith(s => openBeside(s, id)) },
+    { label: 'Close', disabled: open.length < 2 && id === fallbackView, onSelect: () => closeScreen(id) },
+  ] })
+  // Ctrl+PageDown and Ctrl+PageUp go to the next and the previous tab; Ctrl+\ opens the tab used last beside this one, or closes the split.
   React.useEffect(() => {
     const handler = e => {
       if (BARE || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return
       const by = { PageDown: 1, PageUp: -1 }[e.key]
-      if (!by || dialogShowing()) return
+      if ((!by && e.key !== '\\') || dialogShowing()) return
       e.preventDefault()
-      setTabs(s => stepTab(s, by))
+      if (by) setTabs(s => stepTab(s, by))
+      else splitRef.current(toggleSplit)
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
@@ -427,25 +462,28 @@ function App() {
 
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           {!BARE && (
-            <TabStrip tabs={open.map(id => ({ id, label: navItem(id).label, icon: navItem(id).icon }))} current={view}
+            <TabStrip tabs={open.map(id => ({ id, label: navItem(id).label, icon: navItem(id).icon }))} current={view} shown={split ? panes : undefined}
               canClose={open.length > 1 || open[0] !== fallbackView}
               onSelect={setView} onClose={closeScreen} onMove={(id, to) => setTabs(s => moveTab(s, id, to))}
+              onMenu={openTabMenu} onDragTab={setDraggedTab}
               end={<WindowControls />} />
           )}
+          <TabMenu menu={tabMenu} onClose={() => setTabMenu(null)} />
           <header className="topbar" style={{
-            display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0 10px 18px', minHeight: 48, boxSizing: 'border-box',
+            display: 'flex', alignItems: 'center', gap: 10, padding: 0, height: 'auto', minHeight: 'max(48px, var(--top-h))', boxSizing: 'border-box',
             borderBottom: '1px solid var(--border)',
           }}>
             {navHidden && !BARE && (
-              <button className="btn sm ghost" aria-label="Show navigation" title="Show navigation (Ctrl+B)"
+              <button className="btn sm ghost" aria-label="Show navigation" title="Show navigation (Ctrl+B)" style={{ marginLeft: 18 }}
                 onClick={() => setNavShown(true)}>
                 <Icon name="list" size={14}/>
               </button>
             )}
-            <Icon name={active.icon} size={16} />
-            <h1 style={{ fontSize: 15, margin: 0 }}>{active.label}</h1>
-            <ModuleTopbar view={view} />
-            <div ref={setHeaderHost} style={{ flex: 1, minWidth: 0, display: 'flex' }} />
+            {/* Each open screen has a part of its own in here (ScreenFrame): its title, summary and actions. */}
+            <div style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex' }}>
+              <div ref={setHeaderHost} style={{ display: 'contents' }} />
+              {split && <div className="pane-head-gap" />}
+            </div>
             {BARE && (
               <button className="btn sm ghost" style={{ marginLeft: 'auto' }}
                 aria-label={view === SETTINGS_NAV.id ? `Back to ${INSTALLED_NAV[0].label}` : 'Settings'}
@@ -454,16 +492,27 @@ function App() {
                 <Icon name={view === SETTINGS_NAV.id ? INSTALLED_NAV[0].icon : SETTINGS_NAV.icon} size={14} />
               </button>
             )}
-            {BARE && <WindowControls style={{ marginTop: -10, marginBottom: -10 }} />}
+            {BARE && <WindowControls />}
           </header>
           <AppUpdatesBanner />
           <ModuleBanners />
-          <section style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <section ref={panesRef} style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
             {tabs.shown.map(id => (
-              <ScreenFrame key={id} id={id} current={id === view} fullBleed={FULL_BLEED.has(id)} mod={registry.appForView(id)?.id} headerHost={headerHost}>
-                <ViewBody view={id} active={id === view} tweaks={tweaks} setTweak={setTweak} />
+              <ScreenFrame key={id} id={id} place={place(id)} inUse={id === view} width={panes[0] === id ? left : undefined}
+                fullBleed={FULL_BLEED.has(id)} mod={registry.appForView(id)?.id} headerHost={headerHost}
+                header={<>
+                  <Icon name={navItem(id).icon} size={16} />
+                  <h1 style={{ fontSize: 15, margin: 0 }}>{navItem(id).label}</h1>
+                  <ModuleTopbar view={id} lead={place(id) !== 'right'} />
+                </>}
+                onUse={setView} onClosePane={pane => setTabs(s => closePane(s, pane))}>
+                <ViewBody view={id} active={id === view} visible={panes.includes(id)} paneWidth={paneWidth(id)} tweaks={tweaks} setTweak={setTweak} />
               </ScreenFrame>
             ))}
+            {left !== undefined && (
+              <PaneDivider left={left} width={room} onChange={r => setTabs(s => setRatio(s, r))} onReset={() => setTabs(s => setRatio(s, 0.5))} />
+            )}
+            {draggedTab && open.length > 1 && <SplitDropZone onDrop={() => { splitWith(s => openBeside(s, draggedTab)); setDraggedTab(null) }} />}
           </section>
         </main>
       </div>

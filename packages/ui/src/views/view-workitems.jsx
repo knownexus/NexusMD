@@ -418,9 +418,9 @@ const groupBySelectStyle = {
     fontFamily: 'var(--sans)',
 };
 
-export function WorkItemsView({ items, setItems, onOpen, onCreate, team: teamProp, newItemIds = new Set(), serverSearch, active = true }) {
+export function WorkItemsView({ items, setItems, onOpen, onCreate, team: teamProp, newItemIds = new Set(), serverSearch, active = true, visible = active }) {
   const { data: NexusMDData } = useNexusData();
-  const { count: newCount, dismiss: dismissNew } = useNewSinceVisit(newItemIds, active);
+  const { count: newCount, dismiss: dismissNew } = useNewSinceVisit(newItemIds, visible);
   const [extraItems,   setExtraItems]   = useStateW([]);
   const [totalMatched, setTotalMatched] = useStateW(null);
   const [loadingMore,  setLoadingMore]  = useStateW(false);
