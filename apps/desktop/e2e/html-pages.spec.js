@@ -94,6 +94,33 @@ test('a page cannot reach the app, and its links leave it where it is', async ()
   })
 })
 
+test('a page beside another screen: a click in it puts its pane in use, and the divider moves over it', async () => {
+  const { win, close } = await launchApp({ args: [join(dir, 'page.html')] }) // every app: with one there is nothing to put beside it
+  try {
+    const page = await openPage(win)
+    await win.getByRole('tab', { name: 'Editor', exact: true }).click()
+    await win.keyboard.press('Control+\\')
+    const editor = win.locator('.pane-body[data-pane]', { has: win.locator('iframe') })
+    const other = win.locator('.pane-body[data-pane]').filter({ hasNot: win.locator('iframe') })
+    await other.click({ position: { x: 5, y: 5 } })
+    await expect(editor).toHaveAttribute('data-pane', 'other')
+    await page.click('#count')
+    await expect(editor).toHaveAttribute('data-pane', 'current')
+
+    const divider = win.getByRole('separator', { name: 'Resize panes' })
+    const box = await divider.boundingBox()
+    const frame = await win.locator('iframe').boundingBox()
+    const by = frame.x > box.x ? 80 : -80
+    await win.mouse.move(box.x + 3, frame.y + 100)
+    await win.mouse.down()
+    await win.mouse.move(box.x + 3 + by, frame.y + 100, { steps: 5 })
+    await win.mouse.up()
+    await expect.poll(async () => Math.round((await divider.boundingBox()).x - box.x)).toBe(by)
+    // The page is still the one that was open, not loaded again.
+    expect(page.isDetached()).toBe(false)
+  } finally { await close() }
+})
+
 test('New, type, Save creates the file, which then has a preview', async () => {
   const target = join(dir, 'new.html')
   await withEditor({}, async ({ app, win }) => {
