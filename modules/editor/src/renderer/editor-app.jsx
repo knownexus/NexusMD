@@ -1,7 +1,8 @@
 import React from 'react'
 import { CodeEditor, languageForPath } from '@nexusmd/editor-kit/code-editor.jsx'
 import { canPrettify, prettify } from '@nexusmd/editor-kit/prettify.js'
-import { MarkdownPreview, TextSizeControls, useMarkdownTextSize, useCtrlWheelTextSize, pinToHome } from '@nexusmd/ui'
+import { HtmlPreview, MarkdownPreview, TextSizeControls, useMarkdownTextSize, useCtrlWheelTextSize, pinToHome } from '@nexusmd/ui'
+import { isHtmlFile, MAX_TEXT_BYTES } from '@nexusmd/core'
 import { FolderTree } from './folder-tree.jsx'
 import { editorApi, editorStore, useEditorStore } from './editor-singleton.js'
 import { isDirty, baseName } from './editor-store.js'
@@ -18,7 +19,7 @@ function Tab({ doc, active, onSelect, onClose }) {
   // With many files open the strip scrolls sideways; the open file's tab is kept in view.
   React.useEffect(() => { if (active) ref.current?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }) }, [active])
   return (
-    <div ref={ref} role="tab" aria-selected={active} className={`nx-ed-tab${active ? ' nx-ed-active' : ''}`} title={doc.readOnly ? `${doc.origin} (read-only)` : doc.path}>
+    <div ref={ref} role="tab" aria-selected={active} className={`nx-ed-tab${active ? ' nx-ed-active' : ''}`} title={doc.readOnly ? `${doc.origin} (read-only)` : doc.untitled ? 'Not saved yet' : doc.path}>
       <button type="button" className="nx-ed-tab-name" onClick={onSelect}>
         {doc.name}{isDirty(doc) && <span className="nx-ed-dirty" title="Unsaved changes" aria-label="unsaved changes"> ●</span>}
       </button>
@@ -27,10 +28,10 @@ function Tab({ doc, active, onSelect, onClose }) {
   )
 }
 
-function Empty({ recent, onOpen }) {
+function Empty({ recent, onOpen, canCreate }) {
   return (
     <div className="nx-ed-empty">
-      <p>Open a file or a folder to start editing.</p>
+      <p>{canCreate ? 'Start a new file, or open a file or a folder.' : 'Open a file or a folder to start editing.'}</p>
       {[['Recent files', recent.files], ['Recent folders', recent.folders]].map(([title, list]) => list.length > 0 && (
         <div key={title}>
           <h3>{title}</h3>
@@ -41,9 +42,18 @@ function Empty({ recent, onOpen }) {
   )
 }
 
-// Markdown opens rendered, as the Documents app shows it; its source (where editing happens) is a
-// click away. Other files have only their source, so no choice.
-const viewOf = doc => (languageForPath(doc.name) === 'markdown' ? doc.view ?? 'preview' : null)
+// Markdown and HTML open rendered, as the Documents app shows them; their source (where editing happens) is a
+// click away. Other files have only their source, so no choice. An HTML page runs its scripts, so one that came
+// from somewhere else (read-only text, e.g. a file on GitHub) opens as source and runs only when asked to.
+const isPage = doc => isHtmlFile({ name: doc.name })
+function viewOf(doc) {
+  if (isPage(doc)) return doc.view ?? (doc.readOnly ? 'source' : 'preview')
+  return languageForPath(doc.name) === 'markdown' ? doc.view ?? 'preview' : null
+}
+
+// Very large files (an HTML page with its pictures inside) are edited as plain text: colouring and tidying them would stall the app.
+const isHuge = doc => doc.text.length > MAX_TEXT_BYTES
+const languageOf = doc => (isHuge(doc) ? null : languageForPath(doc.name))
 
 function ViewToggle({ doc, view, store }) {
   const option = (value, label) => (
@@ -53,8 +63,13 @@ function ViewToggle({ doc, view, store }) {
   return <div role="group" aria-label="Show as" className="nx-ed-views">{option('preview', 'Preview')}{option('source', doc.readOnly ? 'Source' : 'Edit')}</div>
 }
 
-// Ctrl+scroll anywhere over the pane changes the text size, shared with the Documents app's previews.
 function Preview({ doc }) {
+  if (!isPage(doc)) return <RenderedMarkdown doc={doc} />
+  return <div className="nx-ed-page"><HtmlPreview html={doc.text} name={doc.name} {...(doc.readOnly ? { pageKey: `text:${doc.path}` } : { path: doc.path })} /></div>
+}
+
+// Ctrl+scroll anywhere over the pane changes the text size, shared with the Documents app's previews.
+function RenderedMarkdown({ doc }) {
   const pane = React.useRef(null)
   const [size, setSize] = useMarkdownTextSize()
   useCtrlWheelTextSize(pane, size, setSize)
@@ -70,7 +85,7 @@ function PreviewTextSize() {
   return <TextSizeControls size={size} onChange={setSize} />
 }
 
-function DocPane({ doc, store }) {
+function DocPane({ doc, store, onSave }) {
   if (doc.status === 'loading') return <div className="nx-ed-empty">Loading {doc.name}…</div>
   if (doc.status === 'error') {
     return (
@@ -84,22 +99,22 @@ function DocPane({ doc, store }) {
   if (doc.readOnly) {
     return (
       <>
-        {view === 'preview' ? <Preview doc={doc} /> : <CodeEditor value={doc.text} language={languageForPath(doc.name)} ariaLabel={`Reading ${doc.name}`} readOnly minHeight={EDIT_MIN_HEIGHT} />}
+        {view === 'preview' ? <Preview doc={doc} /> : <CodeEditor value={doc.text} language={languageOf(doc)} ariaLabel={`Reading ${doc.name}`} readOnly minHeight={EDIT_MIN_HEIGHT} />}
         <div className="nx-ed-status">
           <span className="nx-ed-path" title={doc.origin}>{doc.origin}</span>
-          {view === 'preview' && <PreviewTextSize />}
+          {view === 'preview' && !isPage(doc) && <PreviewTextSize />}
           {view && <ViewToggle doc={doc} view={view} store={store} />}
           <span className="nx-ed-readonly">Read-only</span>
         </div>
       </>
     )
   }
-  return <EditPane key={doc.path} doc={doc} store={store} view={view} />
+  return <EditPane key={doc.uid} doc={doc} store={store} view={view} onSave={onSave} />
 }
 
 // The editable file: its text in CodeEditor, and the status bar with Save and, for the types it can tidy, Prettify.
 // Prettify only changes the text when it is tapped; the tidy text goes in as an ordinary, undoable edit, unsaved until Save.
-function EditPane({ doc, store, view }) {
+function EditPane({ doc, store, view, onSave }) {
   const apiRef = React.useRef(null)
   const [tidying, setTidying] = React.useState(false)
   const [tidyNote, setTidyNote] = React.useState(null) // { text, bad }: "Already tidy", or why the file could not be tidied
@@ -137,19 +152,19 @@ function EditPane({ doc, store, view }) {
       {doc.error && <div role="alert" className="nx-ed-banner nx-ed-bad">{doc.error}</div>}
       {tidyNote?.bad && <div role="alert" className="nx-ed-banner nx-ed-bad">{tidyNote.text}</div>}
       {view === 'preview' ? <Preview doc={doc} /> : (
-        <CodeEditor value={doc.text} language={languageForPath(doc.path)} ariaLabel={`Editing ${doc.name}`} line={doc.line}
+        <CodeEditor value={doc.text} language={languageOf(doc)} ariaLabel={`Editing ${doc.name}`} line={doc.line}
           onChange={text => store.setText(doc.path, text)} apiRef={apiRef} minHeight={EDIT_MIN_HEIGHT} />
       )}
       <div className="nx-ed-status">
-        <span className="nx-ed-path" title={doc.path}>{doc.path}</span>
-        {view === 'preview' && <PreviewTextSize />}
+        <span className="nx-ed-path" title={doc.untitled ? undefined : doc.path}>{doc.untitled ? 'Not saved yet' : doc.path}</span>
+        {view === 'preview' && !isPage(doc) && <PreviewTextSize />}
         {view && <ViewToggle doc={doc} view={view} store={store} />}
         {tidyNote && !tidyNote.bad && <span role="status">{tidyNote.text}</span>}
         <span>{eolLabel(doc.eol)}{doc.bom ? ' · BOM' : ''}</span>
-        <span>{doc.saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}</span>
-        {!doc.readOnly && <button type="button" className="btn sm" title="Put a shortcut to this file on Home" onClick={() => pinToHome({ target: 'editor', kind: 'file', path: doc.path, name: doc.name })}>Pin</button>}
-        {canPrettify(doc.path) && <button type="button" className="btn sm" disabled={doc.saving || tidying} onClick={tidy}>Prettify</button>}
-        <button type="button" className="btn sm primary" disabled={!dirty || doc.saving} onClick={() => store.save(doc.path)}>Save</button>
+        <span>{doc.saving ? 'Saving…' : dirty ? 'Unsaved changes' : doc.untitled ? '' : 'Saved'}</span>
+        {!doc.readOnly && !doc.untitled && <button type="button" className="btn sm" title="Put a shortcut to this file on Home" onClick={() => pinToHome({ target: 'editor', kind: 'file', path: doc.path, name: doc.name })}>Pin</button>}
+        {canPrettify(doc.path) && <button type="button" className="btn sm" disabled={doc.saving || tidying || isHuge(doc)} title={isHuge(doc) ? 'Too large to tidy here' : undefined} onClick={tidy}>Prettify</button>}
+        <button type="button" className="btn sm primary" disabled={(!dirty && !doc.untitled) || doc.saving} onClick={() => onSave(doc)}>Save</button>
       </div>
     </>
   )
@@ -165,6 +180,13 @@ export function EditorApp({ host, store = editorStore, api = editorApi }) {
 
   const openFile = async () => { const r = await picker?.pickFile({ pathOnly: true }); if (r?.path) store.openPath(r.path) }
   const openFolder = async () => { const p = await picker?.pickDirectory(); if (p) store.openFolder(p) }
+  // Starting a file needs somewhere to ask where it goes, which the phone and tablet don't have (they name it first).
+  const canCreate = !!picker?.pickSavePath
+  const save = async doc => {
+    if (!doc.untitled) return store.save(doc.path)
+    const path = await picker.pickSavePath({ name: doc.name, folder: s.folder })
+    return path ? store.saveAs(doc.path, path) : false
+  }
   const requestClose = doc => (isDirty(doc) ? setClosing(doc.path) : store.close(doc.path))
   const closingDoc = closing ? s.docs.find(d => d.path === closing) : null
 
@@ -179,13 +201,14 @@ export function EditorApp({ host, store = editorStore, api = editorApi }) {
   const onKeyDown = e => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's' && active) {
       e.preventDefault()
-      store.save(active.path)
+      save(active)
     }
   }
 
   return (
     <div className={`nx-ed${typing ? ' nx-ed-typing' : ''}`} onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur}>
       <div className="nx-ed-bar">
+        {canCreate && <button type="button" className="btn sm" onClick={() => store.newFile()}>New</button>}
         <button type="button" className="btn sm" onClick={openFile}>Open file…</button>
         <button type="button" className="btn sm" onClick={openFolder}>Open folder…</button>
         <select aria-label="Recent" className="nx-ed-recent" value="" onChange={e => e.target.value && store.openPath(e.target.value)}>
@@ -214,7 +237,7 @@ export function EditorApp({ host, store = editorStore, api = editorApi }) {
         <section className="nx-ed-main">
           {s.docs.length > 0 && (
             <div role="tablist" className="nx-ed-tabs">
-              {s.docs.map(d => <Tab key={d.path} doc={d} active={d.path === s.active} onSelect={() => store.activate(d.path)} onClose={() => requestClose(d)} />)}
+              {s.docs.map(d => <Tab key={d.uid} doc={d} active={d.path === s.active} onSelect={() => store.activate(d.path)} onClose={() => requestClose(d)} />)}
             </div>
           )}
           {closingDoc && (
@@ -224,7 +247,7 @@ export function EditorApp({ host, store = editorStore, api = editorApi }) {
               <button type="button" className="btn sm" onClick={() => setClosing(null)}>Keep editing</button>
             </div>
           )}
-          {active ? <DocPane key={active.path} doc={active} store={store} /> : <Empty recent={s.recent} onOpen={p => store.openPath(p)} />}
+          {active ? <DocPane key={active.uid} doc={active} store={store} onSave={save} /> : <Empty canCreate={canCreate} recent={s.recent} onOpen={p => store.openPath(p)} />}
         </section>
       </div>
     </div>

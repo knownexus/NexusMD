@@ -7,10 +7,10 @@ const path = require('path');
 function register(ipcMain, getMainWindow) {
   ipcMain.handle('picker:pickFile', async (_e, filter) => {
     const win = getMainWindow();
-    const ext = filter?.ext;
+    const ext = filter?.ext; // one extension, or several with commas
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       properties: ['openFile'],
-      ...(ext ? { filters: [{ name: 'Files', extensions: [ext.replace(/^\./, '')] }] } : {}),
+      ...(ext ? { filters: [{ name: 'Files', extensions: ext.split(',').map(e => e.trim().replace(/^\./, '')) }] } : {}),
     });
     if (canceled || !filePaths.length) return null;
     const filePath = filePaths[0];
@@ -26,6 +26,14 @@ function register(ipcMain, getMainWindow) {
       properties: ['openDirectory', 'createDirectory'],
     });
     return canceled ? null : filePaths[0];
+  });
+
+  // Where a new file should go. Only asks: the caller writes the file itself (the Editor).
+  ipcMain.handle('picker:pickSavePath', async (_e, { name, folder } = {}) => {
+    const { canceled, filePath } = await dialog.showSaveDialog(getMainWindow(), {
+      defaultPath: folder ? path.join(folder, name) : name,
+    });
+    return canceled || !filePath ? null : filePath;
   });
 
   ipcMain.handle('picker:saveFile', async (_e, name, text) => {

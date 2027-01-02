@@ -23,7 +23,7 @@ beforeEach(() => { localStorage.clear() })
 
 describe('the phone’s shortcut sources', () => {
   it('offers repositories, both kinds of document, and the Editor', () => {
-    expect(targetSources.map(s => s.id)).toEqual(['git', 'doc-markdown', 'doc-json', 'editor'])
+    expect(targetSources.map(s => s.id)).toEqual(['git', 'doc-markdown', 'doc-html', 'doc-json', 'editor'])
     for (const s of targetSources) expect(s.label && s.desc && s.icon, s.id).toBeTruthy()
   })
 
@@ -66,6 +66,8 @@ describe('the phone’s shortcut sources', () => {
       expect(roots.map(r => r.title)).toEqual(['Plan', 'Old notes'])
       expect(roots[0].sub).toMatch(/ago|just now/)
       expect((await source('doc-json').roots()).map(r => r.title)).toEqual(['cfg'])
+      localStorage.setItem('html_documents', JSON.stringify([{ id: 'h1', name: null, autoName: 'Guide', updatedAt: 1 }]))
+      expect((await source('doc-html').roots()).map(r => r.title)).toEqual(['Guide'])
     })
     it('picks a document in its own tool, with no folders to browse', async () => {
       expect(source('doc-markdown').list).toBeUndefined()

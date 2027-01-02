@@ -33,6 +33,7 @@ describe('describeSyncItem', () => {
 
   it('takes an already-parsed value and never throws on junk', () => {
     expect(describeSyncItem('nexusmd:p.P1.md_documents#a1', { id: 'a1', title: 'X' })).toBe('Document: X')
+    expect(describeSyncItem('nexusmd:p.P1.html_documents#a1', { id: 'a1', name: 'Guide' })).toBe('HTML document: Guide')
     expect(describeSyncItem('nexusmd:p.P1.md_documents#a1', '{bad')).toBe('Document')
     expect(describeSyncItem(undefined)).toBe('Unknown item')
   })

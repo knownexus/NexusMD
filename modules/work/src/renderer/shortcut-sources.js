@@ -48,6 +48,7 @@ export function createTargetSources({ caps, picker = null, storage = globalThis.
       toTarget: (root) => ({ target: 'doc', tool, docId: root.id, name: root.title }),
     })
     sources.push(docs('markdown', 'Markdown document', 'A saved Markdown document', 'md_documents'))
+    sources.push(docs('html', 'HTML document', 'A saved HTML document', 'html_documents'))
     sources.push(docs('json', 'JSON document', 'A saved JSON document', 'json_editor_documents'))
   }
 

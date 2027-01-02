@@ -3,7 +3,7 @@
 // File access for the Editor app: any file or folder on disk, not confined to a folder the way the
 // Git and Dev Environment editors are. What it does hold to:
 //   - absolute paths only; no NUL, no raw device paths (\\.\ and \\?\)
-//   - text only: UTF-8, no NUL bytes, at most MAX_READ_BYTES
+//   - text only: UTF-8, no NUL bytes, at most MAX_READ_BYTES (MAX_HTML_BYTES for a page, which often carries its pictures)
 //   - a save carries the stamp (SHA-256 of the bytes) of the read it is based on; if the file changed
 //     on disk since, nothing is written and a conflict is reported
 //   - saves are atomic (temp file + rename) and go to a symlink's target, keeping the link
@@ -12,7 +12,10 @@ const fsp = require('fs/promises');
 const { readText, checkText, writeAtomic, realDeep, sha256, BOM } = require('@nexusmd/main-kit/safe-file');
 
 const MAX_READ_BYTES = 5 * 1024 * 1024;
+const MAX_HTML_BYTES = 25 * 1024 * 1024;
 const MAX_LIST = 5000;
+
+const maxBytesFor = name => (/\.html?$/i.test(name) ? MAX_HTML_BYTES : MAX_READ_BYTES);
 
 class EditorPathError extends Error {}
 
@@ -35,7 +38,7 @@ async function stat(p) {
 
 async function read(p) {
   const full = checkPath(p);
-  const r = await readText(full, path.basename(full), { maxBytes: MAX_READ_BYTES });
+  const r = await readText(full, path.basename(full), { maxBytes: maxBytesFor(full) });
   return r.missing ? { missing: true } : { ...r, path: full };
 }
 
@@ -46,12 +49,12 @@ async function write(p, text, { expectedStamp = null, overwrite = false, bom = f
   if (typeof text !== 'string') throw new EditorPathError('Nothing to write.');
   const name = path.basename(full);
   const body = Buffer.concat([bom ? BOM : Buffer.alloc(0), Buffer.from(text, 'utf8')]);
-  if (body.length > MAX_READ_BYTES) throw new Error(`${name} is too large to save from here.`);
+  if (body.length > maxBytesFor(name)) throw new Error(`${name} is too large to save from here.`);
 
   let current = null;
   try { current = await fsp.readFile(full); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   if (current) {
-    checkText(current, name, { maxBytes: MAX_READ_BYTES });
+    checkText(current, name, { maxBytes: maxBytesFor(name) });
     const stamp = sha256(current);
     if (!overwrite && stamp !== expectedStamp) return { ok: false, conflict: true, stamp };
   } else if (expectedStamp != null && !overwrite) {
@@ -94,4 +97,4 @@ function pathsFromArgv(argv, { existsSync = require('fs').existsSync } = {}) {
   return out;
 }
 
-module.exports = { checkPath, stat, read, write, list, pathsFromArgv, EditorPathError, MAX_READ_BYTES, MAX_LIST };
+module.exports = { checkPath, stat, read, write, list, pathsFromArgv, EditorPathError, maxBytesFor, MAX_READ_BYTES, MAX_LIST };

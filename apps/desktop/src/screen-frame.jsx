@@ -39,6 +39,18 @@ export function ScreenFrame({ id, place, inUse = !!place, width, fullBleed = fal
   const pane = split ? (inUse ? 'current' : 'other') : undefined
   const box = { order: ORDER[place], flex: width ? `0 0 ${width}px` : '1 1 0%', minWidth: 0 }
 
+  // A click into an HTML page (a frame) stays in the page: all that shows here is the window losing focus to that frame.
+  const latestUse = React.useRef(use)
+  latestUse.current = use
+  React.useEffect(() => {
+    const onBlur = () => {
+      const at = document.activeElement
+      if (at?.tagName === 'IFRAME' && body.current?.contains(at)) latestUse.current?.()
+    }
+    window.addEventListener('blur', onBlur)
+    return () => window.removeEventListener('blur', onBlur)
+  }, [])
+
   // Put in use from elsewhere (a tab, a key) while the cursor was in the other pane: typing must not go on over there.
   React.useEffect(() => {
     if (pane !== 'current') return

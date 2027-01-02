@@ -105,6 +105,17 @@ describe('ScreenFrame beside another', () => {
     fireEvent.pointerDown(frame('a'))
     expect(onUse).not.toHaveBeenCalled()
   })
+  it('a click into a page shown in a pane puts it in use, though only the window losing focus tells of it', () => {
+    const onUse = vi.fn()
+    render(<Split inUse="a" onUse={onUse} b={<iframe title="page"/>}/>)
+    const active = vi.spyOn(document, 'activeElement', 'get')
+    active.mockReturnValue(document.body)
+    fireEvent.blur(window) // another program
+    expect(onUse).not.toHaveBeenCalled()
+    active.mockReturnValue(screen.getByTitle('page'))
+    fireEvent.blur(window)
+    expect(onUse.mock.calls).toEqual([['b']])
+  })
   it('its header closes the pane', () => {
     const onClosePane = vi.fn(), onUse = vi.fn()
     render(<Split inUse="a" onClosePane={onClosePane} onUse={onUse}/>)

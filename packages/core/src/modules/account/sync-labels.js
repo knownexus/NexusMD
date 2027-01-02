@@ -12,7 +12,7 @@ const TWEAK_LABELS = {
 }
 const COLLECTION_LABELS = {
   'planner.globalNotes': 'Note', 'planner.versions': 'Planner version', 'calendar.events': 'Calendar event', lists: 'List',
-  'timelog.v1': 'Time entry', md_documents: 'Document', json_editor_documents: 'JSON document',
+  'timelog.v1': 'Time entry', md_documents: 'Document', json_editor_documents: 'JSON document', html_documents: 'HTML document',
   regex_tester_documents: 'Regex test', 'dbManager.savedQueries': 'Saved query', tasks: 'Task',
 }
 const SERVICE = { ado: 'Azure DevOps', github: 'GitHub', jira: 'Jira' }

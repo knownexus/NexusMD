@@ -4,11 +4,33 @@ import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-libra
 import documents from './index.js'
 import { DocumentsApp } from './documents-app.jsx'
 import { openedFiles } from './opened.js'
+import { linkedHtmlFile } from '@nexusmd/ui'
 
 const warning = () => documents.closeWarning('markdown')
 const type = value => fireEvent.change(document.querySelector('textarea'), { target: { value } })
 beforeEach(() => localStorage.clear())
 afterEach(() => { cleanup(); delete window.electronAPI })
+
+describe('an HTML file with unsaved changes', () => {
+  const edit = async () => {
+    window.electronAPI = { editor: { read: async () => ({ text: 'a', stamp: 's' }) } }
+    await linkedHtmlFile.open('/x/a.html')
+    linkedHtmlFile.setText('b')
+  }
+  afterEach(() => linkedHtmlFile.close())
+  it('is warned about whichever tool is showing', async () => {
+    await edit()
+    render(<DocumentsApp/>)
+    expect(warning()).toBe('Unsaved changes to a.html will be lost.')
+  })
+  it('holds the window open, until it is saved or closed', async () => {
+    documents.activate({ capabilities: { provide() {} } })
+    const leave = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented }
+    expect(leave()).toBe(false)
+    await edit()
+    expect(leave()).toBe(true)
+  })
+})
 
 describe('closing Documents', () => {
   it('asks about a JSON file with unsaved changes, until it is saved', async () => {

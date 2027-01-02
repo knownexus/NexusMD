@@ -188,6 +188,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
     pickFile:      (filter) => invoke('picker:pickFile', filter),
     pickDirectory: ()       => invoke('picker:pickDirectory'),
     saveFile:      (name, text) => invoke('picker:saveFile', name, text),
+    pickSavePath:  (options) => invoke('picker:pickSavePath', options),
+  },
+
+  // ── HTML pages shown in the app ─────────────────────────────────────────────
+  // open({ path | key, name, text }) gives the page an address of its own: { url, token }.
+  pages: {
+    open:  (page)  => invoke('pages:open', page),
+    close: (token) => invoke('pages:close', token),
   },
 
   // ── Build artifacts ─────────────────────────────────────────────────────────

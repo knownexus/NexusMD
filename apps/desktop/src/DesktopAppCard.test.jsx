@@ -18,6 +18,7 @@ vi.mock('./ado-client.js', () => ({
 }))
 vi.mock('./logs-card.jsx', () => ({ default: () => <div>LogsCard</div> }))
 vi.mock('@nexusmd/ui', () => ({
+  linkedHtmlFile: { unsavedName: () => null },
   VsCard: ({ children }) => <div>{children}</div>,
   VsRow: ({ title, children }) => <div><span>{title}</span><div>{children}</div></div>,
   VsFullRow: ({ children }) => <div>{children}</div>,

@@ -2,7 +2,7 @@
 // of a `link` Home widget (see widgets/index.js) and is one of three targets:
 //   { target: 'git', kind: 'file'|'folder', path, branch?, from?: 'github'|'local', repo: { provider, name, fullName?, project?, remote? } }
 //   (`from` is where it was pinned: the GitHub tab or a local repo; see linkOpensOn.)
-//   { target: 'doc', tool: 'markdown'|'json', docId, name }
+//   { target: 'doc', tool: 'markdown'|'json'|'html', docId, name }
 //   { target: 'editor', kind: 'file'|'folder', path, name, platform }
 // The widget list syncs between devices, so a git target names the repo by identity (remote, owner/name) rather
 // than by anything local, and each device resolves it to what it has (resolveRepo / resolveLink).
@@ -12,7 +12,8 @@ import { ignore, rendererLog } from '../../log.js'
 const log = rendererLog('core', 'shortcuts')
 
 export const LINK_TARGETS = ['git', 'doc', 'editor']
-export const DOC_TOOLS = ['markdown', 'json']
+export const DOC_TOOLS = ['markdown', 'json', 'html']
+const DOC_LABELS = { markdown: 'Markdown', json: 'JSON', html: 'HTML' }
 export const LINK_UNAVAILABLE = {
   repo: 'This repository is not available on this device.',
   doc: 'This document no longer exists.',
@@ -234,7 +235,7 @@ export function shortcutTitle(config) {
   const t = readTarget(config)
   if (!t) return 'Shortcut'
   if (t.label) return t.label
-  if (t.target === 'doc') return t.name || (t.tool === 'json' ? 'JSON document' : 'Document')
+  if (t.target === 'doc') return t.name || (t.tool === 'markdown' ? 'Document' : `${DOC_LABELS[t.tool]} document`)
   if (t.target === 'editor') return t.name || baseName(t.path) || 'Editor'
   return (t.path === '/' ? '' : baseName(t.path)) || t.repo.name
 }
@@ -242,7 +243,7 @@ export function shortcutTitle(config) {
 export function shortcutSub(config) {
   const t = readTarget(config)
   if (!t) return ''
-  if (t.target === 'doc') return t.tool === 'json' ? 'JSON' : 'Markdown'
+  if (t.target === 'doc') return DOC_LABELS[t.tool]
   if (t.target === 'editor') return parentOf(t.path) || t.path
   const dir = t.kind === 'file' ? parentOf(t.path) : t.path === '/' ? '' : parentOf(t.path)
   return [t.repo.name, dir].filter(Boolean).join(' / ')

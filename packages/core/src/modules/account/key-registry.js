@@ -154,6 +154,7 @@ export const COLLECTIONS = Object.freeze([
   { name: /^timelog\.v1$/, path: 'entries' },
   { name: /^md_documents$/, path: 'docs' },
   { name: /^json_editor_documents$/, path: null },
+  { name: /^html_documents$/, path: null },
   { name: /^regex_tester_documents$/, path: null },
   { name: /^dbManager\.savedQueries$/, path: null },
   { name: /^tasks$/, path: null },

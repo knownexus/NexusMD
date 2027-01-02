@@ -8,7 +8,7 @@ import { getProfileKey } from '@nexusmd/shell-sdk'
 // with edits keeps them and records the new text as `conflict` for the person to decide (`reloadFromDisk` / `keepMine`).
 // The Documents screen watches `getSnapshot()`: `count` rises with each arrival, so it shows the newest document in `tool`
 // (or, for `openDoc`, the one named by `docId`).
-const STORE_KEYS = { markdown: 'md_documents', json: 'json_editor_documents' }
+const STORE_KEYS = { markdown: 'md_documents', json: 'json_editor_documents', html: 'html_documents' }
 export function createOpenedFiles({ storage = globalThis.localStorage, profileKey = getProfileKey } = {}) {
   // `viewing` says what `source` is: 'tab' (the active tab) or 'other' (a JSON file or a saved document, which tabs changing leave alone).
   let snapshot = { count: 0, tool: 'markdown', docId: null, tabs: [], activePath: null, viewing: 'other' }

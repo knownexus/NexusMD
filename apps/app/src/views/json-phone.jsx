@@ -5,20 +5,12 @@ import { useDocumentAutosave, JsonNodeSheet, useFind, FindBar, useFindShortcut, 
 import { Icon } from '../icons.jsx';
 import { FIND_BAR_STYLE } from '../find-bar-style.js';
 import { toast } from '../toast.jsx';
-import { ToolFrame, DocsSheet, PinDocButton } from './docs-frame.jsx';
+import { ToolFrame, DocsSheet, PinDocButton, useResume } from './docs-frame.jsx';
 import { jsonAutoName, typeOf, searchPaths, pathKey, isContainer } from '@nexusmd/core';
 
 const { useState, useMemo, useEffect } = React;
 const copy = (text) => (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('Copying is not available here.')))
   .then(() => toast('Copied', 'success'), (e) => toast(`Could not copy. ${e?.message || ''}`.trim(), 'error'));
-
-// Opens the most recently edited saved document on first show, so the tool resumes where it was left.
-function useResume(docs, currentDocId, openDoc) {
-  useEffect(() => {
-    if (currentDocId || !docs.length) return;
-    openDoc([...docs].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0].id);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-}
 
 // ── JSON ──────────────────────────────────────────────────────────────────────
 const SAMPLE_TEXT = JSON.stringify({

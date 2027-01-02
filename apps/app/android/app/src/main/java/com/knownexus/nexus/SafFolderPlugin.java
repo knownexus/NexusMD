@@ -29,6 +29,13 @@ import java.nio.charset.StandardCharsets;
 public class SafFolderPlugin extends Plugin {
 
     private static final long MAX_READ_BYTES = 5L * 1024 * 1024;
+    // An HTML page often carries its own pictures and fonts (editor-saf.js holds to the same limits).
+    private static final long MAX_HTML_BYTES = 25L * 1024 * 1024;
+
+    private static long maxBytesFor(DocumentFile f) {
+        String name = f.getName() == null ? "" : f.getName().toLowerCase(java.util.Locale.ROOT);
+        return name.endsWith(".html") || name.endsWith(".htm") ? MAX_HTML_BYTES : MAX_READ_BYTES;
+    }
 
     @PluginMethod
     public void pickFolder(PluginCall call) {
@@ -119,7 +126,8 @@ public class SafFolderPlugin extends Plugin {
             call.reject("That is not a file.");
             return;
         }
-        if (f.length() > MAX_READ_BYTES) {
+        long maxBytes = maxBytesFor(f);
+        if (f.length() > maxBytes) {
             call.reject("That file is too large to open here.");
             return;
         }
@@ -133,7 +141,7 @@ public class SafFolderPlugin extends Plugin {
             int n;
             // length() is whatever the provider reports, so the cap is enforced on the bytes actually read.
             while ((n = in.read(chunk)) > 0) {
-                if (buf.size() + n > MAX_READ_BYTES) {
+                if (buf.size() + n > maxBytes) {
                     call.reject("That file is too large to open here.");
                     return;
                 }

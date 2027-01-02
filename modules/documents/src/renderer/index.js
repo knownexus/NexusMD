@@ -1,4 +1,5 @@
 import { DocumentsApp } from './documents-app.jsx'
+import { linkedHtmlFile } from '@nexusmd/ui'
 import { openedFiles } from './opened.js'
 import { watchTabs } from './watch-tabs.js'
 import { closeWarning } from './unsaved.js'
@@ -15,6 +16,8 @@ export default {
   activate(host) {
     // Open tabs follow their files on disk (desktop only: the bridge is not there on the web).
     if (typeof window !== 'undefined') watchTabs({ api: window.electronAPI?.editor, store: openedFiles, win: window })
+    // Closing the window with an HTML file's edits unsaved asks first.
+    if (typeof window !== 'undefined') window.addEventListener('beforeunload', e => { if (linkedHtmlFile.unsavedName()) { e.preventDefault(); e.returnValue = '' } })
     host.capabilities.provide('documents.openFile', async file => {
       const result = openedFiles.add(file)
       host.navigate('markdown')

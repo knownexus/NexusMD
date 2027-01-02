@@ -3,19 +3,21 @@
 import React from 'react'
 import { usePersisted } from '../app-components.jsx'
 import { MarkdownViewer } from './MarkdownViewer.jsx'
+import { HtmlDocumentsView } from './view-html-documents.jsx'
 import { JsonEditorView } from './view-json-editor.jsx'
 import { RegexTesterView } from './view-regex-tester.jsx'
 import { DocumentsBar, DocumentsBarContext } from './documents-bar.jsx'
 
 const TABS = [
   { id: 'markdown', label: 'Markdown' },
+  { id: 'html', label: 'HTML' },
   { id: 'json', label: 'JSON Editor' },
   { id: 'regex', label: 'Regex Tester' },
 ]
 const STORAGE_KEY = 'documents_active_tab'
 
 // `opened` counts the files the app was opened with (Android "Open with" / Share). A file is added to the saved documents of
-// the tool named by `openedTool` ('markdown' or 'json'), so that tool is shown with the newest document open, whichever tool
+// the tool named by `openedTool` ('markdown', 'html' or 'json'), so that tool is shown with the newest document open, whichever tool
 // was last in use. The person can pick another tool afterwards. `openDocId` (a Home shortcut) names the document to open in
 // that tool instead of the newest. `active` is false while another screen is in front (the desktop shell keeps this one
 // mounted, hidden): pastes, dropped files and keys are then that screen's.
@@ -46,6 +48,7 @@ export function DocumentsView({ opened = 0, openedTool = 'markdown', openedSourc
         <div style={{ flex: 1, overflow: 'hidden' }}>
           {tab === 'markdown' ? <MarkdownViewer active={active} visible={visible} openNewest={fileTool === 'markdown'} openDocId={fileTool === 'markdown' ? openDocId : null} source={fileTool === 'markdown' ? openedSource : null}
               onSourceChange={onSourceChange} onReloadFromDisk={onReloadFromDisk} onKeepMine={onKeepMine}/>
+            : tab === 'html' ? <HtmlDocumentsView active={active} openNewest={fileTool === 'html'} openDocId={fileTool === 'html' ? openDocId : null}/>
             : tab === 'json' ? <JsonEditorView active={active} visible={visible} onUnsavedChange={onUnsavedChange} openNewest={fileTool === 'json'} openDocId={fileTool === 'json' ? openDocId : null} source={fileTool === 'json' ? openedSource : null}/> : <RegexTesterView/>}
         </div>
       </div>

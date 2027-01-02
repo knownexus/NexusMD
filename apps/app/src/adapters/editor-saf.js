@@ -4,11 +4,13 @@
 // so the rest of the Editor treats them like any other absolute path. Anything else goes to the
 // in-app workspace (editor-workspace.js), which is also the fallback where the plugin is missing.
 import { registerPlugin, Capacitor } from '@capacitor/core';
+import { isHtmlFile, MAX_HTML_BYTES, MAX_TEXT_BYTES } from '@nexusmd/core';
 import { stampOf } from './editor-workspace.js';
 
 export const SAF_ROOT = '/saf';
 const REGISTRY_KEY = 'helm.android.editor.safFolders';
-const MAX_BYTES = 5 * 1024 * 1024;
+// SafFolderPlugin.java holds to the same limits.
+const maxBytesFor = (p) => (isHtmlFile({ name: p }) ? MAX_HTML_BYTES : MAX_TEXT_BYTES);
 const BOM = '﻿';
 
 export const safPlugin = registerPlugin('SafFolder');
@@ -61,7 +63,7 @@ export function createSafApi({ plugin = safPlugin, storage = localStorage } = {}
       const r = await plugin.readText({ tree, path });
       if (r.missing) return { missing: true };
       const raw = r.text;
-      if (raw.length > MAX_BYTES) throw new Error('That file is too large to open here.');
+      if (raw.length > maxBytesFor(p)) throw new Error('That file is too large to open here.');
       if (raw.includes('\0')) throw new Error('Only text files can be opened.');
       const bom = raw.startsWith(BOM);
       return { text: bom ? raw.slice(1) : raw, bom, stamp: stampOf(raw), path: p };
@@ -71,7 +73,7 @@ export function createSafApi({ plugin = safPlugin, storage = localStorage } = {}
       if (typeof text !== 'string') throw new Error('Nothing to write.');
       const { tree, path } = locate(p);
       const body = (bom ? BOM : '') + text;
-      if (body.length > MAX_BYTES) throw new Error('That file is too large to save from here.');
+      if (body.length > maxBytesFor(p)) throw new Error('That file is too large to save from here.');
       const current = await plugin.readText({ tree, path });
       if (!current.missing) {
         const stamp = stampOf(current.text);
